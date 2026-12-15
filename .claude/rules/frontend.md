@@ -46,13 +46,18 @@ paths:
 - 페이지 파일(`app/**/page.tsx`)에는 화면 조립만 두고, 재사용 가능한 로직·UI는 위 공용 위치로 뺀다.
 - 한 화면에서만 쓰는 컴포넌트는 그 화면 폴더의 `_components/`에 두고, 다른 화면에서도 쓰게 되면 `components/common/`으로 옮긴다.
 
-## 인증 (ADR 0006)
+## 인증 (ADR 0006, 0016)
 
 - 토큰은 HttpOnly 쿠키로만 다룬다. localStorage·sessionStorage·자바스크립트 변수에 토큰을 저장하지 않는다.
-- `lib/api/`의 공통 함수가 브라우저 요청에 쿠키를 포함하고(`credentials: 'include'`), 401 응답이면 `/api/auth/refresh`로 한 번 재발급한 뒤 원래 요청을 다시 보낸다. 재발급도 실패하면 로그인 화면으로 보낸다.
+- `lib/api/`의 공통 함수(`apiFetch`, `client.ts`)가 브라우저 요청에 쿠키를 포함하고(`credentials: 'include'`), 401 응답이면 `/api/auth/refresh`로 한 번 재발급한 뒤 원래 요청을 다시 보낸다. 재발급도 실패하면 로그인 화면으로 보낸다. `client.ts`는 브라우저 전용이다(서버 컴포넌트에서 쓰지 않는다).
+- `apiFetch`는 쓰기 요청에 `X-XSRF-TOKEN` 헤더를 붙인다. `XSRF-TOKEN` 쿠키가 없으면 `GET /api/auth/csrf`로 먼저 받는다.
+- 401 재발급은 동시에 여러 요청이 실패해도 한 번만 보낸다(같은 Refresh 토큰을 두 번 쓰면 서버가 전부 폐기한다).
+- `apiFetch(path, init, { redirectOnUnauthorized })`: 재발급까지 실패했을 때 로그인 화면으로 보낼지 정한다. 기본값은 `true`이고, 로그인 여부만 확인하는 호출(`fetchMe` 등)은 `false`로 호출해 중복 이동을 막는다 — 이동은 `RoleGuardLayout`이 맡는다.
+- 로그인 성공·로그아웃·역할 불일치로 인한 이동은 `router.replace`가 아니라 `window.location.replace`(새로 불러오기)를 쓴다. `cacheComponents`가 떠난 화면을 `<Activity mode="hidden">`으로 숨겨 상태를 유지하기 때문에, 하드 이동으로 로그인 폼 입력값·이전 계정 상태가 남지 않게 한다.
 - 서버 컴포넌트에서 로그인 사용자 데이터를 가져올 때는 요청 쿠키를 Spring 호출에 그대로 전달한다. 이 처리도 `lib/api/` 안에 둔다.
 - 간편 로그인 버튼은 Spring의 `/oauth2/authorization/{kakao|naver|google}`로 이동만 한다. 로그인 처리 로직을 프론트에 두지 않는다.
 - 로그인 여부·역할에 따른 화면 접근 제한은 공용 훅·레이아웃 한 곳에서 처리한다. 실제 권한 검사는 Spring이 하므로 화면 제한은 사용 편의용이다.
+- 역할 화면은 `app/{owner|admin}/(main)/layout.tsx`에서 `RoleGuardLayout`으로 감싼다. 로그인 화면은 `(main)` 밖에 둔다.
 
 ## 코드값 (ADR 0005)
 

@@ -1,0 +1,113 @@
+# 인증 API
+
+> 기준 ADR: [0006](../adr/0006-login-jwt-social.md), [0016](../adr/0016-email-login-jwt-csrf.md). 사장님·운영자의 이메일 + 비밀번호 로그인, 토큰 재발급·로그아웃, 운영자의 사장님 계정 등록을 다룬다. 손님 간편 로그인(카카오·네이버·구글)은 아직 구현 전이다.
+
+## 1. 공통 사항
+
+- 모든 응답은 `{ success, data, error }` 형태로 감싼다(`ApiResponse`). 실패하면 `success: false`이고 `error.code`·`error.message`가 담긴다.
+- Access·Refresh 토큰은 **응답 본문에 담지 않고 HttpOnly 쿠키로만** 내려준다. 화면은 `document.cookie`로 토큰 값을 읽을 수 없다.
+- 로그인 상태(`memberId`, `nickname`, `role`)가 필요한 요청은 쿠키(또는 `Authorization: Bearer` 헤더)로 인증한다.
+- `POST`·`PUT`·`DELETE` 등 쓰기 요청은 모두 `X-XSRF-TOKEN` 헤더가 필요하다. 없거나 쿠키 값과 다르면 `CSRF_INVALID`(403)를 받는다. 화면은 요청 전에 `XSRF-TOKEN` 쿠키가 없으면 `GET /api/auth/csrf`로 먼저 받는다.
+
+## 2. API 목록
+
+| 메서드·경로              | 권한    | 요청                            | 응답 `data`                    | 쿠키                                                             |
+| ------------------------ | ------- | ------------------------------- | ------------------------------ | ---------------------------------------------------------------- |
+| `GET /api/auth/csrf`     | 모두    | —                               | `null`                         | `XSRF-TOKEN` 설정                                                |
+| `POST /api/auth/login`   | 모두    | `{ email, password }`           | `{ memberId, nickname, role }` | `ACCESS_TOKEN`(`Path=/`), `REFRESH_TOKEN`(`Path=/api/auth`) 설정 |
+| `POST /api/auth/refresh` | 모두    | `REFRESH_TOKEN` 쿠키            | `{ memberId, nickname, role }` | 두 토큰 새로 설정(로테이션)                                      |
+| `POST /api/auth/logout`  | 모두    | `REFRESH_TOKEN` 쿠키(없어도 됨) | `null`                         | 두 토큰 삭제(값 비우고 `Max-Age=0`)                              |
+| `GET /api/auth/me`       | 로그인  | —                               | `{ memberId, nickname, role }` | —                                                                |
+| `POST /api/admin/owners` | `ADMIN` | `{ email, password, nickname }` | `{ memberId, nickname }`       | —                                                                |
+
+- `role`은 `CUSTOMER`·`OWNER`·`ADMIN` 중 하나다.
+- `POST /api/auth/login`·`refresh`·`logout`은 비로그인 상태에서도 호출할 수 있게 `permitAll`이다(로그인 전이거나, 만료된 토큰으로도 로그아웃할 수 있어야 하기 때문).
+
+## 3. 요청·응답 형태
+
+### `POST /api/auth/login`
+
+```json
+// 요청
+{ "email": "owner1@test.com", "password": "owner-pass-1" }
+
+// 성공 응답 (쿠키 2개도 함께 설정됨)
+{ "success": true, "data": { "memberId": 3, "nickname": "테스트 사장님", "role": "OWNER" }, "error": null }
+
+// 실패 응답 — 이메일 없음·비밀번호 틀림 모두 같은 메시지 (가입 여부를 알 수 없게 함)
+{ "success": false, "data": null, "error": { "code": "LOGIN_FAILED", "message": "이메일 또는 비밀번호를 확인해 주세요" } }
+```
+
+### `POST /api/admin/owners`
+
+```json
+// 요청 — password는 8~64자
+{ "email": "owner1@test.com", "password": "owner-pass-1", "nickname": "테스트 사장님" }
+
+// 성공 응답
+{ "success": true, "data": { "memberId": 3, "nickname": "테스트 사장님" }, "error": null }
+
+// 실패 응답 — 같은 이메일(대소문자·앞뒤 공백 무시)이 이미 있으면
+{ "success": false, "data": null, "error": { "code": "DUPLICATE_EMAIL", "message": "이미 등록된 이메일이에요" } }
+```
+
+## 4. 쿠키
+
+| 이름            | 속성                                                          | 용도                            |
+| --------------- | ------------------------------------------------------------- | ------------------------------- |
+| `ACCESS_TOKEN`  | HttpOnly·SameSite=Lax·`Path=/`·30분                           | JWT. 매 요청의 인증에 쓰인다    |
+| `REFRESH_TOKEN` | HttpOnly·SameSite=Lax·`Path=/api/auth`·14일                   | 재발급·로그아웃 요청에만 실린다 |
+| `XSRF-TOKEN`    | SameSite=Lax (HttpOnly 아님 — 화면이 읽어서 헤더에 넣어야 함) | CSRF 방어용 토큰                |
+
+- 로컬(`local` 프로파일)은 http라 `Secure` 속성을 끈다(`auth.cookie.secure=false`). 그 외 프로파일은 `Secure`를 켠다.
+- `REFRESH_TOKEN`의 `Path`가 `/api/auth`인 이유: 로그아웃(`/api/auth/logout`)도 Refresh 토큰을 받아 DB에서 폐기해야 하는데, 재발급 경로(`/api/auth/refresh`)로만 좁히면 로그아웃 요청에 쿠키가 실리지 않는다 (ADR 0016).
+
+## 5. 오류 코드
+
+| 코드                    | HTTP 상태 | 뜻                                                                              |
+| ----------------------- | --------- | ------------------------------------------------------------------------------- |
+| `INVALID_INPUT`         | 400       | 요청 값 검증 실패 (`@Valid`)                                                    |
+| `UNAUTHORIZED`          | 401       | 로그인이 필요함 (토큰 없음·만료)                                                |
+| `LOGIN_FAILED`          | 401       | 이메일 또는 비밀번호가 틀림                                                     |
+| `INVALID_REFRESH_TOKEN` | 401       | Refresh 토큰이 없거나·만료·폐기됨 — 다시 로그인 필요                            |
+| `FORBIDDEN`             | 403       | 로그인은 했지만 역할 권한이 없음                                                |
+| `CSRF_INVALID`          | 403       | `X-XSRF-TOKEN` 헤더가 없거나 쿠키 값과 다름 (권한 문제가 아니라 토큰이 낡은 것) |
+| `DUPLICATE_EMAIL`       | 409       | 사장님 등록 시 같은 이메일이 이미 있음                                          |
+
+- `FORBIDDEN`과 `CSRF_INVALID`를 구분하는 이유: 전자는 그 역할로는 애초에 접근할 수 없는 API이고, 후자는 접근 권한은 있지만 CSRF 토큰이 오래됐거나 빠진 경우다. 화면은 `CSRF_INVALID`를 받으면 `GET /api/auth/csrf`로 토큰을 새로 받아 요청을 한 번 재시도한다.
+
+## 6. Refresh 토큰 재발급 규칙
+
+1. 쿠키의 Refresh 토큰 원문을 SHA-256 해시로 바꿔 `refresh_token`에서 조회한다. 없으면 `INVALID_REFRESH_TOKEN`.
+2. `UPDATE refresh_token SET is_revoked = true WHERE id = ? AND is_revoked = false`를 실행한다. 바뀐 행이 0이면 이미 폐기된 토큰이 재사용된 것이다.
+    - **10초 유예**: 방금 폐기(교체)된 토큰이 10초 안에 다시 오면, 같은 쿠키를 공유하는 여러 탭이 거의 동시에 재발급을 시도한 정상 상황으로 보고 `INVALID_REFRESH_TOKEN`만 돌려준다. 전체 폐기는 하지 않는다.
+    - 그보다 늦게(10초 이후) 재사용됐거나, 조회 시점엔 안 폐기였는데 막 폐기된 경우(동시 UPDATE 경합)가 아니라면 탈취로 보고 그 회원의 Refresh 토큰을 **모두** 폐기한다.
+3. 토큰이 만료됐으면 `INVALID_REFRESH_TOKEN`.
+4. 새 Access 토큰 + 새 Refresh 토큰을 발급한다(로테이션). 기존 토큰은 그대로 폐기 상태로 남는다.
+
+- WAS가 여러 대여도 2번의 조건부 `UPDATE`가 DB에서 한 번만 성공하므로 동시 재발급이 안전하게 막힌다.
+- 프론트(`lib/api/client.ts`)는 여러 요청이 동시에 401을 받아도 재발급 요청을 한 번만 보낸다. 재발급이 실패해도 원래 요청을 한 번 더 보낸다 — 다른 탭이 먼저 재발급해 쿠키가 이미 바뀌었을 수 있기 때문이다.
+
+## 7. 사장님 계정 등록 (curl)
+
+운영자 화면은 아직 없다(ADR 0016). 아래 스크립트로 운영자 계정에 로그인한 뒤 사장님 계정을 등록한다. 백엔드(`8080`)가 떠 있어야 한다.
+
+```bash
+# 백엔드(8080)가 떠 있을 때. 운영자 계정으로 로그인한 뒤 사장님을 등록한다
+JAR=$(mktemp)
+API=http://localhost:8080
+xsrf() { awk '$6=="XSRF-TOKEN"{print $7}' "$JAR"; }
+
+curl -s -c "$JAR" -b "$JAR" "$API/api/auth/csrf" > /dev/null
+read -p "운영자 이메일: " ADMIN_EMAIL; read -s -p "운영자 비밀번호: " ADMIN_PASSWORD; echo
+curl -s -c "$JAR" -b "$JAR" -H "X-XSRF-TOKEN: $(xsrf)" -H "Content-Type: application/json" \
+    -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" "$API/api/auth/login"; echo
+
+curl -s -c "$JAR" -b "$JAR" -H "X-XSRF-TOKEN: $(xsrf)" -H "Content-Type: application/json" \
+    -d '{"email":"owner1@test.com","password":"owner-pass-1","nickname":"테스트 사장님"}' \
+    "$API/api/admin/owners"; echo
+rm -f "$JAR"
+```
+
+- `$JAR`(쿠키 저장 파일)로 CSRF·로그인 쿠키를 요청 사이에 이어간다. `xsrf()`는 그 파일에서 `XSRF-TOKEN` 값만 뽑는다.
+- 운영자 이메일·비밀번호는 화면 입력(`read`)으로 받아 스크립트나 셸 기록에 평문으로 남지 않게 한다.

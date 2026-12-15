@@ -108,8 +108,9 @@ WAS는 Docker 컨테이너로 2대 이상 띄워 로드 밸런싱한다. 어느 
 - 암호화할 때마다 무작위 IV를 만든다. 저장 형식은 `v1:` + base64(IV + 암호문)이다.
 - 검색이 필요한 값은 `~_hash` 컬럼에 HMAC-SHA256을 저장하고 해시끼리 비교한다. 이메일은 해시 전에 `trim()` + 소문자로 정규화한다.
     ```java
-    memberRepository.findByEmailHash(CryptoUtils.hmac(EmailUtils.normalize(inputEmail)));
+    memberRepository.findByEmailHash(CryptoUtils.hmac(EmailUtils.normalize(inputEmail), cryptoProperties.hmacKeyBytes()));
     ```
+    키는 `global/crypto/CryptoProperties`가 읽어 넘긴다(유틸 자체는 키를 보관하지 않는다).
 - 암호화 키와 HMAC 키는 서로 다른 키를 쓰고, 환경 변수 `CRYPTO_ENCRYPT_KEY`, `CRYPTO_HMAC_KEY`로만 읽는다.
 - 복호화한 개인정보와 키는 로그에 남기지 않는다. 화면에 보여 줄 때는 마스킹 유틸(`MaskingUtils`)을 거친다 (예: `010-****-5678`).
 - 사장님에게는 배달을 위해 배송지 **전체**를 보여 주되, 주문이 조리 완료(`COMPLETED`)·취소(`CANCELED`)되면 API가 마스킹해서 내려준다. 연락처는 항상 마스킹한다. 손님 본인에게는 자기 주문의 배송지·연락처를 마스킹해서 보여 준다.
@@ -122,14 +123,18 @@ WAS는 Docker 컨테이너로 2대 이상 띄워 로드 밸런싱한다. 어느 
 - 환경별 구현체 선택은 `@Profile`이 아니라 설정값(`file.storage` 등) + `@ConditionalOnProperty`로 한다.
 - `stg`, `prod`는 `spring.flyway.clean-disabled: true`
 
-## 인증 (ADR 0006)
+## 인증 (ADR 0006, 0016)
 
 - 인증 코드는 `auth` 도메인에 둔다: `AuthApiController`(로그인·재발급·로그아웃), OAuth2 성공 핸들러, JWT 발급·검증
 - 손님은 간편 로그인(카카오·네이버·구글), 사장님·운영자는 이메일 + 비밀번호
-- Access 토큰 30분, Refresh 토큰 14일. 둘 다 HttpOnly·Secure·SameSite=Lax 쿠키로 내려주고, Refresh 쿠키의 `Path`는 `/api/auth/refresh`로 제한한다.
-- JWT 필터는 쿠키와 `Authorization: Bearer` 헤더를 모두 확인한다.
+- JWT는 jjwt로 발급·검증하고, `auth/jwt/JwtAuthenticationFilter`(`OncePerRequestFilter`)가 쿠키 → `Authorization: Bearer` 헤더 순으로 읽는다. 필터는 빈으로 만들지 않고 `SecurityConfig`에서만 등록한다.
+- Access 토큰 30분, Refresh 토큰 14일. 둘 다 HttpOnly·Secure·SameSite=Lax 쿠키로 내려주고, Refresh 쿠키의 `Path`는 `/api/auth`로 제한한다(로그아웃도 Refresh 토큰을 받아 폐기해야 해서 `/api/auth/refresh`보다 넓다, ADR 0016).
+- 쿠키 인증이라 CSRF를 켠다(`csrf.spa()`: `XSRF-TOKEN` 쿠키 → `X-XSRF-TOKEN` 헤더). GET 요청은 데이터를 바꾸지 않는다.
 - Refresh 토큰은 원문이 아니라 해시를 `refresh_token`에 저장한다. 재발급할 때마다 교체하고, 이미 교체된 토큰이 다시 오면 그 회원의 Refresh 토큰을 모두 폐기한다.
+- Refresh 토큰 재발급은 `UPDATE ... WHERE id = ? AND is_revoked = false`의 변경 행 수로 판정한다(0이면 재사용 → 전체 폐기). 단, 방금 교체된 토큰이 **10초 유예** 안에 다시 오면 여러 탭의 동시 재발급으로 보고 401만 돌려주고 전체 폐기는 하지 않는다.
+- 401·403 응답은 `SecurityConfig`가 `HandlerExceptionResolver`로 넘겨 `GlobalExceptionHandler`가 만든다. CSRF 검증 실패는 `CSRF_INVALID`(403)로 권한 부족(`FORBIDDEN`)과 구분한다.
 - 간편 로그인 회원은 `social_account.(provider, provider_user_id)`로 식별한다. 이메일이 같다고 다른 회원과 합치지 않는다. 사장님·운영자의 이메일 로그인은 `member.email_hash`로 찾는다.
+- `AuthServiceImpl.login`은 비밀번호 비교(BCrypt) 동안 트랜잭션을 걸지 않는다. BCrypt 연산은 느린데, 트랜잭션 안에서 하면 그만큼 DB 커넥션을 오래 쥐게 된다.
 - JWT 서명 키와 OAuth 클라이언트 시크릿은 환경 변수로만 읽는다. 토큰 원문은 로그에 남기지 않는다.
 
 ## 로깅·보안
