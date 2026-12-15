@@ -51,7 +51,7 @@ paths:
 - 토큰은 HttpOnly 쿠키로만 다룬다. localStorage·sessionStorage·자바스크립트 변수에 토큰을 저장하지 않는다.
 - `lib/api/`의 공통 함수(`apiFetch`, `client.ts`)가 브라우저 요청에 쿠키를 포함하고(`credentials: 'include'`), 401 응답이면 `/api/auth/refresh`로 한 번 재발급한 뒤 원래 요청을 다시 보낸다. 재발급도 실패하면 로그인 화면으로 보낸다. `client.ts`는 브라우저 전용이다(서버 컴포넌트에서 쓰지 않는다).
 - `apiFetch`는 쓰기 요청에 `X-XSRF-TOKEN` 헤더를 붙인다. `XSRF-TOKEN` 쿠키가 없으면 `GET /api/auth/csrf`로 먼저 받는다.
-- 401 재발급은 동시에 여러 요청이 실패해도 한 번만 보낸다(같은 Refresh 토큰을 두 번 쓰면 서버가 전부 폐기한다).
+- 401 재발급은 동시에 여러 요청이 실패해도 한 번만 보낸다. 서버는 이미 교체된 Refresh 토큰이 10초가 지나 다시 오면 탈취로 보고 그 회원의 토큰을 전부 폐기한다. 10초 안이면 401만 돌려주므로, 재발급이 실패해도 원래 요청을 한 번 더 보낸다(다른 탭이 갱신한 쿠키를 쓰기 위해).
 - `apiFetch(path, init, { redirectOnUnauthorized })`: 재발급까지 실패했을 때 로그인 화면으로 보낼지 정한다. 기본값은 `true`이고, 로그인 여부만 확인하는 호출(`fetchMe` 등)은 `false`로 호출해 중복 이동을 막는다 — 이동은 `RoleGuardLayout`이 맡는다.
 - 로그인 성공·로그아웃·역할 불일치로 인한 이동은 `router.replace`가 아니라 `window.location.replace`(새로 불러오기)를 쓴다. `cacheComponents`가 떠난 화면을 `<Activity mode="hidden">`으로 숨겨 상태를 유지하기 때문에, 하드 이동으로 로그인 폼 입력값·이전 계정 상태가 남지 않게 한다.
 - 서버 컴포넌트에서 로그인 사용자 데이터를 가져올 때는 요청 쿠키를 Spring 호출에 그대로 전달한다. 이 처리도 `lib/api/` 안에 둔다.

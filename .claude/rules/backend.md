@@ -111,7 +111,7 @@ WAS는 Docker 컨테이너로 2대 이상 띄워 로드 밸런싱한다. 어느 
     memberRepository.findByEmailHash(CryptoUtils.hmac(EmailUtils.normalize(inputEmail), cryptoProperties.hmacKeyBytes()));
     ```
     키는 `global/crypto/CryptoProperties`가 읽어 넘긴다(유틸 자체는 키를 보관하지 않는다).
-- 암호화 키와 HMAC 키는 서로 다른 키를 쓰고, 환경 변수 `CRYPTO_ENCRYPT_KEY`, `CRYPTO_HMAC_KEY`로만 읽는다.
+- 암호화 키와 HMAC 키는 서로 다른 키를 쓰고, 환경 변수 `CRYPTO_ENCRYPT_KEY`, `CRYPTO_HMAC_KEY`로만 읽는다. 둘이 같거나, base64로 인코딩한 32바이트가 아니면 `CryptoProperties`가 기동을 거부한다. 키·비밀번호를 담는 설정 레코드는 `toString()`에서 값을 가린다.
 - 복호화한 개인정보와 키는 로그에 남기지 않는다. 화면에 보여 줄 때는 마스킹 유틸(`MaskingUtils`)을 거친다 (예: `010-****-5678`).
 - 사장님에게는 배달을 위해 배송지 **전체**를 보여 주되, 주문이 조리 완료(`COMPLETED`)·취소(`CANCELED`)되면 API가 마스킹해서 내려준다. 연락처는 항상 마스킹한다. 손님 본인에게는 자기 주문의 배송지·연락처를 마스킹해서 보여 준다.
 
