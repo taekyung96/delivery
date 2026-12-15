@@ -20,7 +20,10 @@ export function logout(): Promise<void> {
 
 /**
  * 로그인한 회원 정보. 로그인하지 않았으면 ApiError(UNAUTHORIZED).
+ * 로그인 화면 이동은 호출하는 쪽(RoleGuardLayout)이 맡으므로 재발급 실패 시 강제 이동을 하지 않는다.
  */
 export function fetchMe(): Promise<AuthMember> {
-    return apiFetch<AuthMember>("/api/auth/me");
+    return apiFetch<AuthMember>("/api/auth/me", undefined, {
+        redirectOnUnauthorized: false,
+    });
 }

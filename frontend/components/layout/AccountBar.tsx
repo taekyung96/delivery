@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/common/Button";
 import { logout } from "@/lib/api/auth";
 
@@ -15,16 +14,17 @@ interface AccountBarProps {
  * 역할 화면 상단의 계정 표시와 로그아웃 버튼.
  */
 export function AccountBar({ nickname, loginPath }: AccountBarProps) {
-    const router = useRouter();
     const [pending, setPending] = useState(false);
 
     async function handleLogout() {
         setPending(true);
         try {
             await logout();
-        } finally {
-            router.replace(loginPath);
+        } catch {
+            // 무시: 쿠키가 이미 지워졌거나 네트워크 오류여도 로그인 화면으로는 보낸다
         }
+        // cacheComponents가 보존한 "로그아웃 중" 상태가 다음 로그인 화면에 남지 않도록 하드 이동한다
+        window.location.replace(loginPath);
     }
 
     return (

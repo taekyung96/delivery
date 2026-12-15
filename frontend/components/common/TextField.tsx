@@ -29,7 +29,7 @@ export function TextField({
                 id={inputId}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : undefined}
-                className={`h-12 rounded-md border bg-white px-4 text-body text-text-primary placeholder:text-text-placeholder ${error ? "border-danger" : "border-border-default"} ${className}`}
+                className={`h-12 rounded-md border bg-white px-4 text-body text-text-primary placeholder:text-text-placeholder focus:border-primary ${error ? "border-danger" : "border-border-default"} ${className}`}
                 {...props}
             />
             {error && (

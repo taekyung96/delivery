@@ -1,3 +1,8 @@
+/**
+ * 백엔드 API 호출 공통 함수. 브라우저에서만 쓴다 — document.cookie로 CSRF 쿠키를 읽고,
+ * 모듈 전역 변수로 진행 중인 재발급·CSRF 요청을 하나로 묶는다(탭 하나 안에서의 중복 호출 기준).
+ * 서버 컴포넌트가 Spring을 직접 호출할 때 쓸, 요청 쿠키를 그대로 넘기는 함수는 별도로 추가한다(아직 없음).
+ */
 import type { ApiResponse } from "@/types/api";
 import { loginPathFor } from "@/lib/constants/authRoutes";
 
@@ -30,6 +35,9 @@ const NO_REFRESH_PATHS = [
  */
 let refreshPromise: Promise<boolean> | null = null;
 
+/** 진행 중인 CSRF 토큰 요청. 여러 호출이 동시에 쿠키가 없다고 봐도 요청은 한 번만 보낸다. */
+let csrfPromise: Promise<void> | null = null;
+
 function baseUrl(): string {
     return process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
 }
@@ -45,6 +53,28 @@ function readCookie(name: string): string | null {
     return found ? decodeURIComponent(found.slice(prefix.length)) : null;
 }
 
+/** fetch 자체가 실패했을 때(네트워크 끊김 등) 던지는 공통 오류. 호출하는 쪽은 오류 모양을 하나만 보면 된다. */
+function networkError(): ApiError {
+    return new ApiError("NETWORK_ERROR", "서버와 연결하지 못했어요");
+}
+
+/**
+ * CSRF 토큰 쿠키를 서버에서 새로 받는다. 여러 호출이 겹쳐도 요청은 한 번만 보낸다.
+ */
+function requestCsrfToken(): Promise<void> {
+    csrfPromise ??= fetch(`${baseUrl()}/api/auth/csrf`, {
+        credentials: "include",
+    })
+        .then(() => undefined)
+        .catch(() => {
+            throw networkError();
+        })
+        .finally(() => {
+            csrfPromise = null;
+        });
+    return csrfPromise;
+}
+
 /**
  * CSRF 토큰 쿠키가 없으면 서버에서 받아 온 뒤 값을 돌려준다.
  */
@@ -53,26 +83,38 @@ async function ensureCsrfToken(): Promise<string | null> {
     if (existing) {
         return existing;
     }
-    await fetch(`${baseUrl()}/api/auth/csrf`, { credentials: "include" });
+    await requestCsrfToken();
     return readCookie(CSRF_COOKIE);
 }
 
 async function send(path: string, init?: RequestInit): Promise<Response> {
     const method = (init?.method ?? "GET").toUpperCase();
     const headers = new Headers(init?.headers);
-    headers.set("Content-Type", "application/json");
+    // FormData는 브라우저가 boundary를 담아 Content-Type을 직접 채워야 해서 덮어쓰지 않는다
+    const isFormData = init?.body instanceof FormData;
+    if (
+        init?.body !== undefined &&
+        !isFormData &&
+        !headers.has("Content-Type")
+    ) {
+        headers.set("Content-Type", "application/json");
+    }
     if (!SAFE_METHODS.has(method)) {
         const csrfToken = await ensureCsrfToken();
         if (csrfToken) {
             headers.set(CSRF_HEADER, csrfToken);
         }
     }
-    return fetch(`${baseUrl()}${path}`, {
-        ...init,
-        method,
-        headers,
-        credentials: "include",
-    });
+    try {
+        return await fetch(`${baseUrl()}${path}`, {
+            ...init,
+            method,
+            headers,
+            credentials: "include",
+        });
+    } catch {
+        throw networkError();
+    }
 }
 
 function refreshOnce(): Promise<boolean> {
@@ -90,7 +132,7 @@ async function parse<T>(response: Response): Promise<T> {
     try {
         body = (await response.json()) as ApiResponse<T>;
     } catch {
-        throw new ApiError("NETWORK_ERROR", "서버와 연결하지 못했어요");
+        throw networkError();
     }
     if (!body.success) {
         throw new ApiError(
@@ -116,16 +158,21 @@ function redirectToLogin(): void {
  * 백엔드 API를 호출하고 공통 응답(ApiResponse<T>)에서 data만 꺼내 반환한다.
  * 쿠키를 함께 보내고, 쓰기 요청에는 CSRF 헤더를 붙인다. 401이면 한 번 재발급한 뒤 원래 요청을 다시 보낸다 (ADR 0006).
  * 실패 응답이면 ApiError를 던진다.
+ *
+ * @param options.redirectOnUnauthorized 재발급까지 실패했을 때 로그인 화면으로 보낼지 여부. 기본 true.
+ *   `RoleGuardLayout`처럼 호출하는 쪽이 이미 로그인 여부로 리다이렉트를 하면 false로 중복 이동을 막는다(`fetchMe`가 그 예).
  */
 export async function apiFetch<T>(
     path: string,
     init?: RequestInit,
+    options?: { redirectOnUnauthorized?: boolean },
 ): Promise<T> {
+    const redirectOnUnauthorized = options?.redirectOnUnauthorized ?? true;
     let response = await send(path, init);
 
-    // CSRF 쿠키가 서버 토큰과 어긋났으면(예: 브라우저 재시작) 토큰을 새로 받아 한 번 다시 보낸다
+    // CSRF 쿠키가 서버 토큰과 어긋났으면(쿠키가 아직 없거나 다른 요청과 겹쳐 갱신 전에 보냈을 때) 토큰을 새로 받아 한 번 다시 보낸다
     if (response.status === 403 && (await isCsrfInvalid(response))) {
-        await fetch(`${baseUrl()}/api/auth/csrf`, { credentials: "include" });
+        await requestCsrfToken();
         response = await send(path, init);
     }
 
@@ -136,7 +183,9 @@ export async function apiFetch<T>(
         if (refreshed || retried.status !== 401) {
             return parse<T>(retried);
         }
-        redirectToLogin();
+        if (redirectOnUnauthorized) {
+            redirectToLogin();
+        }
         return parse<T>(retried);
     }
     return parse<T>(response);

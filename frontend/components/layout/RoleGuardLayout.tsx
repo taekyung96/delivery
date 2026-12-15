@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import { AccountBar } from "@/components/layout/AccountBar";
 import { useAuth } from "@/hooks/useAuth";
 import type { MemberRole } from "@/types/auth";
@@ -23,18 +22,18 @@ export function RoleGuardLayout({
     children,
 }: RoleGuardLayoutProps) {
     const { member, loading } = useAuth();
-    const router = useRouter();
     const allowed = member?.role === allowedRole;
 
     useEffect(() => {
         if (!loading && !allowed) {
-            router.replace(loginPath);
+            // cacheComponents가 숨겨 둔(Activity) 이전 화면의 상태를 지우도록 하드 이동으로 보낸다
+            window.location.replace(loginPath);
         }
-    }, [loading, allowed, loginPath, router]);
+    }, [loading, allowed, loginPath]);
 
     if (!member || !allowed) {
         return (
-            <p className="p-6 text-body-sm text-text-secondary">
+            <p role="status" className="p-6 text-body-sm text-text-secondary">
                 로그인 상태를 확인하고 있어요
             </p>
         );

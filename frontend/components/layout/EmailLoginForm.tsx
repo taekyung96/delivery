@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { TextField } from "@/components/common/TextField";
 import { login, logout } from "@/lib/api/auth";
@@ -26,11 +25,11 @@ export function EmailLoginForm({
     successPath,
     wrongRoleMessage,
 }: EmailLoginFormProps) {
-    const router = useRouter();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+    const errorId = useId();
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -39,11 +38,17 @@ export function EmailLoginForm({
         try {
             const member = await login({ email, password });
             if (member.role !== expectedRole) {
-                await logout();
+                try {
+                    await logout();
+                } catch {
+                    // 무시: 로그아웃이 실패해도 아래 안내 문구는 그대로 보여 준다
+                }
+                setPassword("");
                 setError(wrongRoleMessage);
                 return;
             }
-            router.replace(successPath);
+            // cacheComponents가 보존하는 입력값을 지우도록 로그인 경계를 넘을 때는 하드 이동한다
+            window.location.replace(successPath);
         } catch (e) {
             setError(
                 e instanceof ApiError
@@ -78,11 +83,16 @@ export function EmailLoginForm({
                         autoComplete="current-password"
                         value={password}
                         onChange={(event) => setPassword(event.target.value)}
+                        aria-describedby={error ? errorId : undefined}
                         required
                     />
                 </div>
                 {error && (
-                    <p role="alert" className="text-label text-danger-text">
+                    <p
+                        id={errorId}
+                        role="alert"
+                        className="text-label text-danger-text"
+                    >
                         {error}
                     </p>
                 )}
