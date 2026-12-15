@@ -117,7 +117,8 @@ WAS는 Docker 컨테이너로 2대 이상 띄워 로드 밸런싱한다. 어느 
 ## 프로파일 (ADR 0009)
 
 - 프로파일은 `local`, `dev`, `stg`, `prod` 4개. 공통 값은 `application.yml`, 환경별 값은 `application-{프로파일}.yml`
-- 키·비밀번호·DB 접속 정보는 `${환경변수}`로만 넣는다. yml에 값을 직접 쓰지 않는다.
+- **비밀값만** `${환경변수}`로 넣는다: DB 비밀번호, 토스 시크릿 키, JWT 서명 키, 암호화·HMAC 키, OAuth 클라이언트 시크릿. (ADR 0015)
+- 비밀값이 아닌 환경별 값(DB 주소·사용자명, 파일 저장 경로 등)은 `application-{프로파일}.yml`에 직접 쓴다.
 - 환경별 구현체 선택은 `@Profile`이 아니라 설정값(`file.storage` 등) + `@ConditionalOnProperty`로 한다.
 - `stg`, `prod`는 `spring.flyway.clean-disabled: true`
 
@@ -206,10 +207,10 @@ com.delivery
 
 ## 테스트
 
-| 종류 | DB | 표시 | 실행 |
-| --- | --- | --- | --- |
-| 단위 테스트 (Entity 상태 전이, 금액 계산, `@WebMvcTest` 컨트롤러) | 불필요 | 없음 | `./gradlew build` (평소) |
-| 통합 테스트 (`@SpringBootTest`, Mapper 쿼리, 동시성, Flyway) | 필요 | `@Tag(TestTags.INTEGRATION)` | `./gradlew integrationTest` (DB 실행 후) |
+| 종류                                                              | DB     | 표시                         | 실행                                     |
+| ----------------------------------------------------------------- | ------ | ---------------------------- | ---------------------------------------- |
+| 단위 테스트 (Entity 상태 전이, 금액 계산, `@WebMvcTest` 컨트롤러) | 불필요 | 없음                         | `./gradlew build` (평소)                 |
+| 통합 테스트 (`@SpringBootTest`, Mapper 쿼리, 동시성, Flyway)      | 필요   | `@Tag(TestTags.INTEGRATION)` | `./gradlew integrationTest` (DB 실행 후) |
 
 - DB에 접속하는 테스트에는 반드시 `@Tag(TestTags.INTEGRATION)`을 붙인다. 빠뜨리면 평소 `build`가 DB 없이 실패한다.
 - 태그 문자열을 직접 쓰지 않고 `support/TestTags` 상수를 쓴다.
