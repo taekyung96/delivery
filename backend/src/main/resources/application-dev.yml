@@ -1,0 +1,12 @@
+spring:
+    datasource:
+        url: ${DB_URL}
+        username: ${DB_USERNAME}
+        password: ${DB_PASSWORD}
+
+logging:
+    level:
+        com.delivery: DEBUG
+
+file:
+    local-path: ${FILE_LOCAL_PATH}

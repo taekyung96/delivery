@@ -1,0 +1,22 @@
+# 프로젝트 이름을 고정한다. 지정하지 않으면 폴더 이름이 볼륨·네트워크 이름 앞에 붙는다.
+name: delivery
+
+services:
+    # 로컬 개발용 PostgreSQL. dev·stg·prod는 각 환경의 DB를 쓴다.
+    postgres:
+        image: postgres:17
+        container_name: delivery-postgres-17
+        ports:
+            # 로컬에 이미 5432를 쓰는 다른 PostgreSQL이 있으면 DB_PORT로 호스트 포트만 바꿀 수 있다.
+            - "${DB_PORT:-5432}:5432"
+        environment:
+            POSTGRES_DB: delivery
+            POSTGRES_USER: delivery
+            POSTGRES_PASSWORD: ${DB_PASSWORD}
+        volumes:
+            # WSL2에서 /mnt/c(NTFS) 바인드 마운트는 권한 문제가 생겨 네임드 볼륨을 쓴다.
+            # 볼륨 이름은 컨테이너 이름과 맞춘다.
+            - delivery-postgres-17-data:/var/lib/postgresql/data
+
+volumes:
+    delivery-postgres-17-data: {}

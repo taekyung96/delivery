@@ -1,0 +1,14 @@
+spring:
+    datasource:
+        url: ${DB_URL}
+        username: ${DB_USERNAME}
+        password: ${DB_PASSWORD}
+    flyway:
+        clean-disabled: true
+
+logging:
+    level:
+        com.delivery: INFO
+
+file:
+    local-path: ${FILE_LOCAL_PATH}

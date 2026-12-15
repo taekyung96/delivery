@@ -1,0 +1,70 @@
+---
+paths:
+    - "frontend/**"
+---
+
+# 프론트엔드 규칙 (Next.js App Router · TypeScript · Tailwind)
+
+## 네이밍
+
+| 대상                | 규칙                                                 |
+| ------------------- | ---------------------------------------------------- |
+| React 컴포넌트 파일 | PascalCase (`OrderCard.tsx`)                         |
+| React 훅 파일       | camelCase + `use` 접두사 (`useCart.ts`)              |
+| TS 인터페이스·타입  | PascalCase, `I` 접두사 금지 (`Order`, `IOrder` 아님) |
+| CSS·Tailwind 클래스 | kebab-case                                           |
+
+## 구조
+
+- 컴포넌트는 기본적으로 서버 컴포넌트(서버에서 렌더링되는 컴포넌트)로 만든다. 클릭·입력 같은 상호작용이 필요할 때만 `'use client'`를 붙인다.
+- 화면 경로는 라우트 그룹(URL에 영향 없이 폴더로 화면 묶음을 나누는 기능)으로 역할별로 나눈다.
+    ```
+    app/
+    ├── (customer)/        # 손님: /
+    ├── owner/             # 사장님: /owner/**
+    └── admin/             # 운영자: /admin/**
+    ```
+- 백엔드 호출은 `lib/api/`의 공통 함수로만 한다. 컴포넌트에서 `fetch`를 직접 흩어 쓰지 않는다.
+- `any`를 쓰지 않는다. API 응답 타입은 `types/`에 정의한다.
+
+## 결제·금액
+
+- 화면에서는 금액을 **표시만** 한다. 금액 계산 로직을 프론트에 두지 않는다.
+- 토스 **클라이언트 키**만 프론트에 둔다 (`NEXT_PUBLIC_` 환경 변수). 시크릿 키는 절대 프론트에 두지 않는다.
+
+## 공통화
+
+| 종류                            | 위치                 | 예                                                        |
+| ------------------------------- | -------------------- | --------------------------------------------------------- |
+| 공용 함수                       | `lib/utils/`         | `formatPrice()`, `formatDateTime()`, `orderStatusLabel()` |
+| 공용 훅                         | `hooks/`             | `useCart()`, `useAuth()`                                  |
+| 공용 UI 컴포넌트                | `components/common/` | `Button`, `PriceText`, `OrderStatusBadge`, `EmptyState`   |
+| 역할 화면끼리 공유하는 레이아웃 | `components/layout/` | `OwnerLayout`, `AdminTable`                               |
+| 백엔드 호출                     | `lib/api/`           | `fetchOrders()`, `confirmPayment()`                       |
+
+- 같은 Tailwind 클래스 묶음(버튼·카드·뱃지 모양 등)이 2곳 이상 나오면 컴포넌트로 만든다. 클래스 문자열을 페이지마다 복사하지 않는다.
+- 페이지 파일(`app/**/page.tsx`)에는 화면 조립만 두고, 재사용 가능한 로직·UI는 위 공용 위치로 뺀다.
+- 한 화면에서만 쓰는 컴포넌트는 그 화면 폴더의 `_components/`에 두고, 다른 화면에서도 쓰게 되면 `components/common/`으로 옮긴다.
+
+## 인증 (ADR 0006)
+
+- 토큰은 HttpOnly 쿠키로만 다룬다. localStorage·sessionStorage·자바스크립트 변수에 토큰을 저장하지 않는다.
+- `lib/api/`의 공통 함수가 브라우저 요청에 쿠키를 포함하고(`credentials: 'include'`), 401 응답이면 `/api/auth/refresh`로 한 번 재발급한 뒤 원래 요청을 다시 보낸다. 재발급도 실패하면 로그인 화면으로 보낸다.
+- 서버 컴포넌트에서 로그인 사용자 데이터를 가져올 때는 요청 쿠키를 Spring 호출에 그대로 전달한다. 이 처리도 `lib/api/` 안에 둔다.
+- 간편 로그인 버튼은 Spring의 `/oauth2/authorization/{kakao|naver|google}`로 이동만 한다. 로그인 처리 로직을 프론트에 두지 않는다.
+- 로그인 여부·역할에 따른 화면 접근 제한은 공용 훅·레이아웃 한 곳에서 처리한다. 실제 권한 검사는 Spring이 하므로 화면 제한은 사용 편의용이다.
+
+## 코드값 (ADR 0005)
+
+- 상태값·코드값 목록과 라벨은 `GET /api/codes/{그룹}`에서 받는다. 공용 훅 `useCodes('ORDER_STATUS')`로만 가져온다.
+- 페이지에 `"결제 완료"` 같은 라벨이나 `if (status === 'PAID')` 식의 라벨 분기를 직접 쓰지 않는다.
+- 상태 표시는 공용 컴포넌트(`OrderStatusBadge`, `PaymentStatusBadge`)로만 한다. 상태별 색상은 이 컴포넌트 한 곳에서 정한다.
+- 관리자 메뉴 목록은 `lib/constants/adminMenu.ts` 한 곳에서 관리한다.
+
+## 디자인
+
+- 기준: [배달 주문 디자인 시스템](https://claude.ai/artifact/WCFcuX5w6bCAmbkpgrGrBN). 색·글자·간격·모서리는 이 시스템의 토큰 이름으로만 쓰고, 컴포넌트 11개(Button, Chip, Badge, TextField, Switch, QuantityStepper, StatusSteps, EmptyState, InfoCard, Dialog, Navigation)는 `components/common/`에 같은 이름으로 만든다.
+- 간격은 Tailwind 기본 4px 단위(`mt-1`=4px)를 그대로 쓰고 1·2·3·4·5·6·8·10 단계만 쓴다. `mt-[13px]` 같은 임의값은 쓰지 않는다.
+- 색·글꼴·간격은 디자인 토큰(디자인 기본값에 이름을 붙인 것, Tailwind 설정에 정의)만 쓴다. `#ff6600`, `13px` 같은 값을 직접 쓰지 않는다.
+- 화면별 주 사용 기기: 손님은 모바일, 사장님은 태블릿, 운영자는 PC. Flexbox·Grid로 반응형으로 만들되 이 기기를 기준으로 설계한다.
+- 들여쓰기 4칸은 `.prettierrc`의 `"tabWidth": 4`로 강제한다.
