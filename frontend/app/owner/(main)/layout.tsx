@@ -1,0 +1,14 @@
+import type { ReactNode } from "react";
+import { RoleGuardLayout } from "@/components/layout/RoleGuardLayout";
+import { LOGIN_PATH } from "@/lib/constants/authRoutes";
+
+/**
+ * 사장님 화면 공통 레이아웃. 로그인한 사장님만 볼 수 있다. 로그인 화면(/owner/login)은 이 그룹 밖에 있다.
+ */
+export default function OwnerMainLayout({ children }: { children: ReactNode }) {
+    return (
+        <RoleGuardLayout allowedRole="OWNER" loginPath={LOGIN_PATH.OWNER}>
+            {children}
+        </RoleGuardLayout>
+    );
+}
