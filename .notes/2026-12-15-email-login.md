@@ -1139,6 +1139,12 @@ import java.time.Duration;
  */
 @ConfigurationProperties(prefix = "jwt")
 public record JwtProperties(String secret, Duration accessTokenTtl, Duration refreshTokenTtl) {
+
+    /** 로그·오류 보고에 서명 키가 찍히지 않게 가린다. */
+    @Override
+    public String toString() {
+        return "JwtProperties[secret=****, accessTokenTtl=" + accessTokenTtl + ", refreshTokenTtl=" + refreshTokenTtl + "]";
+    }
 }
 ```
 
@@ -1412,7 +1418,6 @@ import com.delivery.global.util.CryptoUtils;
 import com.delivery.member.service.MemberService;
 import com.delivery.member.vo.MemberCredentialVo;
 import com.delivery.member.vo.MemberSummaryVo;
-import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -1421,12 +1426,13 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Base64;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * 이메일 로그인·재발급·로그아웃 구현 (ADR 0006, 0016).
  */
 @Service
-@RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
 
     private static final int REFRESH_TOKEN_BYTES = 32;
@@ -1438,14 +1444,32 @@ public class AuthServiceImpl implements AuthService {
     private final JwtProperties jwtProperties;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    /** 없는 이메일로 로그인할 때 비교에 쓰는 해시. 실제 계정 비교와 걸리는 시간을 맞추기 위한 값이다. */
+    private final String dummyPasswordHash;
+
+    public AuthServiceImpl(MemberService memberService, RefreshTokenRepository refreshTokenRepository,
+                           JwtProvider jwtProvider, JwtProperties jwtProperties,
+                           PasswordEncoder passwordEncoder, Clock clock) {
+        this.memberService = memberService;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.jwtProvider = jwtProvider;
+        this.jwtProperties = jwtProperties;
+        this.passwordEncoder = passwordEncoder;
+        this.clock = clock;
+        this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
+    }
 
     @Override
     @Transactional
     public AuthTokens login(AuthLoginRequestVo request) {
-        MemberCredentialVo credential = memberService.findCredentialByEmail(request.email())
-                .filter(found -> passwordEncoder.matches(request.password(), found.encodedPassword()))
-                .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_FAILED));
-        return issueTokens(credential.memberId());
+        Optional<MemberCredentialVo> credential = memberService.findCredentialByEmail(request.email());
+        // 없는 이메일도 BCrypt 비교를 한 번 해서, 응답 시간 차이로 가입 여부를 알 수 없게 한다
+        String encodedPassword = credential.map(MemberCredentialVo::encodedPassword).orElse(dummyPasswordHash);
+        boolean matches = passwordEncoder.matches(request.password(), encodedPassword);
+        if (credential.isEmpty() || !matches) {
+            throw new BusinessException(ErrorCode.LOGIN_FAILED);
+        }
+        return issueTokens(credential.get().memberId());
     }
 
     // 재사용 감지 시 전체 폐기는 예외를 던져도 커밋돼야 한다
