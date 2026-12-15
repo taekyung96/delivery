@@ -11,3 +11,8 @@ logging:
 
 file:
     local-path: ./upload
+
+# 로컬은 http라 Secure 쿠키를 끈다
+auth:
+    cookie:
+        secure: false
