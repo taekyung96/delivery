@@ -18,13 +18,10 @@ const nextConfig: NextConfig = {
             return [];
         }
 
-        const apiInternalUrl =
-            process.env.API_INTERNAL_URL ?? "http://localhost:8080";
-
         return [
             {
                 source: "/api/:path*",
-                destination: `${apiInternalUrl}/api/:path*`,
+                destination: "http://localhost:8080/api/:path*",
             },
         ];
     },

@@ -1,7 +1,8 @@
 spring:
     datasource:
-        url: ${DB_URL:jdbc:postgresql://localhost:5432/delivery}
-        username: ${DB_USERNAME:delivery}
+        url: jdbc:postgresql://localhost:5432/delivery
+        username: delivery
+        # 비밀값만 환경 변수로 넣는다 (ADR 0015). 로컬은 backend/.env
         password: ${DB_PASSWORD}
 
 logging:
@@ -9,4 +10,4 @@ logging:
         com.delivery: DEBUG
 
 file:
-    local-path: ${FILE_LOCAL_PATH:./upload}
+    local-path: ./upload

@@ -1,7 +1,8 @@
 spring:
     datasource:
-        url: ${DB_URL}
-        username: ${DB_USERNAME}
+        # 서버 DB 주소는 배포 작업 때 정해서 적는다 (ADR 0015)
+        # url: jdbc:postgresql://{DB 호스트}:5432/delivery
+        username: delivery
         password: ${DB_PASSWORD}
 
 logging:
@@ -9,4 +10,5 @@ logging:
         com.delivery: DEBUG
 
 file:
-    local-path: ${FILE_LOCAL_PATH}
+    # 서버에 마운트한 업로드 경로는 배포 작업 때 정해서 적는다 (ADR 0008·0015)
+    # local-path: {서버 마운트 경로}
