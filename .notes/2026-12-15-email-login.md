@@ -2759,6 +2759,16 @@ export default function AdminLoginPage() {
 
 ---
 
+> **Task 5 코드 리뷰 반영 (구현 후, 커밋 `895d6f4`)** — 최종 코드는 저장소가 기준이다. 위 코드 블록과 다른 점:
+>
+> - `cacheComponents`는 떠난 화면을 `<Activity mode="hidden">`으로 숨겨 상태를 유지한다. 그래서 로그인 성공·로그아웃·역할 불일치 이동은 `router.replace` 대신 `window.location.replace`(새로 불러오기)를 쓴다. 로그인 폼의 비밀번호와 이전 계정 상태가 남지 않게 하기 위해서다.
+> - `apiFetch(path, init, { redirectOnUnauthorized })`: `fetchMe`는 `false`로 호출해 로그인 확인만으로는 이동하지 않는다. 이동은 `RoleGuardLayout`이 맡는다.
+> - `Content-Type: application/json`은 본문이 있고, FormData가 아니고, 호출하는 쪽이 지정하지 않았을 때만 붙인다.
+> - 네트워크 오류는 `ApiError("NETWORK_ERROR")`로 통일한다. CSRF 토큰 요청도 재발급처럼 한 번만 보낸다(`requestCsrfToken`). `client.ts`는 브라우저 전용이다.
+> - 접근성: 로그인 오류 문구를 `aria-describedby`로 입력창에 연결하고, 확인 중 문구에 `role="status"`를 붙인다. Button·TextField에 포커스 표시를 추가한다.
+
+---
+
 ### Task 6: 문서
 
 **Files:**
