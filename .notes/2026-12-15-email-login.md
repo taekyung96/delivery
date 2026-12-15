@@ -2249,14 +2249,37 @@ export async function apiFetch<T>(
     path: string,
     init?: RequestInit,
 ): Promise<T> {
-    const response = await send(path, init);
+    let response = await send(path, init);
+
+    // CSRF 쿠키가 서버 토큰과 어긋났으면(예: 브라우저 재시작) 토큰을 새로 받아 한 번 다시 보낸다
+    if (response.status === 403 && (await isCsrfInvalid(response))) {
+        await fetch(`${baseUrl()}/api/auth/csrf`, { credentials: "include" });
+        response = await send(path, init);
+    }
+
     if (response.status === 401 && !NO_REFRESH_PATHS.includes(path)) {
-        if (await refreshOnce()) {
-            return parse<T>(await send(path, init));
+        const refreshed = await refreshOnce();
+        // 재발급이 실패해도 다른 탭이 먼저 재발급해 쿠키가 바뀌었을 수 있어 원래 요청을 한 번 더 보낸다 (쿠키는 탭끼리 공유)
+        const retried = await send(path, init);
+        if (refreshed || retried.status !== 401) {
+            return parse<T>(retried);
         }
         redirectToLogin();
+        return parse<T>(retried);
     }
     return parse<T>(response);
+}
+
+/**
+ * 403 응답이 CSRF 토큰 불일치(CSRF_INVALID)인지 본문을 복제해 확인한다.
+ */
+async function isCsrfInvalid(response: Response): Promise<boolean> {
+    try {
+        const body = (await response.clone().json()) as ApiResponse<unknown>;
+        return body.error?.code === "CSRF_INVALID";
+    } catch {
+        return false;
+    }
 }
 ```
 
@@ -2747,6 +2770,7 @@ export default function AdminLoginPage() {
     - 배경: 이메일 로그인 구현을 앞두고 JWT 구현 방식, 쿠키 인증의 CSRF 방어, 사장님 계정 생성 방법, Refresh 쿠키 경로를 정해야 했다.
     - 선택지·결정 표: ① JWT — jjwt + 직접 필터(채택, 국내 현업 방식) vs Spring Resource Server ② CSRF — SameSite=Lax + `csrf.spa()` 토큰(채택, 이중 방어) vs SameSite만 ③ 사장님 계정 — 운영자 등록 API(채택, 실제 서비스 흐름에 가까움. 화면은 5단계) vs 로컬 샘플 데이터 vs 회원가입 ④ Refresh 쿠키 `Path=/api/auth`(채택: 로그아웃도 Refresh 토큰을 받아 폐기) vs `/api/auth/refresh`
     - 결과: 운영자 계정은 `ADMIN_EMAIL`·`ADMIN_PASSWORD`로 앱 시작 시 생성. 새 환경 변수 `JWT_SECRET`·`CRYPTO_ENCRYPT_KEY`·`CRYPTO_HMAC_KEY`. ADR 0006의 Refresh 쿠키 경로 항목을 대체. 규칙 위치: `.claude/rules/backend.md` — 인증, `.claude/rules/frontend.md` — 인증
+    - 결과에 추가(코드 리뷰 반영): ⑤ Refresh 재사용 감지에 **10초 유예** — 방금 교체된 토큰이 10초 안에 다시 오면 여러 탭의 동시 재발급으로 보고 401만 돌려주고, 그보다 늦은 재사용만 탈취로 보고 전체 폐기한다. 프론트는 재발급이 실패해도 원래 요청을 한 번 더 보낸다(다른 탭이 갱신한 쿠키 사용). ⑥ CSRF 불일치는 `CSRF_INVALID`(403)로 권한 부족(`FORBIDDEN`)과 구분하고, 프론트는 토큰을 새로 받아 한 번 재시도한다. ⑦ Bearer 헤더로 인증하는 요청에도 CSRF가 걸린다 — 모바일 앱을 만들 때 다시 검토한다. ⑧ JWT의 역할은 바뀌어도 Access 토큰 만료(최대 30분)까지 예전 값이 남는다. ⑨ 만료·폐기된 `refresh_token` 행 정리와 로그인 시도 제한은 후속 작업
 - [ ] **Step 2: ADR 0006** — 상태 줄을 `확정 (Refresh 쿠키 경로는 일부 대체됨 → 0016)`으로. 본문은 고치지 않는다.
 - [ ] **Step 3: `backend.md` 인증 절** — 아래로 교체·추가
     - "JWT 필터는 쿠키와 `Authorization: Bearer` 헤더를 모두 확인한다." → "JWT는 jjwt로 발급·검증하고, `auth/jwt/JwtAuthenticationFilter`(`OncePerRequestFilter`)가 쿠키 → `Authorization: Bearer` 헤더 순으로 읽는다. 필터는 빈으로 만들지 않고 `SecurityConfig`에서만 등록한다."
