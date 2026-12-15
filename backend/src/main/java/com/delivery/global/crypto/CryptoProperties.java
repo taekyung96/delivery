@@ -13,8 +13,11 @@ import javax.crypto.SecretKey;
 public record CryptoProperties(String encryptKey, String hmacKey) {
 
     public CryptoProperties {
-        CryptoUtils.decodeKey(encryptKey);
-        CryptoUtils.decodeKey(hmacKey);
+        CryptoUtils.decodeKey(encryptKey, "CRYPTO_ENCRYPT_KEY");
+        CryptoUtils.decodeKey(hmacKey, "CRYPTO_HMAC_KEY");
+        if (encryptKey.equals(hmacKey)) {
+            throw new IllegalStateException("CRYPTO_ENCRYPT_KEY와 CRYPTO_HMAC_KEY는 서로 달라야 해요");
+        }
     }
 
     public SecretKey encryptSecretKey() {
@@ -22,6 +25,12 @@ public record CryptoProperties(String encryptKey, String hmacKey) {
     }
 
     public byte[] hmacKeyBytes() {
-        return CryptoUtils.decodeKey(hmacKey);
+        return CryptoUtils.decodeKey(hmacKey, "CRYPTO_HMAC_KEY");
+    }
+
+    /** 로그·예외 메시지에 키 원문이 찍히지 않도록 마스킹한다. */
+    @Override
+    public String toString() {
+        return "CryptoProperties[encryptKey=****, hmacKey=****]";
     }
 }

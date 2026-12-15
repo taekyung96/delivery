@@ -74,4 +74,46 @@ class CryptoUtilsTest {
         assertThatThrownBy(() -> CryptoUtils.decodeKey("")).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> CryptoUtils.decodeKey(null)).isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void decodeKey_nonBase64_rejected() {
+        assertThatThrownBy(() -> CryptoUtils.decodeKey("not-base64!!"))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void decodeKey_withKeyName_messageNamesTheKey() {
+        assertThatThrownBy(() -> CryptoUtils.decodeKey(null, "CRYPTO_ENCRYPT_KEY"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("CRYPTO_ENCRYPT_KEY");
+        assertThatThrownBy(() -> CryptoUtils.decodeKey(Base64.getEncoder().encodeToString(new byte[16]), "CRYPTO_HMAC_KEY"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("CRYPTO_HMAC_KEY");
+    }
+
+    @Test
+    void decrypt_malformedBase64Payload_rejected() {
+        assertThatThrownBy(() -> CryptoUtils.decrypt("v1:not-base64!!", key))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void decrypt_truncatedPayload_rejected() {
+        // IV(12바이트)보다 짧은 페이로드 — 변조되거나 깨진 암호문을 흉내낸다
+        String tooShort = "v1:" + Base64.getEncoder().encodeToString(new byte[5]);
+
+        assertThatThrownBy(() -> CryptoUtils.decrypt(tooShort, key))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void decrypt_tamperedCipherText_rejected() {
+        String encrypted = CryptoUtils.encrypt("tamper-test", key);
+        byte[] payload = Base64.getDecoder().decode(encrypted.substring("v1:".length()));
+        payload[payload.length - 1] ^= 0x01;
+        String tampered = "v1:" + Base64.getEncoder().encodeToString(payload);
+
+        assertThatThrownBy(() -> CryptoUtils.decrypt(tampered, key))
+                .isInstanceOf(IllegalStateException.class);
+    }
 }

@@ -2,12 +2,15 @@ package com.delivery.member;
 
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
+import com.delivery.member.entity.MemberEntity;
 import com.delivery.member.entity.MemberRole;
+import com.delivery.member.repository.MemberRepository;
 import com.delivery.member.service.MemberService;
 import com.delivery.member.vo.MemberCredentialVo;
 import com.delivery.member.vo.OwnerRegisterRequestVo;
 import com.delivery.member.vo.OwnerRegisterResponseVo;
 import com.delivery.support.TestTags;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +41,12 @@ class MemberServiceIntegrationTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private MemberRepository memberRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private static String uniqueEmail() {
         return "owner-" + UUID.randomUUID() + "@test.com";
@@ -72,6 +81,20 @@ class MemberServiceIntegrationTest {
     }
 
     @Test
+    void registerOwner_thenReload_decryptsEmail() {
+        String email = uniqueEmail();
+        OwnerRegisterResponseVo response = memberService.registerOwner(
+                new OwnerRegisterRequestVo(email, "password123", "사장님"));
+
+        // 영속성 컨텍스트를 비워 DB에서 다시 읽게 한다 — EncryptConverter의 복호화 경로를 확인
+        entityManager.flush();
+        entityManager.clear();
+
+        MemberEntity reloaded = memberRepository.findById(response.memberId()).orElseThrow();
+        assertThat(reloaded.getEmail()).isEqualTo(email.trim());
+    }
+
+    @Test
     void findCredentialByEmail_normalizesEmail() {
         String email = uniqueEmail();
         OwnerRegisterResponseVo response = memberService.registerOwner(
@@ -89,12 +112,24 @@ class MemberServiceIntegrationTest {
         String email = "admin-" + UUID.randomUUID() + "@test.com";
 
         memberService.createAdminIfAbsent(email, "adminpass123");
+        Long memberId = memberService.findCredentialByEmail(email).orElseThrow().memberId();
         memberService.createAdminIfAbsent(email, "adminpass123");
 
+        String emailHash = jdbcTemplate.queryForObject(
+                "SELECT email_hash FROM member WHERE id = ?", String.class, memberId);
         Long count = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM member WHERE role = 'ADMIN' AND email_hash = (SELECT email_hash FROM member WHERE id = ?)",
-                Long.class, memberService.findCredentialByEmail(email).orElseThrow().memberId());
+                "SELECT count(*) FROM member WHERE email_hash = ?", Long.class, emailHash);
         assertThat(count).isEqualTo(1L);
         assertThat(memberService.findCredentialByEmail(email).orElseThrow().role()).isEqualTo(MemberRole.ADMIN);
+    }
+
+    @Test
+    void createAdminIfAbsent_emailBelongsToOwner_doesNotChangeRole() {
+        String email = uniqueEmail();
+        memberService.registerOwner(new OwnerRegisterRequestVo(email, "password123", "사장님"));
+
+        memberService.createAdminIfAbsent(email, "adminpass123");
+
+        assertThat(memberService.findCredentialByEmail(email).orElseThrow().role()).isEqualTo(MemberRole.OWNER);
     }
 }

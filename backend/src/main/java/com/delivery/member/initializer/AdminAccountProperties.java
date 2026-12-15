@@ -11,4 +11,10 @@ public record AdminAccountProperties(String email, String password) {
     public boolean isConfigured() {
         return email != null && !email.isBlank() && password != null && !password.isBlank();
     }
+
+    /** 로그·예외 메시지에 이메일·비밀번호 원문이 찍히지 않도록 마스킹한다. */
+    @Override
+    public String toString() {
+        return "AdminAccountProperties[email=****, password=****]";
+    }
 }

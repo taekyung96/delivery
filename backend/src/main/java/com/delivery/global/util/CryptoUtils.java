@@ -32,17 +32,32 @@ public final class CryptoUtils {
     }
 
     /**
-     * base64 키 문자열을 32바이트로 풀고 길이를 검증한다.
+     * base64 키 문자열을 32바이트로 풀고 길이를 검증한다. 오류 메시지에 쓸 일반 이름은 "암호화 키".
      *
-     * @throws IllegalStateException 키가 없거나 32바이트가 아닐 때
+     * @throws IllegalStateException 키가 없거나 base64 형식이 아니거나 32바이트가 아닐 때
      */
     public static byte[] decodeKey(String base64Key) {
+        return decodeKey(base64Key, "암호화 키");
+    }
+
+    /**
+     * base64 키 문자열을 32바이트로 풀고 길이를 검증한다. 오류 메시지에 {@code keyName}(환경 변수 이름 등)을 넣어
+     * 어떤 키가 문제인지 바로 알 수 있게 한다.
+     *
+     * @throws IllegalStateException 키가 없거나 base64 형식이 아니거나 32바이트가 아닐 때
+     */
+    public static byte[] decodeKey(String base64Key, String keyName) {
         if (base64Key == null || base64Key.isBlank()) {
-            throw new IllegalStateException("암호화 키가 설정되지 않았어요");
+            throw new IllegalStateException(keyName + "가 설정되지 않았어요");
         }
-        byte[] bytes = Base64.getDecoder().decode(base64Key);
+        byte[] bytes;
+        try {
+            bytes = Base64.getDecoder().decode(base64Key);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException(keyName + "는 base64로 인코딩한 32바이트여야 해요", e);
+        }
         if (bytes.length != KEY_LENGTH) {
-            throw new IllegalStateException("암호화 키는 base64로 인코딩한 32바이트여야 해요");
+            throw new IllegalStateException(keyName + "는 base64로 인코딩한 32바이트여야 해요");
         }
         return bytes;
     }
@@ -75,7 +90,7 @@ public final class CryptoUtils {
      * 복호화한다.
      *
      * @throws IllegalArgumentException 지원하지 않는 버전일 때
-     * @throws IllegalStateException    키가 다르거나 암호문이 변조됐을 때
+     * @throws IllegalStateException    키가 다르거나 암호문이 변조·손상됐을 때(형식 오류, 길이 부족 포함)
      */
     public static String decrypt(String cipherText, SecretKey key) {
         if (!cipherText.startsWith(VERSION_PREFIX)) {
@@ -87,7 +102,8 @@ public final class CryptoUtils {
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_LENGTH_BIT, payload, 0, IV_LENGTH));
             byte[] plain = cipher.doFinal(payload, IV_LENGTH, payload.length - IV_LENGTH);
             return new String(plain, StandardCharsets.UTF_8);
-        } catch (GeneralSecurityException e) {
+        } catch (GeneralSecurityException | IllegalArgumentException | IndexOutOfBoundsException e) {
+            // Base64 형식 오류, IV보다 짧은 페이로드, 변조로 인한 인증 태그 불일치를 모두 같은 오류로 묶는다
             throw new IllegalStateException("복호화에 실패했어요", e);
         }
     }
