@@ -12,6 +12,7 @@ public enum ErrorCode {
     FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없어요"),
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호를 확인해 주세요"),
     INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "다시 로그인해 주세요"),
+    CSRF_INVALID(HttpStatus.FORBIDDEN, "요청이 만료됐어요. 다시 시도해 주세요"),
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 등록된 이메일이에요"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없어요"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했어요");

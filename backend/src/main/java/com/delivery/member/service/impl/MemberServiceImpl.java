@@ -86,6 +86,13 @@ public class MemberServiceImpl implements MemberService {
         return new MemberSummaryVo(member.getId(), member.getNickname(), member.getRole());
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<MemberSummaryVo> findSummary(Long memberId) {
+        return memberRepository.findById(memberId)
+                .map(member -> new MemberSummaryVo(member.getId(), member.getNickname(), member.getRole()));
+    }
+
     private String hashEmail(String email) {
         return CryptoUtils.hmac(EmailUtils.normalize(email), cryptoProperties.hmacKeyBytes());
     }

@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
@@ -103,7 +104,22 @@ class AuthFlowIntegrationTest {
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(ownerEmail, PASSWORD)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("CSRF_INVALID"));
+    }
+
+    @Test
+    // csrfEndpoint_setsXsrfCookie와 같은 이유로 새 스프링 컨텍스트가 필요하다
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
+    void login_withXsrfCookieAndHeader_succeeds() throws Exception {
+        Cookie xsrf = cookie(mockMvc.perform(get("/api/auth/csrf")).andReturn(), "XSRF-TOKEN");
+
+        mockMvc.perform(post("/api/auth/login")
+                        .cookie(xsrf)
+                        .header("X-XSRF-TOKEN", xsrf.getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(ownerEmail, PASSWORD)))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -128,7 +144,7 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
-    void refresh_rotates_andReusedOldTokenRevokesAll() throws Exception {
+    void refresh_rotates_andImmediateReuseRejectedWithoutRevokingNewToken() throws Exception {
         Cookie first = cookie(login(ownerEmail, PASSWORD), "REFRESH_TOKEN");
 
         MvcResult rotated = refresh(first);
@@ -136,11 +152,13 @@ class AuthFlowIntegrationTest {
         Cookie second = cookie(rotated, "REFRESH_TOKEN");
         assertThat(second.getValue()).isNotEqualTo(first.getValue());
 
-        // 이미 교체된 토큰 재사용 → 거부 + 그 회원의 모든 토큰 폐기
+        // 교체된 직후(유예 시간 안)의 재사용 → 그 요청 자체는 거부하되, 다른 탭의 정상 재발급일 수 있어
+        // 방금 발급한 새 토큰(second)까지 폐기하지는 않는다. 유예 시간이 지난 재사용의 전체 폐기는
+        // RefreshTokenConcurrencyIntegrationTest에서 커밋까지 확인한다.
         MvcResult reused = refresh(first);
         assertThat(reused.getResponse().getStatus()).isEqualTo(401);
         assertThat(reused.getResponse().getContentAsString()).contains("INVALID_REFRESH_TOKEN");
-        assertThat(refresh(second).getResponse().getStatus()).isEqualTo(401);
+        assertThat(refresh(second).getResponse().getStatus()).isEqualTo(200);
     }
 
     @Test
@@ -153,6 +171,12 @@ class AuthFlowIntegrationTest {
         assertThat(cookie(result, "ACCESS_TOKEN").getMaxAge()).isZero();
         assertThat(cookie(result, "REFRESH_TOKEN").getMaxAge()).isZero();
         assertThat(refresh(refreshCookie).getResponse().getStatus()).isEqualTo(401);
+    }
+
+    @Test
+    void logout_withoutToken_returns200() throws Exception {
+        mockMvc.perform(post("/api/auth/logout").with(csrf()))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -179,6 +203,21 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    void adminApi_anonymous_returns401() throws Exception {
+        String newOwner = "{\"email\":\"new-%s@test.com\",\"password\":\"password123\",\"nickname\":\"새 사장님\"}"
+                .formatted(UUID.randomUUID());
+
+        mockMvc.perform(post("/api/admin/owners").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(newOwner))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    // CSRF 쿠키 발급을 검증하려면 진짜로 새 토큰이 내려가야 한다. .with(csrf())를 쓰는 다른 테스트가 먼저
+    // 실행되면 MockMvc 보안 테스트 지원이 CsrfFilter의 상태에 영향을 줘 쿠키가 안 내려가는 환경 문제가 있어
+    // 이 테스트만 매번 새 스프링 컨텍스트로 띄운다
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
     void csrfEndpoint_setsXsrfCookie() throws Exception {
         MvcResult result = mockMvc.perform(get("/api/auth/csrf")).andReturn();
 

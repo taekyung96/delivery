@@ -23,4 +23,7 @@ public interface MemberService {
 
     /** 회원 요약 정보. 없으면 UNAUTHORIZED. */
     MemberSummaryVo getSummary(Long memberId);
+
+    /** 회원 요약 정보. 없으면 빈 값 — 호출하는 쪽의 트랜잭션 안에서 바로 예외를 던질 수 있게 한다. */
+    Optional<MemberSummaryVo> findSummary(Long memberId);
 }

@@ -4,6 +4,7 @@ import com.delivery.auth.jwt.JwtAuthenticationFilter;
 import com.delivery.auth.jwt.JwtProvider;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,6 +16,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
@@ -45,9 +47,17 @@ public class SecurityConfig {
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint((request, response, e) -> handlerExceptionResolver.resolveException(
                                 request, response, null, new BusinessException(ErrorCode.UNAUTHORIZED)))
-                        .accessDeniedHandler((request, response, e) -> handlerExceptionResolver.resolveException(
-                                request, response, null, new BusinessException(ErrorCode.FORBIDDEN))))
+                        .accessDeniedHandler((request, response, e) -> {
+                            // CSRF 검증 실패는 FORBIDDEN과 구분해서 알려준다(권한 문제가 아니라 토큰이 낡은 것)
+                            ErrorCode errorCode = e instanceof CsrfException
+                                    ? ErrorCode.CSRF_INVALID
+                                    : ErrorCode.FORBIDDEN;
+                            handlerExceptionResolver.resolveException(request, response, null,
+                                    new BusinessException(errorCode));
+                        }))
                 .authorizeHttpRequests(auth -> auth
+                        // 에러 디스패치(/error 재전달)는 인증 검사 없이 그대로 통과시킨다
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/refresh", "/api/auth/logout")

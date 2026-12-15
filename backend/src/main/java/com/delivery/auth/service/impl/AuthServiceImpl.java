@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.Optional;
@@ -32,6 +33,12 @@ public class AuthServiceImpl implements AuthService {
 
     private static final int REFRESH_TOKEN_BYTES = 32;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    /**
+     * 같은 Refresh 토큰이 이미 교체된 직후(유예 시간 안)에 다시 오면 다른 탭의 정상 재발급으로 보고
+     * 전체 폐기 없이 거부만 한다. 모든 탭이 같은 쿠키를 공유해 Access 토큰이 동시에 만료되면
+     * 여러 탭이 같은 Refresh 토큰으로 동시에 재발급을 시도할 수 있기 때문이다.
+     */
+    private static final Duration REUSE_GRACE = Duration.ofSeconds(10);
 
     private final MemberService memberService;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -54,8 +61,9 @@ public class AuthServiceImpl implements AuthService {
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
+    // 비밀번호 비교(BCrypt) 중에는 DB 커넥션을 쥐고 있지 않도록 트랜잭션을 걸지 않는다.
+    // findCredentialByEmail·issueTokens 안의 조회·저장은 각자 자기 트랜잭션에서 실행된다.
     @Override
-    @Transactional
     public AuthTokens login(AuthLoginRequestVo request) {
         Optional<MemberCredentialVo> credential = memberService.findCredentialByEmail(request.email());
         // 없는 이메일도 BCrypt 비교를 한 번 해서, 응답 시간 차이로 가입 여부를 알 수 없게 한다
@@ -73,10 +81,20 @@ public class AuthServiceImpl implements AuthService {
     public AuthTokens refresh(String refreshToken) {
         RefreshTokenEntity saved = findByRawToken(refreshToken);
         OffsetDateTime now = OffsetDateTime.now(clock);
+        // 조회 시점에 이미 폐기돼 있었는지, 폐기됐다면 언제 폐기됐는지를 UPDATE 전에 기억해 둔다
+        boolean alreadyRevokedAtLoad = saved.isRevoked();
+        OffsetDateTime revokedAt = saved.getUpdatedAt();
 
-        // 이미 폐기된(교체된) 토큰이 다시 오면 탈취로 보고 그 회원의 토큰을 모두 폐기한다 (ADR 0006)
+        // 이미 폐기된(교체된) 토큰이 다시 오면 탈취로 의심한다 (ADR 0006).
         if (refreshTokenRepository.revokeIfActive(saved.getId(), now) == 0) {
-            refreshTokenRepository.revokeAllByMemberId(saved.getMemberId(), now);
+            // 다만 ① 조회 시점엔 안 폐기였는데 UPDATE가 막 졌다면(같은 쿠키를 쓰는 다른 탭이 동시에 먼저
+            // 교체함), ② 이미 폐기였더라도 그 폐기가 유예 시간 안의 최근 일이라면, 둘 다 같은 사용자의
+            // 다른 탭이 정상적으로 재발급받은 상황일 가능성이 커 전체 폐기 없이 거부만 한다
+            boolean withinReuseGrace = !alreadyRevokedAtLoad
+                    || (revokedAt != null && revokedAt.isAfter(now.minus(REUSE_GRACE)));
+            if (!withinReuseGrace) {
+                refreshTokenRepository.revokeAllByMemberId(saved.getMemberId(), now);
+            }
             throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
         }
         if (saved.isExpired(now)) {
@@ -104,7 +122,12 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private AuthTokens issueTokens(Long memberId) {
-        MemberSummaryVo member = memberService.getSummary(memberId);
+        // getSummary() 대신 findSummary()를 써서, 없을 때 던지는 예외가 MemberServiceImpl의 자체
+        // 트랜잭션 proxy가 아니라 이 메서드(= 호출한 refresh()/login()의 트랜잭션)에서 평가되게 한다.
+        // 안 그러면 refresh()의 noRollbackFor가 적용되기 전에 내부 proxy가 먼저 rollbackOnly로
+        // 표시해 버려 커밋 시 UnexpectedRollbackException(500)으로 바뀔 수 있다.
+        MemberSummaryVo member = memberService.findSummary(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
         String refreshToken = generateRefreshToken();
         OffsetDateTime expiresAt = OffsetDateTime.now(clock).plus(jwtProperties.refreshTokenTtl());
         refreshTokenRepository.save(RefreshTokenEntity.issue(memberId, CryptoUtils.sha256Hex(refreshToken), expiresAt));

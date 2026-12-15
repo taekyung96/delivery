@@ -1,14 +1,19 @@
 package com.delivery.auth.jwt;
 
 import com.delivery.member.entity.MemberRole;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 
+import javax.crypto.SecretKey;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
+import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -54,5 +59,19 @@ class JwtProviderTest {
     @Test
     void parse_malformed_empty() {
         assertThat(new JwtProvider(properties, Clock.systemUTC()).parse("not-a-jwt")).isEmpty();
+    }
+
+    @Test
+    void parse_missingRoleClaim_empty() {
+        // role 클레임 없이 같은 키로 서명한 토큰 — MemberRole.valueOf(null)이 NPE를 던지지 않고 빈 값이어야 한다
+        SecretKey key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+        String token = Jwts.builder()
+                .subject("7")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(key)
+                .compact();
+
+        assertThat(new JwtProvider(properties, Clock.systemUTC()).parse(token)).isEmpty();
     }
 }

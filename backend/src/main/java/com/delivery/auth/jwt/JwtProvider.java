@@ -54,9 +54,13 @@ public class JwtProvider {
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
-            return Optional.of(new AuthMember(
-                    Long.valueOf(claims.getSubject()),
-                    MemberRole.valueOf(claims.get(ROLE_CLAIM, String.class))));
+            String subject = claims.getSubject();
+            String role = claims.get(ROLE_CLAIM, String.class);
+            // role 클레임이 없으면 MemberRole.valueOf(null)이 NPE를 던지므로 먼저 걸러낸다
+            if (subject == null || role == null) {
+                return Optional.empty();
+            }
+            return Optional.of(new AuthMember(Long.valueOf(subject), MemberRole.valueOf(role)));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
