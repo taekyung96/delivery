@@ -119,9 +119,9 @@ resources/mapper/{도메인}/{도메인}Mapper.xml   # 예: mapper/order/OrderMa
 | member         | id, email_enc(null 허용), email_hash(unique, null 허용), password(사장님·운영자만, BCrypt), nickname, role(CUSTOMER/OWNER/ADMIN)             |
 | social_account | id, member_id, provider(KAKAO/NAVER/GOOGLE), provider_user_id — (provider, provider_user_id) unique       |
 | refresh_token  | id, member_id, token_hash(unique), expires_at, is_revoked                                                 |
-| store          | id, owner_id, name, category_code, min_order_amount, delivery_fee, is_open, image_file_group_id                                                          |
-| menu           | id, store_id, name, price, is_sold_out, image_file_group_id                                                              |
-| customer_order | id, order_no(unique), member_id, store_id, menu_amount, delivery_fee, total_amount, status, cancel_reason_code, cancel_reason_detail, receiver_phone_enc, delivery_address_enc, delivery_address_detail_enc, request_memo |
+| store          | id, owner_id, name, category_code, min_order_amount, delivery_fee, is_open, image_file_group_id, use_yn                                                  |
+| menu           | id, store_id, name, price, is_sold_out, image_file_group_id, use_yn                                                      |
+| customer_order | id, order_no(unique), member_id, store_id, menu_amount, delivery_fee, total_amount, status, cancel_reason_code, cancel_reason_detail, canceled_by(CUSTOMER/OWNER/SYSTEM), canceled_at, receiver_phone_enc, delivery_address_enc, delivery_address_detail_enc, request_memo |
 | order_item     | id, order_id, menu_id, menu_name, unit_price, quantity                                                    |
 | payment        | id, order_id, payment_key(unique), amount, status, approved_at                                            |
 | code_group     | group_code(PK), group_name, use_yn                                                                        |
