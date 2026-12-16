@@ -58,6 +58,7 @@ paths:
 - 간편 로그인 버튼은 Spring의 `/oauth2/authorization/{kakao|naver|google}`로 이동만 한다. 로그인 처리 로직을 프론트에 두지 않는다.
 - 로그인 여부·역할에 따른 화면 접근 제한은 공용 훅·레이아웃 한 곳에서 처리한다. 실제 권한 검사는 Spring이 하므로 화면 제한은 사용 편의용이다.
 - 역할 화면은 `app/{owner|admin}/(main)/layout.tsx`에서 `RoleGuardLayout`으로 감싼다. 로그인 화면은 `(main)` 밖에 둔다.
+- `(main)` 아래의 **모든 `page.tsx`에 `export const instant = false`**를 넣는다. 로그인 확인 전에는 페이지를 그리지 않아 Next 16의 instant 검증이 경고를 내고, 레이아웃의 설정은 하위 페이지에 적용되지 않는다.
 
 ## 코드값 (ADR 0005)
 
