@@ -1,22 +1,26 @@
 package com.delivery.auth.service.impl;
 
 import com.delivery.auth.entity.LoginType;
+import com.delivery.auth.entity.PasswordSetupTokenEntity;
 import com.delivery.auth.entity.RefreshTokenEntity;
 import com.delivery.auth.entity.UserLoginHistoryEntity;
 import com.delivery.auth.jwt.JwtProperties;
 import com.delivery.auth.jwt.JwtProvider;
 import com.delivery.auth.oauth.OAuthUserInfo;
+import com.delivery.auth.repository.PasswordSetupTokenRepository;
 import com.delivery.auth.repository.RefreshTokenRepository;
 import com.delivery.auth.service.AuthService;
 import com.delivery.auth.service.LoginHistoryService;
 import com.delivery.auth.service.LoginHistoryService.LoginResetPoint;
 import com.delivery.auth.vo.AuthLoginRequestVo;
+import com.delivery.auth.vo.AuthPasswordSetupInfoResponseVo;
+import com.delivery.auth.vo.AuthPasswordSetupResponseVo;
 import com.delivery.auth.vo.AuthTokens;
 import com.delivery.auth.vo.LoginClientInfo;
+import com.delivery.auth.vo.PasswordSetupTokenVo;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.util.CryptoUtils;
-import com.delivery.global.util.PasswordPolicy;
 import com.delivery.user.entity.UserStatus;
 import com.delivery.user.service.UserService;
 import com.delivery.user.vo.UserAuthStatusVo;
@@ -43,6 +47,9 @@ import java.util.UUID;
 public class AuthServiceImpl implements AuthService {
 
     private static final int REFRESH_TOKEN_BYTES = 32;
+    private static final int SETUP_TOKEN_BYTES = 32;
+    /** 설정 링크 유효 시간 (S6, 2026-12-16 추가 결정 — 1시간). */
+    private static final Duration SETUP_TOKEN_TTL = Duration.ofHours(1);
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     /**
      * 같은 Refresh 토큰이 이미 교체된 직후(유예 시간 안)에 다시 오면 다른 탭의 정상 재발급으로 보고
@@ -58,6 +65,7 @@ public class AuthServiceImpl implements AuthService {
 
     private final UserService userService;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordSetupTokenRepository passwordSetupTokenRepository;
     private final JwtProvider jwtProvider;
     private final JwtProperties jwtProperties;
     private final PasswordEncoder passwordEncoder;
@@ -67,10 +75,12 @@ public class AuthServiceImpl implements AuthService {
     private final String dummyPasswordHash;
 
     public AuthServiceImpl(UserService userService, RefreshTokenRepository refreshTokenRepository,
-                           JwtProvider jwtProvider, JwtProperties jwtProperties,
-                           PasswordEncoder passwordEncoder, Clock clock, LoginHistoryService loginHistoryService) {
+                           PasswordSetupTokenRepository passwordSetupTokenRepository, JwtProvider jwtProvider,
+                           JwtProperties jwtProperties, PasswordEncoder passwordEncoder, Clock clock,
+                           LoginHistoryService loginHistoryService) {
         this.userService = userService;
         this.refreshTokenRepository = refreshTokenRepository;
+        this.passwordSetupTokenRepository = passwordSetupTokenRepository;
         this.jwtProvider = jwtProvider;
         this.jwtProperties = jwtProperties;
         this.passwordEncoder = passwordEncoder;
@@ -230,16 +240,9 @@ public class AuthServiceImpl implements AuthService {
         if (passwordEncoder.matches(newPassword, credential.encodedPassword())) {
             throw new BusinessException(ErrorCode.PASSWORD_SAME_AS_CURRENT);
         }
-        PasswordPolicy.validate(newPassword, credential.userEmail());
-        boolean reused = userService.findRecentPasswordHashes(userId).stream()
-                .anyMatch(hash -> passwordEncoder.matches(newPassword, hash));
-        if (reused) {
-            throw new BusinessException(ErrorCode.PASSWORD_REUSED);
-        }
-
         OffsetDateTime now = OffsetDateTime.now(clock);
-        String encodedNewPassword = passwordEncoder.encode(newPassword);
-        userService.changePassword(userId, encodedNewPassword, now);
+        // 정책 검사(S4·A4)·재사용 금지(A3)·반영은 UserService와 공유한다 — 비밀번호 설정(Task3)도 같은 메서드를 쓴다
+        userService.changePasswordChecked(userId, newPassword, now);
         // 이 요청의 세션을 포함해 기존에 발급된 모든 세션을 끊는다 — 곧바로 아래에서 새 토큰을 다시 내준다 (A2)
         refreshTokenRepository.revokeAllByUserId(userId, now);
         return issueTokens(userId);
@@ -249,6 +252,60 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public void revokeAllTokens(Long userId) {
         refreshTokenRepository.revokeAllByUserId(userId, OffsetDateTime.now(clock));
+    }
+
+    @Override
+    @Transactional
+    public PasswordSetupTokenVo issuePasswordSetupToken(Long userId) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        // 새로 발급하기 전, 그 회원의 기존 미사용 토큰은 모두 사용 처리한다 (S6)
+        passwordSetupTokenRepository.invalidateActiveTokensForUser(userId, now);
+        String rawToken = generateSetupToken();
+        OffsetDateTime expiresAt = now.plus(SETUP_TOKEN_TTL);
+        passwordSetupTokenRepository.save(
+                PasswordSetupTokenEntity.issue(userId, CryptoUtils.sha256Hex(rawToken), expiresAt));
+        return new PasswordSetupTokenVo(rawToken, expiresAt);
+    }
+
+    @Override
+    public AuthPasswordSetupInfoResponseVo getPasswordSetupInfo(String rawToken) {
+        PasswordSetupTokenEntity token = validateSetupToken(rawToken, OffsetDateTime.now(clock));
+        String userName = userService.findSummary(token.getUserId())
+                .map(UserSummaryVo::userName)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_SETUP_TOKEN));
+        return new AuthPasswordSetupInfoResponseVo(userName, token.getExpiresAt());
+    }
+
+    @Override
+    @Transactional
+    public AuthPasswordSetupResponseVo completePasswordSetup(String rawToken, String newPassword) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        PasswordSetupTokenEntity token = validateSetupToken(rawToken, now);
+        String userName = userService.findSummary(token.getUserId())
+                .map(UserSummaryVo::userName)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_SETUP_TOKEN));
+        userService.changePasswordChecked(token.getUserId(), newPassword, now);
+        token.markUsed();
+        // 로그인시키지 않는다 — 혹시 모를 탈취·오발송에 대비해 그 회원의 모든 세션은 끊어 둔다
+        refreshTokenRepository.revokeAllByUserId(token.getUserId(), now);
+        return new AuthPasswordSetupResponseVo(userName);
+    }
+
+    /** 모르는 토큰·만료·사용됨을 모두 같은 오류(INVALID_SETUP_TOKEN)로 던진다 — 어느 쪽인지 알리지 않는다. */
+    private PasswordSetupTokenEntity validateSetupToken(String rawToken, OffsetDateTime now) {
+        PasswordSetupTokenEntity token = passwordSetupTokenRepository.findByTokenHash(CryptoUtils.sha256Hex(rawToken))
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_SETUP_TOKEN));
+        if (token.isUsed() || token.isExpired(now)) {
+            throw new BusinessException(ErrorCode.INVALID_SETUP_TOKEN);
+        }
+        return token;
+    }
+
+    /** 32바이트 무작위 값(base64url). Refresh 토큰과 같은 방식으로 DB 조회용 불투명 토큰을 만든다. */
+    private String generateSetupToken() {
+        byte[] bytes = new byte[SETUP_TOKEN_BYTES];
+        SECURE_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private RefreshTokenEntity findByRawToken(String refreshToken) {

@@ -32,3 +32,7 @@ app:
     seed:
         local-sample:
             enabled: true
+    frontend-base-url: http://localhost:3000
+    mail:
+        # 메일 미발송(D5) 시 응답에 설정 링크를 담아 로컬에서 메일 서버 없이도 확인할 수 있게 한다
+        expose-setup-url-when-unsent: true

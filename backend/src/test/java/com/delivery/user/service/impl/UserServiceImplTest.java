@@ -55,24 +55,22 @@ class UserServiceImplTest {
     @Test
     void registerOwner_concurrentUniqueViolation_translatedToDuplicateEmail() {
         when(userRepository.existsByUserEmailHash(any())).thenReturn(false);
-        when(passwordEncoder.encode(any())).thenReturn("encoded");
         when(userRepository.save(any(UserEntity.class)))
                 .thenThrow(new DataIntegrityViolationException("tb_user_user_email_hash_uk"));
 
         assertThatThrownBy(() -> userService.registerOwner(
-                new OwnerRegisterRequestVo("owner@test.com", "password123", "사장님")))
+                new OwnerRegisterRequestVo("owner@test.com", "사장님")))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.DUPLICATE_EMAIL);
     }
 
     @Test
-    void registerOwner_passwordOver72Bytes_rejectedAsInvalidInput() {
+    void createOwnerWithPassword_passwordOver72Bytes_rejectedAsInvalidInput() {
         // 한글 25자 = 75바이트. 글자 수 검사(8~64자)는 통과하지만 BCrypt 한도를 넘는다
         String koreanPassword = "가".repeat(25);
 
-        assertThatThrownBy(() -> userService.registerOwner(
-                new OwnerRegisterRequestVo("owner@test.com", koreanPassword, "사장님")))
+        assertThatThrownBy(() -> userService.createOwnerWithPassword("owner@test.com", koreanPassword, "사장님"))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.INVALID_INPUT);

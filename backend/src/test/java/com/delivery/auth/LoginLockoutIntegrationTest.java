@@ -6,7 +6,6 @@ import com.delivery.auth.vo.LoginClientInfo;
 import com.delivery.support.TestTags;
 import com.delivery.user.entity.SocialProvider;
 import com.delivery.user.service.UserService;
-import com.delivery.user.vo.OwnerRegisterRequestVo;
 import com.delivery.user.vo.OwnerRegisterResponseVo;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
@@ -71,8 +70,7 @@ class LoginLockoutIntegrationTest {
 
     private String registerOwner() {
         String email = "lockout-" + UUID.randomUUID() + "@test.com";
-        OwnerRegisterResponseVo response = userService.registerOwner(
-                new OwnerRegisterRequestVo(email, PASSWORD, "잠금 테스트 사장님"));
+        OwnerRegisterResponseVo response = userService.createOwnerWithPassword(email, PASSWORD, "잠금 테스트 사장님");
         createdUserIds.add(response.userId());
         return email;
     }

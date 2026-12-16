@@ -16,7 +16,7 @@ import org.hibernate.type.YesNoConverter;
 import java.time.OffsetDateTime;
 
 /**
- * 비밀번호 설정 링크 토큰. 1회용·24시간 유효 (S6). 발급·검증 로직은 Task 3에서 추가한다.
+ * 비밀번호 설정 링크 토큰. 1회용·1시간 유효 (S6, 2026-12-16 추가 결정).
  */
 @Entity
 @Table(name = "tb_password_setup_token")
@@ -51,5 +51,14 @@ public class PasswordSetupTokenEntity extends BaseTimeEntity {
     /** 새 비밀번호 설정 토큰을 발급 상태로 만든다. */
     public static PasswordSetupTokenEntity issue(Long userId, String tokenHash, OffsetDateTime expiresAt) {
         return new PasswordSetupTokenEntity(userId, tokenHash, expiresAt);
+    }
+
+    public boolean isExpired(OffsetDateTime now) {
+        return !expiresAt.isAfter(now);
+    }
+
+    /** 사용 처리한다 (1회용). */
+    public void markUsed() {
+        this.used = true;
     }
 }

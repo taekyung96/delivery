@@ -5,6 +5,7 @@ import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.util.CryptoUtils;
 import com.delivery.global.util.EmailUtils;
+import com.delivery.global.util.PasswordPolicy;
 import com.delivery.user.entity.UserEntity;
 import com.delivery.user.entity.UserPasswordHistoryEntity;
 import com.delivery.user.entity.UserRole;
@@ -14,6 +15,7 @@ import com.delivery.user.repository.UserPasswordHistoryRepository;
 import com.delivery.user.repository.UserRepository;
 import com.delivery.user.repository.SocialAccountRepository;
 import com.delivery.user.service.UserService;
+import com.delivery.user.vo.OwnerContactVo;
 import com.delivery.user.vo.PasswordChangeReason;
 import com.delivery.user.vo.UserAuthStatusVo;
 import com.delivery.user.vo.UserCredentialVo;
@@ -58,15 +60,37 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public OwnerRegisterResponseVo registerOwner(OwnerRegisterRequestVo request) {
-        requireBcryptLength(request.password());
         String userEmailHash = hashEmail(request.email());
         if (userRepository.existsByUserEmailHash(userEmailHash)) {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
-        OffsetDateTime now = OffsetDateTime.now(clock);
-        String encodedPassword = passwordEncoder.encode(request.password());
-        UserEntity owner = UserEntity.createEmailUser(request.email().trim(), userEmailHash, encodedPassword,
+        // 비밀번호 없이 만든다 — 사장님이 메일로 받은 설정 링크에서 직접 정한다 (D4). 설정 전에는
+        // user_password가 NULL이라 findCredentialByEmail이 걸러내 로그인(LOGIN_FAILED)도 되지 않는다
+        UserEntity owner = UserEntity.createEmailUser(request.email().trim(), userEmailHash, null,
                 request.userName(), UserRole.OWNER);
+        try {
+            UserEntity saved = userRepository.save(owner);
+            return new OwnerRegisterResponseVo(saved.getUserId(), saved.getUserName());
+        } catch (DataIntegrityViolationException e) {
+            // existsByUserEmailHash 확인과 저장 사이에 동시 등록이 끼어든 경우 — 유니크 제약 위반을 중복 이메일로 변환
+            throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
+        }
+    }
+
+    @Override
+    @Transactional
+    public OwnerRegisterResponseVo createOwnerWithPassword(String email, String rawPassword, String userName) {
+        // shortcut: 정책 검사(S4·A4)를 건너뛴다 — 로컬 샘플 계정(owner-pass-1)·테스트 전용 헬퍼라서다.
+        // 실제 등록(D4)은 비밀번호를 받지 않고 메일 설정 링크를 쓴다
+        requireBcryptLength(rawPassword);
+        String userEmailHash = hashEmail(email);
+        if (userRepository.existsByUserEmailHash(userEmailHash)) {
+            throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
+        }
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        String encodedPassword = passwordEncoder.encode(rawPassword);
+        UserEntity owner = UserEntity.createEmailUser(email.trim(), userEmailHash, encodedPassword, userName,
+                UserRole.OWNER);
         // 최초 비밀번호도 "설정"으로 보고 password_changed_at·credentials_changed_at을 기록한다
         owner.changePassword(encodedPassword, now);
         try {
@@ -74,9 +98,18 @@ public class UserServiceImpl implements UserService {
             recordPasswordHistory(saved.getUserId(), encodedPassword, now);
             return new OwnerRegisterResponseVo(saved.getUserId(), saved.getUserName());
         } catch (DataIntegrityViolationException e) {
-            // existsByUserEmailHash 확인과 저장 사이에 동시 등록이 끼어든 경우 — 유니크 제약 위반을 중복 이메일로 변환
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OwnerContactVo requireActiveOwnerContact(Long userId) {
+        UserEntity owner = requireOwner(userId);
+        if (!owner.isActive()) {
+            throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
+        }
+        return new OwnerContactVo(owner.getUserId(), owner.getUserEmail(), owner.getUserName());
     }
 
     @Override
@@ -174,20 +207,27 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void changePassword(Long userId, String encodedPassword, OffsetDateTime at) {
+    public void changePasswordChecked(Long userId, String rawNewPassword, OffsetDateTime at) {
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        PasswordPolicy.validate(rawNewPassword, user.getUserEmail());
+        String currentPassword = user.getUserPassword();
+        boolean reused = (currentPassword != null && passwordEncoder.matches(rawNewPassword, currentPassword))
+                || findRecentPasswordHashes(userId).stream()
+                        .anyMatch(hash -> passwordEncoder.matches(rawNewPassword, hash));
+        if (reused) {
+            throw new BusinessException(ErrorCode.PASSWORD_REUSED);
+        }
+        String encodedPassword = passwordEncoder.encode(rawNewPassword);
         // 바뀌기 전(지금 쓰던) 비밀번호를 이력에 남긴다 — "최근 3개"가 현재 비밀번호와 겹치지 않고
-        // 정확히 그 전까지 쓰던 비밀번호들을 가리키게 하기 위해서다 (A3). 등록 시점 기록(recordPasswordHistory
-        // 직접 호출부)은 반대로 "그때 막 설정한" 비밀번호를 남긴다 — 둘 다 "그 시점까지 쓴 비밀번호"라는
-        // 점에서는 같다.
-        recordPasswordHistory(userId, user.getUserPassword(), at);
+        // 정확히 그 전까지 쓰던 비밀번호들을 가리키게 하기 위해서다 (A3). 이전 비밀번호가 없으면(최초 설정,
+        // Task3) 지금 막 정한 값을 대신 남긴다 — registerOwner류가 "그때 막 설정한" 비밀번호를 남기는 것과 같다.
+        recordPasswordHistory(userId, currentPassword != null ? currentPassword : encodedPassword, at);
         user.changePassword(encodedPassword, at);
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public List<String> findRecentPasswordHashes(Long userId) {
+    /** 최근 비밀번호 해시 3개(최신순) — 재사용 금지(A3) 검사용. changePasswordChecked 안에서만 쓴다. */
+    private List<String> findRecentPasswordHashes(Long userId) {
         return userPasswordHistoryRepository.findTop3ByUserIdOrderByCreatedAtDesc(userId).stream()
                 .map(UserPasswordHistoryEntity::getUserPassword)
                 .toList();

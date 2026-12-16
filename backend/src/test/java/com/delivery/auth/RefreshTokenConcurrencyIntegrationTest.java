@@ -2,7 +2,6 @@ package com.delivery.auth;
 
 import com.delivery.global.util.CryptoUtils;
 import com.delivery.user.service.UserService;
-import com.delivery.user.vo.OwnerRegisterRequestVo;
 import com.delivery.user.vo.OwnerRegisterResponseVo;
 import com.delivery.support.TestTags;
 import jakarta.servlet.http.Cookie;
@@ -57,8 +56,7 @@ class RefreshTokenConcurrencyIntegrationTest {
     /** 사장님 계정을 하나 등록하고 userId를 기억해 둔다(정리용). */
     private String registerOwner() {
         String email = "concurrency-" + UUID.randomUUID() + "@test.com";
-        OwnerRegisterResponseVo response = userService.registerOwner(
-                new OwnerRegisterRequestVo(email, PASSWORD, "동시성 테스트 사장님"));
+        OwnerRegisterResponseVo response = userService.createOwnerWithPassword(email, PASSWORD, "동시성 테스트 사장님");
         userId = response.userId();
         return email;
     }

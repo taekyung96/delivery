@@ -7,6 +7,19 @@ spring:
         open-in-view: false
     flyway:
         locations: classpath:db/migration
+    mail:
+        host: smtp.gmail.com
+        port: 587
+        username: dohwanm@gmail.com
+        # 앱 비밀번호만 환경 변수로 읽는다 (ADR 0015). 비어 있으면 메일 발송을 건너뛴다 (D5)
+        password: ${MAIL_PASSWORD:}
+        properties:
+            mail.smtp.auth: true
+            mail.smtp.starttls.enable: true
+            # 무한 대기를 막는 타임아웃 (ms)
+            mail.smtp.connectiontimeout: 5000
+            mail.smtp.timeout: 5000
+            mail.smtp.writetimeout: 5000
     security:
         oauth2:
             client:
@@ -78,3 +91,6 @@ app:
     seed:
         local-sample:
             enabled: false
+    mail:
+        from: dohwanm@gmail.com
+        from-name: Delivery

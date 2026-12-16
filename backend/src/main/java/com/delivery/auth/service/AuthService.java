@@ -2,11 +2,14 @@ package com.delivery.auth.service;
 
 import com.delivery.auth.oauth.OAuthUserInfo;
 import com.delivery.auth.vo.AuthLoginRequestVo;
+import com.delivery.auth.vo.AuthPasswordSetupInfoResponseVo;
+import com.delivery.auth.vo.AuthPasswordSetupResponseVo;
 import com.delivery.auth.vo.AuthTokens;
 import com.delivery.auth.vo.LoginClientInfo;
+import com.delivery.auth.vo.PasswordSetupTokenVo;
 
 /**
- * 이메일 로그인, 간편 로그인, 토큰 재발급, 로그아웃.
+ * 이메일 로그인, 간편 로그인, 토큰 재발급, 로그아웃, 비밀번호 설정 링크(S6).
  */
 public interface AuthService {
 
@@ -41,4 +44,19 @@ public interface AuthService {
 
     /** 회원의 Refresh 토큰을 모두 폐기한다 (계정 정지 등 다른 도메인에서 요청하는 전체 로그아웃). */
     void revokeAllTokens(Long userId);
+
+    /**
+     * 사장님 계정에 비밀번호 설정 링크 토큰을 새로 발급한다 (S6). 그 회원의 기존 미사용 토큰은 모두
+     * 사용 처리한다. 원문 토큰은 저장하지 않으므로 호출하는 쪽이 바로 메일 링크에 담아야 한다.
+     */
+    PasswordSetupTokenVo issuePasswordSetupToken(Long userId);
+
+    /** 비밀번호 설정 링크를 확인한다. 모르거나 만료·사용된 토큰이면 모두 INVALID_SETUP_TOKEN을 던진다. */
+    AuthPasswordSetupInfoResponseVo getPasswordSetupInfo(String rawToken);
+
+    /**
+     * 토큰을 확인하고 새 비밀번호를 설정한다. 정책·재사용 검사는 UserService와 공유한다(A3·A4).
+     * 로그인시키지 않는다 — 토큰을 사용 처리하고 그 회원의 Refresh 토큰을 모두 폐기한다.
+     */
+    AuthPasswordSetupResponseVo completePasswordSetup(String rawToken, String newPassword);
 }

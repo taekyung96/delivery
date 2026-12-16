@@ -5,6 +5,9 @@ import com.delivery.auth.jwt.AuthUser;
 import com.delivery.auth.service.AuthService;
 import com.delivery.auth.vo.AuthLoginRequestVo;
 import com.delivery.auth.vo.AuthPasswordChangeRequestVo;
+import com.delivery.auth.vo.AuthPasswordSetupInfoResponseVo;
+import com.delivery.auth.vo.AuthPasswordSetupRequestVo;
+import com.delivery.auth.vo.AuthPasswordSetupResponseVo;
 import com.delivery.auth.vo.AuthUserResponseVo;
 import com.delivery.auth.vo.AuthTokens;
 import com.delivery.auth.vo.LoginClientInfo;
@@ -20,6 +23,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -84,5 +88,18 @@ public class AuthApiController {
         AuthTokens tokens = authService.changePassword(authUser.userId(), request.currentPassword(), request.newPassword());
         authCookieManager.addTokens(response, tokens);
         return ApiResponse.success(AuthUserResponseVo.from(tokens.user()));
+    }
+
+    /** 비밀번호 설정 링크 확인(S6). 모르거나 만료·사용된 링크는 모두 INVALID_SETUP_TOKEN. */
+    @GetMapping("/password-setup/{token}")
+    public ApiResponse<AuthPasswordSetupInfoResponseVo> passwordSetupInfo(@PathVariable String token) {
+        return ApiResponse.success(authService.getPasswordSetupInfo(token));
+    }
+
+    /** 비밀번호 설정(S6). 로그인시키지 않고 로그인 화면으로 보낸다. */
+    @PostMapping("/password-setup")
+    public ApiResponse<AuthPasswordSetupResponseVo> passwordSetup(
+            @Valid @RequestBody AuthPasswordSetupRequestVo request) {
+        return ApiResponse.success(authService.completePasswordSetup(request.token(), request.newPassword()));
     }
 }

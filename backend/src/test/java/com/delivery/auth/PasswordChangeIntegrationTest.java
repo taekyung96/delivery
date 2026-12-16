@@ -4,7 +4,6 @@ import com.delivery.auth.jwt.AuthUser;
 import com.delivery.auth.jwt.JwtProvider;
 import com.delivery.support.TestTags;
 import com.delivery.user.service.UserService;
-import com.delivery.user.vo.OwnerRegisterRequestVo;
 import com.delivery.user.vo.OwnerRegisterResponseVo;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
@@ -65,8 +64,8 @@ class PasswordChangeIntegrationTest {
 
     private String registerOwner(String password) {
         String email = "pwchange-" + UUID.randomUUID() + "@test.com";
-        OwnerRegisterResponseVo response = userService.registerOwner(
-                new OwnerRegisterRequestVo(email, password, "비밀번호 변경 테스트 사장님"));
+        OwnerRegisterResponseVo response = userService.createOwnerWithPassword(
+                email, password, "비밀번호 변경 테스트 사장님");
         createdUserIds.add(response.userId());
         return email;
     }

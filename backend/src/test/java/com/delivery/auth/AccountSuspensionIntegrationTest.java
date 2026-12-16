@@ -8,7 +8,6 @@ import com.delivery.global.exception.ErrorCode;
 import com.delivery.support.TestTags;
 import com.delivery.user.entity.SocialProvider;
 import com.delivery.user.service.UserService;
-import com.delivery.user.vo.OwnerRegisterRequestVo;
 import com.delivery.user.vo.OwnerRegisterResponseVo;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
@@ -71,8 +70,7 @@ class AccountSuspensionIntegrationTest {
 
     private String registerOwner() {
         String email = "suspend-" + UUID.randomUUID() + "@test.com";
-        OwnerRegisterResponseVo response = userService.registerOwner(
-                new OwnerRegisterRequestVo(email, PASSWORD, "정지 테스트 사장님"));
+        OwnerRegisterResponseVo response = userService.createOwnerWithPassword(email, PASSWORD, "정지 테스트 사장님");
         createdUserIds.add(response.userId());
         return email;
     }

@@ -3,6 +3,7 @@ package com.delivery.auth.service.impl;
 import com.delivery.auth.jwt.JwtProperties;
 import com.delivery.auth.jwt.JwtProvider;
 import com.delivery.auth.oauth.OAuthUserInfo;
+import com.delivery.auth.repository.PasswordSetupTokenRepository;
 import com.delivery.auth.repository.RefreshTokenRepository;
 import com.delivery.auth.service.LoginHistoryService;
 import com.delivery.auth.vo.AuthTokens;
@@ -40,14 +41,15 @@ class AuthServiceImplTest {
 
     private final UserService userService = mock(UserService.class);
     private final RefreshTokenRepository refreshTokenRepository = mock(RefreshTokenRepository.class);
+    private final PasswordSetupTokenRepository passwordSetupTokenRepository = mock(PasswordSetupTokenRepository.class);
     private final JwtProvider jwtProvider = mock(JwtProvider.class);
     private final JwtProperties jwtProperties = mock(JwtProperties.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-16T00:00:00Z"), ZoneOffset.UTC);
     private final LoginHistoryService loginHistoryService = mock(LoginHistoryService.class);
     private final AuthServiceImpl authService = new AuthServiceImpl(
-            userService, refreshTokenRepository, jwtProvider, jwtProperties, passwordEncoder, clock,
-            loginHistoryService);
+            userService, refreshTokenRepository, passwordSetupTokenRepository, jwtProvider, jwtProperties,
+            passwordEncoder, clock, loginHistoryService);
 
     /** issueTokens가 참조하는 회원 요약·JWT 발급·Refresh TTL을 세팅한다. loginSocial은 계정 상태도 먼저 본다 (A1). */
     private void stubIssueTokens(Long userId) {

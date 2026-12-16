@@ -12,3 +12,7 @@ logging:
 file:
     # 서버에 마운트한 업로드 경로는 배포 작업 때 정해서 적는다 (ADR 0008·0015)
     # local-path: {서버 마운트 경로}
+
+app:
+    # 화면(Next.js) 도메인은 배포 작업 때 정해서 적는다 (ADR 0015). 비밀번호 설정 링크 등에 쓴다
+    # frontend-base-url: https://{화면 도메인}
