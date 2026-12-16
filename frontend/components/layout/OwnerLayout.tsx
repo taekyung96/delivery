@@ -43,7 +43,8 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
 
     return (
         <div className="flex min-h-screen flex-1 flex-col md:flex-row">
-            <aside className="flex w-full shrink-0 flex-col gap-1 border-b border-border-default bg-bg-subtle px-3 py-5 md:w-50 md:border-r md:border-b-0">
+            {/* 폭: 태블릿 200px(시안), PC는 화면이 넓어 240px(1024~)·280px(1280~)로 넓힌다 (docs/design/screens.md) */}
+            <aside className="flex w-full shrink-0 flex-col gap-1 border-b border-border-default bg-bg-subtle px-3 py-5 md:w-50 md:border-r md:border-b-0 lg:w-60 xl:w-70">
                 <div className="flex flex-col gap-1 px-3 pt-1 pb-5">
                     <Logo size="small" />
                     <p className="text-caption text-text-tertiary">
@@ -61,7 +62,7 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
                                 key={item.href}
                                 href={item.href}
                                 aria-current={active ? "page" : undefined}
-                                className={`flex min-h-12 shrink-0 items-center gap-2 rounded-md px-3 text-body-sm ${
+                                className={`flex min-h-12 shrink-0 items-center gap-2 rounded-md px-3 text-body-sm lg:text-body ${
                                     active
                                         ? "bg-primary-subtle font-bold text-primary"
                                         : "font-medium text-text-secondary"
