@@ -13,15 +13,32 @@ public interface AuthService {
     /**
      * 이메일·비밀번호가 맞으면 토큰을 발급한다. 틀리면 LOGIN_FAILED, 5회 연속 실패했거나 이미 잠겨 있으면
      * LOGIN_LOCKED를 던진다 (S1). 어느 쪽이 틀렸는지, 계정이 있는지는 알리지 않는다 (D1).
+     * 비밀번호는 맞았지만 계정이 정지 상태면 ACCOUNT_SUSPENDED를 던진다 (A1) — 이때는 잠금 계산에 들어가지 않는다.
      */
     AuthTokens login(AuthLoginRequestVo request, LoginClientInfo clientInfo);
 
-    /** 간편 로그인: 이미 연결된 회원이면 그대로, 처음이면 자동 가입한 뒤 토큰을 발급한다. */
+    /**
+     * 간편 로그인: 이미 연결된 회원이면 그대로, 처음이면 자동 가입한 뒤 토큰을 발급한다.
+     * 정지된 손님이면 ACCOUNT_SUSPENDED를 던진다 — 호출하는 쪽(OAuth2LoginSuccessHandler)이 실패 리다이렉트로 처리한다 (A1).
+     */
     AuthTokens loginSocial(OAuthUserInfo info, LoginClientInfo clientInfo);
 
-    /** Refresh 토큰을 교체하고 새 토큰을 발급한다. 재사용이 감지되면 그 회원의 토큰을 모두 폐기한다. */
+    /**
+     * Refresh 토큰을 교체하고 새 토큰을 발급한다. 재사용이 감지되면 그 회원의 토큰을 모두 폐기한다.
+     * 정지된 회원이면 INVALID_REFRESH_TOKEN을 던진다 (A2).
+     */
     AuthTokens refresh(String refreshToken);
 
     /** Refresh 토큰을 폐기한다. 토큰이 없거나 모르는 토큰이면 아무것도 하지 않는다. */
     void logout(String refreshToken);
+
+    /**
+     * 비밀번호를 바꾼다. 현재 비밀번호 확인(CURRENT_PASSWORD_MISMATCH) → 새 비밀번호가 현재와 같은지
+     * (PASSWORD_SAME_AS_CURRENT) → 정책(PASSWORD_POLICY_VIOLATION) → 최근 3개 재사용(PASSWORD_REUSED) 순으로
+     * 검사한다. 통과하면 기존 세션(이 요청의 세션 포함)을 모두 끊고 새 토큰을 발급한다 (A2·A3).
+     */
+    AuthTokens changePassword(Long userId, String currentPassword, String newPassword);
+
+    /** 회원의 Refresh 토큰을 모두 폐기한다 (계정 정지 등 다른 도메인에서 요청하는 전체 로그아웃). */
+    void revokeAllTokens(Long userId);
 }

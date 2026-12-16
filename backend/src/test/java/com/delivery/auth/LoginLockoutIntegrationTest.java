@@ -62,6 +62,7 @@ class LoginLockoutIntegrationTest {
     void cleanUp() {
         for (Long userId : createdUserIds) {
             jdbcTemplate.update("DELETE FROM tb_user_login_history WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_refresh_token WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_social_account WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);

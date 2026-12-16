@@ -66,6 +66,7 @@ class AuthFlowIntegrationTest {
     void cleanUp() {
         for (Long userId : createdUserIds) {
             jdbcTemplate.update("DELETE FROM tb_user_login_history WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_refresh_token WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
         }
@@ -211,6 +212,9 @@ class AuthFlowIntegrationTest {
         String adminEmail = "admin-" + UUID.randomUUID() + "@test.com";
         userService.createAdminIfAbsent(adminEmail, PASSWORD);
         trackForCleanup(adminEmail);
+        // createAdminIfAbsent는 S3에 따라 항상 최초 변경 필수로 만든다 — 이 테스트는 그게 목적이 아니라서 꺼 둔다
+        jdbcTemplate.update("UPDATE tb_user SET password_change_required_yn = 'N' WHERE user_email_hash = ?",
+                userService.hashEmail(adminEmail));
         Cookie adminAccess = cookie(login(adminEmail, PASSWORD), "ACCESS_TOKEN");
         Cookie ownerAccess = cookie(login(ownerEmail, PASSWORD), "ACCESS_TOKEN");
         String newOwnerEmail = "new-" + UUID.randomUUID() + "@test.com";

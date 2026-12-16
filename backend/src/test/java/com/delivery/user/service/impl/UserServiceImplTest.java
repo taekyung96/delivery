@@ -5,6 +5,7 @@ import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.user.entity.UserEntity;
 import com.delivery.user.entity.SocialProvider;
+import com.delivery.user.repository.UserPasswordHistoryRepository;
 import com.delivery.user.repository.UserRepository;
 import com.delivery.user.repository.SocialAccountRepository;
 import com.delivery.user.vo.OwnerRegisterRequestVo;
@@ -17,6 +18,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.util.Base64;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,10 +44,13 @@ class UserServiceImplTest {
 
     private final UserRepository userRepository = mock(UserRepository.class);
     private final SocialAccountRepository socialAccountRepository = mock(SocialAccountRepository.class);
+    private final UserPasswordHistoryRepository userPasswordHistoryRepository = mock(UserPasswordHistoryRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final CryptoProperties cryptoProperties = new CryptoProperties(randomBase64Key(), randomBase64Key());
-    private final UserServiceImpl userService =
-            new UserServiceImpl(userRepository, socialAccountRepository, passwordEncoder, cryptoProperties);
+    private final Clock clock = Clock.systemUTC();
+    private final UserServiceImpl userService = new UserServiceImpl(
+            userRepository, socialAccountRepository, userPasswordHistoryRepository, passwordEncoder,
+            cryptoProperties, clock);
 
     @Test
     void registerOwner_concurrentUniqueViolation_translatedToDuplicateEmail() {

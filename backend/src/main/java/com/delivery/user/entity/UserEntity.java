@@ -59,6 +59,14 @@ public class UserEntity extends BaseTimeEntity {
     @Column(name = "password_change_required_yn", nullable = false)
     private boolean passwordChangeRequired;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "user_status", nullable = false, length = 20)
+    private UserStatus userStatus = UserStatus.ACTIVE;
+
+    /** Access 토큰 즉시 무효화 기준 시각 (A2). */
+    @Column(name = "credentials_changed_at")
+    private OffsetDateTime credentialsChangedAt;
+
     private UserEntity(String userEmail, String userEmailHash, String userPassword, String userName, UserRole userRole) {
         this.userEmail = userEmail;
         this.userEmailHash = userEmailHash;
@@ -91,5 +99,33 @@ public class UserEntity extends BaseTimeEntity {
     /** 로그인 성공 시각을 기록한다 (S5). */
     public void recordLogin(OffsetDateTime at) {
         this.lastLoginAt = at;
+    }
+
+    /** 비밀번호를 바꾼다. 다음 로그인 필수 변경 표시를 해제하고 토큰 무효화 기준 시각을 갱신한다 (A2). */
+    public void changePassword(String encodedPassword, OffsetDateTime at) {
+        this.userPassword = encodedPassword;
+        this.passwordChangedAt = at;
+        this.credentialsChangedAt = at;
+        this.passwordChangeRequired = false;
+    }
+
+    /** 다음 로그인 때 비밀번호 변경을 강제한다 (S3, 운영자 초기 비밀번호). */
+    public void requirePasswordChange() {
+        this.passwordChangeRequired = true;
+    }
+
+    /** 계정을 정지한다. 토큰 무효화 기준 시각도 갱신해 이미 발급된 토큰을 즉시 무효화한다 (A1·A2). */
+    public void suspend(OffsetDateTime at) {
+        this.userStatus = UserStatus.SUSPENDED;
+        this.credentialsChangedAt = at;
+    }
+
+    /** 정지를 해제한다. */
+    public void activate() {
+        this.userStatus = UserStatus.ACTIVE;
+    }
+
+    public boolean isActive() {
+        return this.userStatus == UserStatus.ACTIVE;
     }
 }

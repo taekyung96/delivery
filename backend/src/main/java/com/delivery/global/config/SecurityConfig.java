@@ -2,12 +2,14 @@ package com.delivery.global.config;
 
 import com.delivery.auth.jwt.JwtAuthenticationFilter;
 import com.delivery.auth.jwt.JwtProvider;
+import com.delivery.auth.jwt.PasswordChangeRequiredFilter;
 import com.delivery.auth.oauth.CookieOAuth2AuthorizationRequestRepository;
 import com.delivery.auth.oauth.NoOpOAuth2AuthorizedClientRepository;
 import com.delivery.auth.oauth.OAuth2LoginFailureHandler;
 import com.delivery.auth.oauth.OAuth2LoginSuccessHandler;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
+import com.delivery.user.service.UserService;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
@@ -29,17 +31,19 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 public class SecurityConfig {
 
     private final JwtProvider jwtProvider;
+    private final UserService userService;
     private final HandlerExceptionResolver handlerExceptionResolver;
     private final CookieOAuth2AuthorizationRequestRepository authorizationRequestRepository;
     private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
     private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
 
-    public SecurityConfig(JwtProvider jwtProvider,
+    public SecurityConfig(JwtProvider jwtProvider, UserService userService,
                           @Qualifier("handlerExceptionResolver") HandlerExceptionResolver handlerExceptionResolver,
                           CookieOAuth2AuthorizationRequestRepository authorizationRequestRepository,
                           OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler,
                           OAuth2LoginFailureHandler oAuth2LoginFailureHandler) {
         this.jwtProvider = jwtProvider;
+        this.userService = userService;
         this.handlerExceptionResolver = handlerExceptionResolver;
         this.authorizationRequestRepository = authorizationRequestRepository;
         this.oAuth2LoginSuccessHandler = oAuth2LoginSuccessHandler;
@@ -76,7 +80,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/owner/**").hasRole("OWNER")
                         .anyRequest().authenticated())
-                .addFilterBefore(new JwtAuthenticationFilter(jwtProvider), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new JwtAuthenticationFilter(jwtProvider, userService), UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new PasswordChangeRequiredFilter(handlerExceptionResolver), JwtAuthenticationFilter.class)
                 .oauth2Login(oauth2 -> oauth2
                         .loginPage("/login") // 백엔드 기본 로그인 페이지 생성을 끈다 (화면은 Next.js /login)
                         .authorizationEndpoint(endpoint -> endpoint

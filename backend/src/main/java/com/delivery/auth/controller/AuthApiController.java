@@ -4,6 +4,7 @@ import com.delivery.auth.cookie.AuthCookieManager;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.auth.service.AuthService;
 import com.delivery.auth.vo.AuthLoginRequestVo;
+import com.delivery.auth.vo.AuthPasswordChangeRequestVo;
 import com.delivery.auth.vo.AuthUserResponseVo;
 import com.delivery.auth.vo.AuthTokens;
 import com.delivery.auth.vo.LoginClientInfo;
@@ -74,5 +75,14 @@ public class AuthApiController {
     public ApiResponse<AuthUserResponseVo> me(@AuthenticationPrincipal AuthUser authUser) {
         return ApiResponse.success(AuthUserResponseVo.from(userService.findSummary(authUser.userId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED))));
+    }
+
+    @PostMapping("/password")
+    public ApiResponse<AuthUserResponseVo> changePassword(@AuthenticationPrincipal AuthUser authUser,
+                                                           @Valid @RequestBody AuthPasswordChangeRequestVo request,
+                                                           HttpServletResponse response) {
+        AuthTokens tokens = authService.changePassword(authUser.userId(), request.currentPassword(), request.newPassword());
+        authCookieManager.addTokens(response, tokens);
+        return ApiResponse.success(AuthUserResponseVo.from(tokens.user()));
     }
 }

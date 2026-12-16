@@ -18,7 +18,7 @@ import java.util.Date;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Access 토큰 발급·검증: 정상, 만료, 다른 키, 형식 오류.
+ * Access 토큰 발급·검증: 정상, 만료, 다른 키, 형식 오류, pwd_change 클레임.
  */
 class JwtProviderTest {
 
@@ -35,15 +35,38 @@ class JwtProviderTest {
     void createThenParse_returnsUser() {
         JwtProvider provider = new JwtProvider(properties, Clock.systemUTC());
 
-        String token = provider.createAccessToken(7L, UserRole.OWNER);
+        String token = provider.createAccessToken(7L, UserRole.OWNER, false);
 
-        assertThat(provider.parse(token)).contains(new AuthUser(7L, UserRole.OWNER));
+        AuthUser user = provider.parse(token).orElseThrow();
+        assertThat(user.userId()).isEqualTo(7L);
+        assertThat(user.userRole()).isEqualTo(UserRole.OWNER);
+        assertThat(user.passwordChangeRequired()).isFalse();
+        assertThat(user.issuedAt()).isNotNull();
+    }
+
+    @Test
+    void createWithPasswordChangeRequired_parse_returnsTrueClaim() {
+        JwtProvider provider = new JwtProvider(properties, Clock.systemUTC());
+
+        String token = provider.createAccessToken(7L, UserRole.OWNER, true);
+
+        assertThat(provider.parse(token).orElseThrow().passwordChangeRequired()).isTrue();
+    }
+
+    @Test
+    void parse_issuedAt_matchesClockSecond() {
+        Instant fixed = Instant.parse("2026-12-17T00:00:00Z");
+        JwtProvider provider = new JwtProvider(properties, Clock.fixed(fixed, ZoneOffset.UTC));
+
+        String token = provider.createAccessToken(7L, UserRole.OWNER, false);
+
+        assertThat(provider.parse(token).orElseThrow().issuedAt()).isEqualTo(fixed);
     }
 
     @Test
     void parse_expiredToken_empty() {
         Clock anHourAgo = Clock.fixed(Instant.now().minus(Duration.ofHours(1)), ZoneOffset.UTC);
-        String token = new JwtProvider(properties, anHourAgo).createAccessToken(7L, UserRole.OWNER);
+        String token = new JwtProvider(properties, anHourAgo).createAccessToken(7L, UserRole.OWNER, false);
 
         assertThat(new JwtProvider(properties, Clock.systemUTC()).parse(token)).isEmpty();
     }
@@ -51,7 +74,7 @@ class JwtProviderTest {
     @Test
     void parse_signedWithOtherKey_empty() {
         JwtProperties otherProperties = new JwtProperties(randomSecret(), Duration.ofMinutes(30), Duration.ofDays(14));
-        String token = new JwtProvider(otherProperties, Clock.systemUTC()).createAccessToken(7L, UserRole.ADMIN);
+        String token = new JwtProvider(otherProperties, Clock.systemUTC()).createAccessToken(7L, UserRole.ADMIN, false);
 
         assertThat(new JwtProvider(properties, Clock.systemUTC()).parse(token)).isEmpty();
     }

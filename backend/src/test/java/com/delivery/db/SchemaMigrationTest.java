@@ -44,7 +44,7 @@ class SchemaMigrationTest {
         assertThat(tables).containsExactlyInAnyOrder(
                 "tb_attach_file_group", "tb_attach_file",
                 "tb_user", "tb_social_account", "tb_refresh_token",
-                "tb_user_login_history", "tb_password_setup_token",
+                "tb_user_login_history", "tb_password_setup_token", "tb_user_password_history",
                 "tb_code_group", "tb_code",
                 "tb_store", "tb_menu",
                 "tb_order", "tb_order_item", "tb_payment",
@@ -193,5 +193,17 @@ class SchemaMigrationTest {
                 """))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("tb_user_password_change_required_yn_ck");
+    }
+
+    /** tb_user.user_status는 ACTIVE·SUSPENDED만 허용해야 한다 (V4, A1). */
+    @Test
+    @Transactional
+    void user_invalidUserStatus_rejected() {
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO tb_user (user_name, user_role, user_status)
+                VALUES ('테스트', 'OWNER', 'DELETED')
+                """))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("tb_user_user_status_ck");
     }
 }

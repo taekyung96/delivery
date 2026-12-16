@@ -81,4 +81,43 @@ class PasswordPolicyTest {
     void validCombinations_accepted(String password) {
         assertValid(password);
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"qwer1234", "QWER1234", "1q2w3e4r", "password1!", "Password1!"})
+    void commonPassword_caseInsensitive_rejectedEvenIfCombinationRulesPass(String password) {
+        // 조합 규칙(3종 이상 8자 등)은 통과하지만 흔한 비밀번호 목록에 있어 거부돼야 한다 (A4)
+        assertInvalid(password);
+    }
+
+    @Test
+    void commonPassword_notInList_accepted() {
+        assertValid("Zx9#kLq8mP"); // 임의의 비흔한 조합
+    }
+
+    @Test
+    void emailLocalPart_fourCharsOrMore_includedInPassword_rejected() {
+        // email의 @ 앞부분(dohwanm)이 4자 이상이면서 비밀번호에 포함돼 거부 (A4)
+        assertThatThrownBy(() -> PasswordPolicy.validate("Dohwanm1!", "dohwanm@gmail.com"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.PASSWORD_POLICY_VIOLATION);
+    }
+
+    @Test
+    void emailLocalPart_caseInsensitive_rejected() {
+        assertThatThrownBy(() -> PasswordPolicy.validate("secureDOHWANM1!", "Dohwanm@gmail.com"))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void emailLocalPart_shorterThanFourChars_notChecked_accepted() {
+        // 로컬 파트가 3자("abc")뿐이면 길이 기준(4자 이상) 미달이라 포함 여부를 검사하지 않는다
+        assertThatCode(() -> PasswordPolicy.validate("MyAbcSecret1!", "abc@test.com"))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void emailNull_onlyCombinationAndCommonPasswordChecked() {
+        assertThatCode(() -> PasswordPolicy.validate("Zx9#kLq8mP", null)).doesNotThrowAnyException();
+    }
 }
