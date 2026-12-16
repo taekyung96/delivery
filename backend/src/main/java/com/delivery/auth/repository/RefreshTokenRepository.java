@@ -25,6 +25,6 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntity
     /** 회원의 유효한 Refresh 토큰을 모두 폐기한다 (재사용 감지 시). */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update RefreshTokenEntity r set r.revoked = true, r.updatedAt = :now "
-            + "where r.memberId = :memberId and r.revoked = false")
-    int revokeAllByMemberId(@Param("memberId") Long memberId, @Param("now") OffsetDateTime now);
+            + "where r.userId = :userId and r.revoked = false")
+    int revokeAllByUserId(@Param("userId") Long userId, @Param("now") OffsetDateTime now);
 }

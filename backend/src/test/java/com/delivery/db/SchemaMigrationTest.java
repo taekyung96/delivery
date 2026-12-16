@@ -42,12 +42,14 @@ class SchemaMigrationTest {
                 WHERE \s""" + USER_TABLE_CONDITION, String.class);
 
         assertThat(tables).containsExactlyInAnyOrder(
-                "attach_file_group", "attach_file",
-                "member", "social_account", "refresh_token",
-                "code_group", "code",
-                "store", "menu",
-                "customer_order", "order_item", "payment",
-                "shedlock");
+                "tb_attach_file_group", "tb_attach_file",
+                "tb_user", "tb_social_account", "tb_refresh_token",
+                "tb_code_group", "tb_code",
+                "tb_store", "tb_menu",
+                "tb_order", "tb_order_item", "tb_payment",
+                "tb_shedlock");
+        // 라이브러리 소유 flyway_schema_history를 뺀 앱 테이블은 전부 tb_ 접두어를 쓴다 (N1)
+        assertThat(tables).allMatch(name -> name.startsWith("tb_"));
     }
 
     @Test
@@ -82,7 +84,7 @@ class SchemaMigrationTest {
     void codes_seeded() {
         Map<String, Long> countByGroup = jdbcTemplate.queryForList("""
                         SELECT group_code, count(*) AS cnt
-                        FROM code
+                        FROM tb_code
                         WHERE use_yn = 'Y'
                         GROUP BY group_code
                         """)
@@ -95,30 +97,30 @@ class SchemaMigrationTest {
                 "CANCEL_REASON", 5L,
                 "REJECT_REASON", 5L,
                 "STORE_CATEGORY", 8L));
-        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM code_group", Long.class))
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tb_code_group", Long.class))
                 .isEqualTo(3L);
     }
 
     /** 총액이 메뉴 금액 + 배달팁과 다르면 DB가 저장을 거부해야 한다. 테스트 데이터는 트랜잭션 롤백으로 지운다. */
     @Test
     @Transactional
-    void customerOrder_totalAmountMismatch_rejected() {
+    void order_totalAmountMismatch_rejected() {
         Long ownerId = jdbcTemplate.queryForObject(
-                "INSERT INTO member (nickname, role) VALUES ('사장님', 'OWNER') RETURNING id", Long.class);
+                "INSERT INTO tb_user (user_name, user_role) VALUES ('사장님', 'OWNER') RETURNING user_id", Long.class);
         Long customerId = jdbcTemplate.queryForObject(
-                "INSERT INTO member (nickname, role) VALUES ('손님', 'CUSTOMER') RETURNING id", Long.class);
+                "INSERT INTO tb_user (user_name, user_role) VALUES ('손님', 'CUSTOMER') RETURNING user_id", Long.class);
         Long storeId = jdbcTemplate.queryForObject("""
-                INSERT INTO store (owner_id, name, category_code, min_order_amount, delivery_fee)
-                VALUES (?, '테스트 가게', 'KOREAN', 10000, 3000) RETURNING id
+                INSERT INTO tb_store (owner_user_id, store_name, category_code, min_order_amount, delivery_fee)
+                VALUES (?, '테스트 가게', 'KOREAN', 10000, 3000) RETURNING store_id
                 """, Long.class, ownerId);
 
         assertThatThrownBy(() -> jdbcTemplate.update("""
-                INSERT INTO customer_order (order_no, member_id, store_id, menu_amount, delivery_fee, total_amount,
-                                            receiver_phone_enc, delivery_address_enc)
+                INSERT INTO tb_order (order_no, user_id, store_id, menu_amount, delivery_fee, total_amount,
+                                       receiver_phone_enc, delivery_address_enc)
                 VALUES ('TEST-0001', ?, ?, 15000, 3000, 99999, 'v1:test', 'v1:test')
                 """, customerId, storeId))
                 .isInstanceOf(DataIntegrityViolationException.class)
-                .hasMessageContaining("customer_order_total_amount_ck");
+                .hasMessageContaining("tb_order_total_amount_ck");
     }
 
     /** 사용 여부 컬럼에는 'Y'·'N' 외의 값을 넣을 수 없어야 한다. */
@@ -126,10 +128,45 @@ class SchemaMigrationTest {
     @Transactional
     void code_invalidUseYn_rejected() {
         assertThatThrownBy(() -> jdbcTemplate.update("""
-                INSERT INTO code (group_code, code, code_name, use_yn)
+                INSERT INTO tb_code (group_code, code, code_name, use_yn)
                 VALUES ('CANCEL_REASON', 'TEST', '테스트', 'X')
                 """))
                 .isInstanceOf(DataIntegrityViolationException.class)
-                .hasMessageContaining("code_use_yn_ck");
+                .hasMessageContaining("tb_code_use_yn_ck");
+    }
+
+    /** open_yn·sold_out_yn·revoked_yn은 boolean이 아니라 char(1) Y/N으로 바뀌어야 한다 (N6). */
+    @Test
+    void booleanColumns_convertedToYnChar1() {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList("""
+                SELECT c.relname AS table_name, a.attname AS column_name, format_type(a.atttypid, a.atttypmod) AS type
+                FROM pg_class c
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                JOIN pg_attribute a ON a.attrelid = c.oid
+                WHERE n.nspname = 'public' AND a.attnum > 0 AND NOT a.attisdropped
+                  AND (
+                    (c.relname = 'tb_store' AND a.attname = 'open_yn') OR
+                    (c.relname = 'tb_menu' AND a.attname = 'sold_out_yn') OR
+                    (c.relname = 'tb_refresh_token' AND a.attname = 'revoked_yn')
+                  )
+                """);
+
+        assertThat(rows).hasSize(3);
+        assertThat(rows).allMatch(row -> "character(1)".equals(row.get("type")));
+    }
+
+    /** 변환된 Y/N 컬럼에는 'Y'·'N' 외의 값을 넣을 수 없어야 한다. */
+    @Test
+    @Transactional
+    void store_invalidOpenYn_rejected() {
+        Long ownerId = jdbcTemplate.queryForObject(
+                "INSERT INTO tb_user (user_name, user_role) VALUES ('사장님', 'OWNER') RETURNING user_id", Long.class);
+
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO tb_store (owner_user_id, store_name, category_code, open_yn)
+                VALUES (?, '테스트 가게', 'KOREAN', 'X')
+                """, ownerId))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("tb_store_open_yn_ck");
     }
 }

@@ -1,9 +1,9 @@
 package com.delivery.auth;
 
 import com.delivery.global.util.CryptoUtils;
-import com.delivery.member.service.MemberService;
-import com.delivery.member.vo.OwnerRegisterRequestVo;
-import com.delivery.member.vo.OwnerRegisterResponseVo;
+import com.delivery.user.service.UserService;
+import com.delivery.user.vo.OwnerRegisterRequestVo;
+import com.delivery.user.vo.OwnerRegisterResponseVo;
 import com.delivery.support.TestTags;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
@@ -47,27 +47,27 @@ class RefreshTokenConcurrencyIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private MemberService memberService;
+    private UserService userService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    private Long memberId;
+    private Long userId;
 
-    /** 사장님 계정을 하나 등록하고 memberId를 기억해 둔다(정리용). */
+    /** 사장님 계정을 하나 등록하고 userId를 기억해 둔다(정리용). */
     private String registerOwner() {
         String email = "concurrency-" + UUID.randomUUID() + "@test.com";
-        OwnerRegisterResponseVo response = memberService.registerOwner(
+        OwnerRegisterResponseVo response = userService.registerOwner(
                 new OwnerRegisterRequestVo(email, PASSWORD, "동시성 테스트 사장님"));
-        memberId = response.memberId();
+        userId = response.userId();
         return email;
     }
 
     @AfterEach
     void cleanUp() {
-        if (memberId != null) {
-            jdbcTemplate.update("DELETE FROM refresh_token WHERE member_id = ?", memberId);
-            jdbcTemplate.update("DELETE FROM member WHERE id = ?", memberId);
+        if (userId != null) {
+            jdbcTemplate.update("DELETE FROM tb_refresh_token WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
         }
     }
 
@@ -100,14 +100,14 @@ class RefreshTokenConcurrencyIntegrationTest {
         // 유예 시간(10초)이 지난 것처럼 r1이 폐기된 시각을 과거로 되돌린다
         String r1Hash = CryptoUtils.sha256Hex(r1.getValue());
         jdbcTemplate.update(
-                "UPDATE refresh_token SET updated_at = now() - interval '1 minute' WHERE token_hash = ?", r1Hash);
+                "UPDATE tb_refresh_token SET updated_at = now() - interval '1 minute' WHERE token_hash = ?", r1Hash);
 
         MvcResult reused = refresh(r1);
         assertThat(reused.getResponse().getStatus()).isEqualTo(401);
 
-        List<Boolean> revokedFlags = jdbcTemplate.queryForList(
-                "SELECT is_revoked FROM refresh_token WHERE member_id = ?", Boolean.class, memberId);
-        assertThat(revokedFlags).isNotEmpty().allMatch(Boolean::booleanValue);
+        List<String> revokedFlags = jdbcTemplate.queryForList(
+                "SELECT revoked_yn FROM tb_refresh_token WHERE user_id = ?", String.class, userId);
+        assertThat(revokedFlags).isNotEmpty().allMatch("Y"::equals);
 
         assertThat(refresh(r2).getResponse().getStatus()).isEqualTo(401);
     }

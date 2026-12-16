@@ -1,6 +1,6 @@
 package com.delivery.auth.jwt;
 
-import com.delivery.member.entity.MemberRole;
+import com.delivery.user.entity.UserRole;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -32,18 +32,18 @@ class JwtProviderTest {
     private final JwtProperties properties = new JwtProperties(secret, Duration.ofMinutes(30), Duration.ofDays(14));
 
     @Test
-    void createThenParse_returnsMember() {
+    void createThenParse_returnsUser() {
         JwtProvider provider = new JwtProvider(properties, Clock.systemUTC());
 
-        String token = provider.createAccessToken(7L, MemberRole.OWNER);
+        String token = provider.createAccessToken(7L, UserRole.OWNER);
 
-        assertThat(provider.parse(token)).contains(new AuthMember(7L, MemberRole.OWNER));
+        assertThat(provider.parse(token)).contains(new AuthUser(7L, UserRole.OWNER));
     }
 
     @Test
     void parse_expiredToken_empty() {
         Clock anHourAgo = Clock.fixed(Instant.now().minus(Duration.ofHours(1)), ZoneOffset.UTC);
-        String token = new JwtProvider(properties, anHourAgo).createAccessToken(7L, MemberRole.OWNER);
+        String token = new JwtProvider(properties, anHourAgo).createAccessToken(7L, UserRole.OWNER);
 
         assertThat(new JwtProvider(properties, Clock.systemUTC()).parse(token)).isEmpty();
     }
@@ -51,7 +51,7 @@ class JwtProviderTest {
     @Test
     void parse_signedWithOtherKey_empty() {
         JwtProperties otherProperties = new JwtProperties(randomSecret(), Duration.ofMinutes(30), Duration.ofDays(14));
-        String token = new JwtProvider(otherProperties, Clock.systemUTC()).createAccessToken(7L, MemberRole.ADMIN);
+        String token = new JwtProvider(otherProperties, Clock.systemUTC()).createAccessToken(7L, UserRole.ADMIN);
 
         assertThat(new JwtProvider(properties, Clock.systemUTC()).parse(token)).isEmpty();
     }
@@ -63,7 +63,7 @@ class JwtProviderTest {
 
     @Test
     void parse_missingRoleClaim_empty() {
-        // role 클레임 없이 같은 키로 서명한 토큰 — MemberRole.valueOf(null)이 NPE를 던지지 않고 빈 값이어야 한다
+        // role 클레임 없이 같은 키로 서명한 토큰 — UserRole.valueOf(null)이 NPE를 던지지 않고 빈 값이어야 한다
         SecretKey key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
         String token = Jwts.builder()
                 .subject("7")
