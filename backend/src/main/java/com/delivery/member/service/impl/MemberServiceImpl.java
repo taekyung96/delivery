@@ -20,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 
 /**
@@ -31,6 +32,8 @@ import java.util.Optional;
 public class MemberServiceImpl implements MemberService {
 
     private static final String ADMIN_NICKNAME = "운영자";
+    /** BCrypt가 처리하는 비밀번호 최대 길이(바이트). 한글은 1자가 3바이트라 글자 수 검사만으로는 막지 못한다. */
+    private static final int BCRYPT_MAX_PASSWORD_BYTES = 72;
 
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
@@ -39,6 +42,7 @@ public class MemberServiceImpl implements MemberService {
     @Override
     @Transactional
     public OwnerRegisterResponseVo registerOwner(OwnerRegisterRequestVo request) {
+        requireBcryptLength(request.password());
         String emailHash = hashEmail(request.email());
         if (memberRepository.existsByEmailHash(emailHash)) {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
@@ -57,6 +61,7 @@ public class MemberServiceImpl implements MemberService {
     @Override
     @Transactional
     public void createAdminIfAbsent(String email, String rawPassword) {
+        requireBcryptLength(rawPassword);
         String emailHash = hashEmail(email);
         Optional<MemberEntity> existing = memberRepository.findByEmailHash(emailHash);
         if (existing.isPresent()) {
@@ -80,17 +85,15 @@ public class MemberServiceImpl implements MemberService {
 
     @Override
     @Transactional(readOnly = true)
-    public MemberSummaryVo getSummary(Long memberId) {
-        MemberEntity member = memberRepository.findById(memberId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
-        return new MemberSummaryVo(member.getId(), member.getNickname(), member.getRole());
-    }
-
-    @Override
-    @Transactional(readOnly = true)
     public Optional<MemberSummaryVo> findSummary(Long memberId) {
         return memberRepository.findById(memberId)
                 .map(member -> new MemberSummaryVo(member.getId(), member.getNickname(), member.getRole()));
+    }
+
+    private void requireBcryptLength(String rawPassword) {
+        if (rawPassword.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_PASSWORD_BYTES) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "비밀번호가 너무 길어요 (한글은 24자까지)");
+        }
     }
 
     private String hashEmail(String email) {

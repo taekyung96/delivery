@@ -32,15 +32,6 @@ public final class CryptoUtils {
     }
 
     /**
-     * base64 키 문자열을 32바이트로 풀고 길이를 검증한다. 오류 메시지에 쓸 일반 이름은 "암호화 키".
-     *
-     * @throws IllegalStateException 키가 없거나 base64 형식이 아니거나 32바이트가 아닐 때
-     */
-    public static byte[] decodeKey(String base64Key) {
-        return decodeKey(base64Key, "암호화 키");
-    }
-
-    /**
      * base64 키 문자열을 32바이트로 풀고 길이를 검증한다. 오류 메시지에 {@code keyName}(환경 변수 이름 등)을 넣어
      * 어떤 키가 문제인지 바로 알 수 있게 한다.
      *
@@ -64,7 +55,7 @@ public final class CryptoUtils {
 
     /** base64 키 문자열로 AES 키를 만든다. */
     public static SecretKey aesKey(String base64Key) {
-        return new SecretKeySpec(decodeKey(base64Key), "AES");
+        return new SecretKeySpec(decodeKey(base64Key, "암호화 키"), "AES");
     }
 
     /**

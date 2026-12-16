@@ -1,5 +1,7 @@
 package com.delivery.member.initializer;
 
+import com.delivery.global.exception.BusinessException;
+import com.delivery.global.exception.ErrorCode;
 import com.delivery.member.service.MemberService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.ApplicationArguments;
@@ -13,7 +15,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * 여러 WAS가 동시에 시작할 때의 경쟁 상황, 짧은 비밀번호 방어를 확인한다.
+ * 여러 WAS가 동시에 시작할 때의 경쟁 상황, 짧은·너무 긴 비밀번호 방어를 확인한다.
  */
 class AdminAccountInitializerTest {
 
@@ -38,5 +40,16 @@ class AdminAccountInitializerTest {
         new AdminAccountInitializer(properties, memberService).run(args);
 
         verify(memberService, never()).createAdminIfAbsent(anyString(), anyString());
+    }
+
+    @Test
+    void run_passwordRejectedByService_doesNotFailStartup() {
+        AdminAccountProperties properties = new AdminAccountProperties("admin@test.com", "가".repeat(25));
+        doThrow(new BusinessException(ErrorCode.INVALID_INPUT))
+                .when(memberService).createAdminIfAbsent(anyString(), anyString());
+
+        AdminAccountInitializer initializer = new AdminAccountInitializer(properties, memberService);
+
+        assertThatCode(() -> initializer.run(args)).doesNotThrowAnyException();
     }
 }

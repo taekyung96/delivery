@@ -6,6 +6,8 @@ import com.delivery.auth.service.AuthService;
 import com.delivery.auth.vo.AuthLoginRequestVo;
 import com.delivery.auth.vo.AuthMemberResponseVo;
 import com.delivery.auth.vo.AuthTokens;
+import com.delivery.global.exception.BusinessException;
+import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.response.ApiResponse;
 import com.delivery.member.service.MemberService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -68,6 +70,7 @@ public class AuthApiController {
 
     @GetMapping("/me")
     public ApiResponse<AuthMemberResponseVo> me(@AuthenticationPrincipal AuthMember authMember) {
-        return ApiResponse.success(AuthMemberResponseVo.from(memberService.getSummary(authMember.memberId())));
+        return ApiResponse.success(AuthMemberResponseVo.from(memberService.findSummary(authMember.memberId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED))));
     }
 }

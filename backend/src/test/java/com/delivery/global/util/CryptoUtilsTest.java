@@ -52,7 +52,7 @@ class CryptoUtilsTest {
 
     @Test
     void hmac_sameInput_sameHex64() {
-        byte[] hmacKey = CryptoUtils.decodeKey(randomBase64Key());
+        byte[] hmacKey = CryptoUtils.decodeKey(randomBase64Key(), "암호화 키");
 
         String first = CryptoUtils.hmac("owner@test.com", hmacKey);
 
@@ -70,14 +70,14 @@ class CryptoUtilsTest {
     void decodeKey_wrongLengthOrBlank_rejected() {
         String shortKey = Base64.getEncoder().encodeToString(new byte[16]);
 
-        assertThatThrownBy(() -> CryptoUtils.decodeKey(shortKey)).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> CryptoUtils.decodeKey("")).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> CryptoUtils.decodeKey(null)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> CryptoUtils.decodeKey(shortKey, "암호화 키")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> CryptoUtils.decodeKey("", "암호화 키")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> CryptoUtils.decodeKey(null, "암호화 키")).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
     void decodeKey_nonBase64_rejected() {
-        assertThatThrownBy(() -> CryptoUtils.decodeKey("not-base64!!"))
+        assertThatThrownBy(() -> CryptoUtils.decodeKey("not-base64!!", "암호화 키"))
                 .isInstanceOf(IllegalStateException.class);
     }
 
