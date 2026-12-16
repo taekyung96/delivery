@@ -122,7 +122,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private AuthTokens issueTokens(Long memberId) {
-        // getSummary() 대신 findSummary()를 써서, 없을 때 던지는 예외가 MemberServiceImpl의 자체
+        // findSummary()로 받아 여기서 예외를 던져, 없을 때 던지는 예외가 MemberServiceImpl의 자체
         // 트랜잭션 proxy가 아니라 이 메서드(= 호출한 refresh()/login()의 트랜잭션)에서 평가되게 한다.
         // 안 그러면 refresh()의 noRollbackFor가 적용되기 전에 내부 proxy가 먼저 rollbackOnly로
         // 표시해 버려 커밋 시 UnexpectedRollbackException(500)으로 바뀔 수 있다.

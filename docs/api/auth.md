@@ -41,7 +41,7 @@
 ### `POST /api/admin/owners`
 
 ```json
-// 요청 — password는 8~64자
+// 요청 — password는 8~64자, 그리고 UTF-8 72바이트 이하(BCrypt 한도. 한글은 1자 = 3바이트라 24자까지)
 { "email": "owner1@test.com", "password": "owner-pass-1", "nickname": "테스트 사장님" }
 
 // 성공 응답
@@ -49,6 +49,9 @@
 
 // 실패 응답 — 같은 이메일(대소문자·앞뒤 공백 무시)이 이미 있으면
 { "success": false, "data": null, "error": { "code": "DUPLICATE_EMAIL", "message": "이미 등록된 이메일이에요" } }
+
+// 실패 응답 — 비밀번호가 72바이트를 넘으면
+{ "success": false, "data": null, "error": { "code": "INVALID_INPUT", "message": "비밀번호가 너무 길어요 (한글은 24자까지)" } }
 ```
 
 ## 4. 쿠키
