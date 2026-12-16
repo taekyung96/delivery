@@ -67,6 +67,15 @@
 | `used_yn`                  | char(1) DEFAULT 'N'   | 사용하면 Y. 새로 발급하면 그 사용자의 이전 미사용 토큰은 모두 Y |
 | `created_at`, `updated_at` |                       |                                                                 |
 
+## 2-1. 추가 보안 항목 (사용자 승인 2026-12-16, V4 마이그레이션 · Task 2)
+
+| #   | 항목 | 내용 |
+| --- | ---- | ---- |
+| A1  | 계정 정지 | `tb_user.user_status` varchar(20) NOT NULL DEFAULT 'ACTIVE' + CHECK(`ACTIVE`·`SUSPENDED`). 운영자 API `POST /api/admin/users/{userId}/suspend`·`/activate`(사장님만 대상, 운영자 자신은 불가). 정지하면 그 사용자의 Refresh 토큰 전부 폐기. 로그인은 **비밀번호가 맞을 때만** `ACCOUNT_SUSPENDED`(403)를 돌려준다(틀리면 일반 실패 — 계정 상태 노출 방지, 시안 O1-3). 간편 로그인 손님도 정지되면 로그인 거부 |
+| A2  | Access 토큰 즉시 무효화 | `tb_user.credentials_changed_at`(비밀번호 변경·설정·정지 때 갱신)을 두고, JWT 필터가 토큰 발급 시각(`iat`)이 이 값보다 이르면 인증하지 않는다(401 → 재발급도 폐기돼 다시 로그인). 요청마다 사용자 PK로 이 컬럼 하나만 조회한다. 성능 문제가 측정되면 짧은 캐시를 검토 |
+| A3  | 최근 비밀번호 재사용 금지 | `tb_user_password_history`(`password_history_id`, `user_id` FK, `user_password` BCrypt, `created_at`). 변경·설정 시 현재 + 최근 3개와 같으면 `PASSWORD_REUSED`(400) |
+| A4  | 흔한 비밀번호·개인정보 포함 금지 | 흔한 비밀번호 목록(리소스 파일, 수백 개, 대소문자 무시) + 이메일 `@` 앞부분(4자 이상)이 포함되면 `PASSWORD_POLICY_VIOLATION`. 규칙 체크 목록에 "쉽게 추측할 수 있는 비밀번호가 아니에요" 항목 추가 |
+
 ## 3. API
 
 | 메서드·경로                                           | 권한   | 내용                                                                                                                                                         |
@@ -84,9 +93,9 @@
 
 - `spring-boot-starter-mail`, Gmail SMTP `smtp.gmail.com:587` STARTTLS. 보내는 계정 `dohwanm@gmail.com`(사용자 GitHub 계정 메일, 커밋 기록에 이미 공개)을 yml(`spring.mail.username`, `app.mail.from`, 표시 이름 "Delivery")에, 앱 비밀번호만 `MAIL_PASSWORD` 환경 변수(사용자가 `.env`·`.env.example`에 추가 완료).
 - 제목 "[Delivery] 사장님 계정 비밀번호를 설정해 주세요", 본문: 이름, 설정 버튼(링크), 1시간 유효, 본인이 요청하지 않았으면 무시. HTML + 텍스트 대체본.
-- 메일 템플릿은 DB에서 읽는다(아래 V4). 운영자 편집 화면은 5단계.
+- 메일 템플릿은 DB에서 읽는다(아래 V5). 운영자 편집 화면은 5단계.
 
-### V4 마이그레이션 (Task 3, 사용자 승인 2026-12-16)
+### V5 마이그레이션 (Task 3, 사용자 승인 2026-12-16)
 
 | 테이블 | 컬럼 |
 | ------ | ---- |
@@ -107,6 +116,7 @@
 | `OwnerPasswordSetupExpired` · `OwnerMobilePasswordSetupExpired` | 같은 경로 | 링크 만료·사용됨·잘못됨: "링크가 만료됐어요" + 운영자 요청 안내 + 로그인 화면으로 |
 | `OwnerPasswordChangeDone` · `OwnerMobilePasswordChangeDone` | `/owner/password` 완료 | "비밀번호를 바꿨어요" + 다른 기기 로그아웃 안내 + 계속하기(사장님 첫 화면) |
 | `OwnerPasswordSetupDone` · `OwnerMobilePasswordSetupDone` | `/owner/password/setup` 완료 | "비밀번호를 정했어요" + 로그인하러 가기 |
+| `OwnerLoginSuspended` · `OwnerMobileLoginSuspended` | `/owner/login`, `/admin/login` | 비밀번호가 맞았지만 정지된 계정: "이용이 정지된 계정이에요" + 운영자 문의 |
 
 - 운영자 화면은 시안이 없으므로 사장님과 같은 카드 배치(캔버스 운영자 규칙).
 - 카드·입력칸·버튼은 `OwnerLogin` 규격 그대로(400px 카드, 52px 입력, 56px 버튼).
@@ -117,8 +127,8 @@
 | ---- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0    | Opus   | 시안 6장 + 이 계획서 확정                                                                                                                       |
 | 1    | Sonnet | V3 마이그레이션, 비밀번호 규칙 검사기(+단위 테스트), 로그인 이력·잠금(D1) + 통합 테스트(5회 실패 → 잠금, 30분 뒤 해제, 없는 이메일도 같은 응답) |
-| 2    | Sonnet | 비밀번호 변경 API + 변경 강제 필터(D3) + 운영자 초기 비밀번호 필수 변경 + 90일 만료                                                             |
-| 3    | Sonnet | 설정 토큰 + 사장님 등록 API 변경(D4) + 메일 발송(D5) — 로컬 샘플 사장님 초기화는 비밀번호를 직접 넣는 내부 메서드로                             |
+| 2    | Sonnet | V4 마이그레이션 + 비밀번호 변경 API + 변경 강제 필터(D3) + 운영자 초기 비밀번호 필수 변경 + 90일 만료 + A1~A4(계정 정지, Access 토큰 즉시 무효화, 재사용 금지, 흔한 비밀번호·이메일 포함 금지) |
+| 3    | Sonnet | V5 마이그레이션(메일 템플릿·발송 이력) + 설정 토큰 + 사장님 등록 API 변경(D4) + 메일 발송(D5) — 로컬 샘플 사장님 초기화는 비밀번호를 직접 넣는 내부 메서드로 |
 | 4    | Sonnet | 프론트: 로그인 실패·잠금 문구, `/owner                                                                                                          | admin/password`, `/owner/password/setup`, 로그인 후 변경 필요 시 이동 |
 | 5    | Opus   | ADR 0020, `docs/api/auth.md`, `docs/db/schema.md`, `backend.md` 인증 규칙. 시안 대조(390·1024·1280), 브라우저 확인, PR                          |
 
