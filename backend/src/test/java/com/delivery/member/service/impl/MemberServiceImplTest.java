@@ -98,4 +98,17 @@ class MemberServiceImplTest {
         verify(memberRepository).save(captor.capture());
         assertThat(captor.getValue().getNickname()).hasSize(50).isEqualTo("가".repeat(50));
     }
+
+    @Test
+    void registerSocialCustomer_emojiNickname_truncatedByCodePoint() {
+        // 이모지는 UTF-16 두 단위라, 49자 + 이모지 2개를 자를 때 이모지가 반으로 갈라지면 안 된다
+        String emojiNickname = "가".repeat(49) + "😀😀";
+        when(memberRepository.save(any(MemberEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        memberService.registerSocialCustomer(SocialProvider.KAKAO, "kakao-3", emojiNickname);
+
+        ArgumentCaptor<MemberEntity> captor = ArgumentCaptor.forClass(MemberEntity.class);
+        verify(memberRepository).save(captor.capture());
+        assertThat(captor.getValue().getNickname()).isEqualTo("가".repeat(49) + "😀");
+    }
 }

@@ -118,8 +118,9 @@ public class MemberServiceImpl implements MemberService {
             return DEFAULT_SOCIAL_NICKNAME;
         }
         String trimmed = nickname.trim();
-        if (trimmed.length() > NICKNAME_MAX_LENGTH) {
-            return trimmed.substring(0, NICKNAME_MAX_LENGTH);
+        // varchar(50)는 문자(코드 포인트) 수 기준이라 UTF-16 길이로 자르면 이모지가 반으로 잘린다
+        if (trimmed.codePointCount(0, trimmed.length()) > NICKNAME_MAX_LENGTH) {
+            return trimmed.substring(0, trimmed.offsetByCodePoints(0, NICKNAME_MAX_LENGTH));
         }
         return trimmed;
     }
