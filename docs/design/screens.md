@@ -21,7 +21,7 @@
 | `/owner/store` (가게 관리)               | `OwnerStore.dc.html` · 모바일 `OwnerMobileStore.dc.html`                                            |                                                                                                                                                                          |
 | `/owner/menu` (메뉴 관리)                | `OwnerMenu.dc.html` · 모바일 `OwnerMobileMenu.dc.html`                                              |                                                                                                                                                                          |
 | `/admin/login`, 운영자 화면              | 시안 없음                                                                                           | 5단계 직전에 시안 작업. 그전에는 사장님 로그인과 같은 카드 배치                                                                                                          |
-| `/login` 손님 로그인                     | `Login.dc.html`                                                                                     | 모바일 시안만 있음. 태블릿·PC는 캔버스 규칙대로 모바일 구조 그대로 가운데 단일 열(최대 560px). 버튼은 연결된 제공자만 보인다(`lib/constants/socialLogin.ts`)             |
+| `/login` 손님 로그인 | `Login.dc.html` · PC `LoginWeb.dc.html` | 태블릿(768~)도 PC와 같은 가운데 카드. 사장님 로그인 링크는 두지 않는다(사장님·운영자 화면은 손님에게 노출하지 않음). 버튼은 `lib/constants/socialLogin.ts` |
 | 가게 목록                                | `StoreList`·`StoreListEmpty`·`StoreListWeb.dc.html`                                                 |                                                                                                                                                                          |
 | 가게 상세                                | `StoreDetail`·`StoreDetailWeb.dc.html`                                                              |                                                                                                                                                                          |
 | 장바구니 · 주문서                        | `Cart`·`Checkout`·`CheckoutWeb.dc.html`                                                             |                                                                                                                                                                          |
@@ -44,7 +44,7 @@
 | C2 가게 목록                      | 카드 그리드 3열 이상, 카테고리 칩 줄바꿈                            |
 | C3 가게 상세 + C4 장바구니        | 왼쪽 메뉴 목록 + **오른쪽 장바구니 고정 패널** (C4가 패널로 합쳐짐) |
 | C5 주문서                         | 왼쪽 입력 + **오른쪽 결제 금액 고정 패널**                          |
-| C1 로그인, C6·C7·C8·C9, 상태 화면 | 가운데 단일 열 (최대 폭 560px), 모바일 구조 그대로                  |
+| C6·C7·C8·C9, 상태 화면 | 가운데 단일 열 (최대 폭 560px), 모바일 구조 그대로                  |
 
 ## 공통 상태
 

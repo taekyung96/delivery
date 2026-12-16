@@ -1,11 +1,12 @@
 import { SERVICE_NAME } from "@/lib/constants/service";
 
-export type LogoSize = "small" | "medium" | "large";
+export type LogoSize = "small" | "medium" | "title" | "large";
 
-/** 크기별 심볼·글자 크기. small은 헤더, medium은 사장님·운영자 로그인 카드, large는 손님 간편 로그인 화면. */
+/** 크기별 심볼·글자 크기. small은 사장님 헤더, medium은 사장님·운영자 로그인 카드, title은 손님 PC(로그인 카드·헤더), large는 손님 모바일 로그인. */
 const SIZE_CLASS: Record<LogoSize, { mark: string; text: string }> = {
     small: { mark: "size-6", text: "text-subheading" },
     medium: { mark: "size-8", text: "text-heading" },
+    title: { mark: "size-8", text: "text-title-3" },
     large: { mark: "size-10", text: "text-display" },
 };
 

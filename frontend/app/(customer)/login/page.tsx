@@ -1,11 +1,10 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/common/Logo";
 import { SocialLoginButtons } from "@/components/layout/SocialLoginButtons";
 
 /**
- * 손님 간편 로그인 화면 (S3). "/login" 경로. 시안: Login.dc.html.
- * PC 시안은 없고 캔버스 규칙(가운데 단일 열, 최대 560px, 모바일 구조 그대로)을 따른다.
+ * 손님 간편 로그인 화면 (S3). "/login" 경로.
+ * 모바일 시안 Login.dc.html, 태블릿·PC(768px~) 시안 LoginWeb.dc.html(가운데 카드). 사장님 로그인 링크는 두지 않는다.
  */
 export default function CustomerLoginPage({
     searchParams,
@@ -13,11 +12,17 @@ export default function CustomerLoginPage({
     searchParams: Promise<{ error?: string }>;
 }) {
     return (
-        <main className="flex flex-1 flex-col items-center bg-white">
-            <div className="flex w-full max-w-140 flex-1 flex-col">
-                <div className="flex flex-1 flex-col justify-center gap-3 px-6">
-                    <Logo size="large" />
-                    <h1 className="text-title-2 font-bold text-text-primary">
+        <main className="flex flex-1 flex-col items-center bg-white md:justify-center md:bg-bg-subtle md:p-6">
+            {/* 모바일(Login.dc.html): 제목 묶음이 남는 높이를 채우고 버튼은 아래. 768px 이상(LoginWeb.dc.html): 가운데 카드 */}
+            <div className="flex w-full flex-1 flex-col md:max-w-100 md:flex-none md:gap-3 md:rounded-3xl md:border md:border-border-default md:bg-white md:px-4 md:py-10">
+                <div className="flex flex-1 flex-col justify-center gap-3 px-6 md:flex-none md:gap-2 md:pb-5">
+                    <div className="flex md:hidden">
+                        <Logo size="large" />
+                    </div>
+                    <div className="hidden md:flex">
+                        <Logo size="title" />
+                    </div>
+                    <h1 className="text-title-2 font-bold text-text-primary md:mt-2">
                         간편 로그인으로
                         <br />
                         바로 주문해요
@@ -31,7 +36,7 @@ export default function CustomerLoginPage({
                     <SocialLoginError searchParams={searchParams} />
                 </Suspense>
                 <SocialLoginButtons />
-                <p className="px-6 pt-4 text-center text-caption text-text-tertiary">
+                <p className="px-6 pt-4 pb-8 text-center text-caption text-text-tertiary md:pt-1 md:pb-0">
                     시작하면{" "}
                     <span className="text-text-secondary underline">
                         이용약관
@@ -42,14 +47,6 @@ export default function CustomerLoginPage({
                     </span>
                     에 동의하게 돼요
                 </p>
-                <div className="flex justify-center px-6 pt-3 pb-8">
-                    <Link
-                        href="/owner/login"
-                        className="inline-flex min-h-11 items-center text-label font-medium text-text-secondary underline"
-                    >
-                        사장님이신가요? 사장님 로그인
-                    </Link>
-                </div>
             </div>
         </main>
     );
