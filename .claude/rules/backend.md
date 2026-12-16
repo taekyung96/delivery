@@ -98,6 +98,7 @@ paths:
 - Refresh는 해시 저장 + 재발급마다 교체. 재사용 감지·10초 유예·전체 폐기 조건은 `docs/api/auth.md` §6, ADR 0016 ⑤ 참조.
 - 401·403은 `SecurityConfig`→`HandlerExceptionResolver`→`GlobalExceptionHandler`. CSRF 실패는 `CSRF_INVALID`(403), 권한 부족은 `FORBIDDEN`(403)으로 구분.
 - 간편 로그인은 `social_account.(provider, provider_user_id)`로 식별, 이메일 병합 금지. 이메일 로그인은 `member.email_hash`로 조회.
+- 간편 로그인(ADR 0018): 인가 요청은 `CookieOAuth2AuthorizationRequestRepository`(AES-GCM 암호화 쿠키, 복호화 통과 후에만 역직렬화), 인가된 클라이언트는 `NoOpOAuth2AuthorizedClientRepository`(저장 안 함). 받는 정보는 고유 ID·닉네임만, 고유 ID 없으면 거부. 제공자 추가는 yml + `OAuthUserInfo.from` 분기 + 테스트만.
 - `AuthServiceImpl.login`은 BCrypt 비교 중 트랜잭션 금지.
 - JWT 서명 키·OAuth 시크릿은 환경 변수만. 토큰 원문 로그 금지.
 - 비밀번호는 UTF-8 72바이트 초과 시 400 (글자 수가 아닌 **바이트 수**로 검증).

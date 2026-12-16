@@ -1,6 +1,6 @@
 # 인증 API
 
-> 기준 ADR: [0006](../adr/0006-login-jwt-social.md), [0016](../adr/0016-email-login-jwt-csrf.md). 사장님·운영자의 이메일 + 비밀번호 로그인, 토큰 재발급·로그아웃, 운영자의 사장님 계정 등록을 다룬다. 손님 간편 로그인(카카오·네이버·구글)은 아직 구현 전이다.
+> 기준 ADR: [0006](../adr/0006-login-jwt-social.md), [0016](../adr/0016-email-login-jwt-csrf.md). 사장님·운영자의 이메일 + 비밀번호 로그인, 손님 간편 로그인(ADR [0018](../adr/0018-social-login.md)), 토큰 재발급·로그아웃, 운영자의 사장님 계정 등록을 다룬다.
 
 ## 1. 공통 사항
 
@@ -91,7 +91,23 @@
 - WAS가 여러 대여도 2번의 조건부 `UPDATE`가 DB에서 한 번만 성공하므로 동시 재발급이 안전하게 막힌다.
 - 프론트(`lib/api/client.ts`)는 여러 요청이 동시에 401을 받아도 재발급 요청을 한 번만 보낸다. 재발급이 실패해도 원래 요청을 한 번 더 보낸다 — 다른 탭이 먼저 재발급해 쿠키가 이미 바뀌었을 수 있기 때문이다.
 
-## 7. 사장님 계정 등록 (curl)
+## 7. 손님 간편 로그인
+
+JSON API가 아니라 **브라우저 이동(302 리다이렉트)** 으로 진행한다. 화면은 `<a href="/oauth2/authorization/kakao">`로 이동시키기만 한다.
+
+| 단계 | 요청 | 처리 |
+| ---- | ---- | ---- |
+| 1 | `GET /oauth2/authorization/{id}` (`kakao`) | 인가 요청을 암호화 쿠키 `OAUTH2_AUTH_REQUEST`(5분)에 저장하고 제공자 로그인 화면으로 302 |
+| 2 | `GET /login/oauth2/code/{id}?code=…&state=…` (제공자가 돌려보냄) | `state`를 쿠키와 대조 → 코드로 제공자 토큰·사용자 정보 조회 → 쿠키 삭제 |
+| 3 | 성공 | `social_account`로 회원 조회, 없으면 `CUSTOMER` 자동 가입 → `ACCESS_TOKEN`·`REFRESH_TOKEN` 쿠키 → `/`로 302 |
+| 3 | 실패 (동의 취소 `error=access_denied`, `state` 불일치, 처리 오류) | `/login?error=social`로 302 |
+
+- 받는 정보: 제공자 고유 ID, 닉네임(없으면 "손님"). 이메일은 받지 않는다.
+- 로그인 이후는 이메일 로그인과 같다: `/api/auth/me`, `/api/auth/refresh`, `/api/auth/logout`.
+- 세션(`JSESSIONID`)을 만들지 않는다. 제공자 토큰은 서버에 저장하지 않는다.
+- 로컬 콜백 주소: `http://localhost:3000/login/oauth2/code/{id}` (Next 개발 서버가 Spring 8080으로 넘김). 개발자 콘솔 등록 값과 같아야 한다.
+
+## 8. 사장님 계정 등록 (curl)
 
 로컬(`local` 프로파일)에서는 서버가 시작할 때 샘플 사장님 계정(`owner1@test.com` / `owner-pass-1`)이 자동으로 만들어진다(`app.seed.local-sample.enabled`, ADR 0017). 아래 curl은 **그 외에 추가로** 사장님 계정을 등록할 때 쓴다.
 
