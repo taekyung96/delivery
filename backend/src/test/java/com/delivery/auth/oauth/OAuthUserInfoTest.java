@@ -49,4 +49,10 @@ class OAuthUserInfoTest {
         assertThatThrownBy(() -> OAuthUserInfo.from("unknown", Map.of("id", "1")))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void from_kakao_missingId_throwsInsteadOfStoringNullString() {
+        assertThatThrownBy(() -> OAuthUserInfo.from("kakao", Map.of("kakao_account", Map.of())))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

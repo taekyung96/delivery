@@ -23,8 +23,15 @@ public record OAuthUserInfo(SocialProvider provider, String providerUserId, Stri
     }
 
     private static OAuthUserInfo fromKakao(Map<String, Object> attributes) {
-        String providerUserId = String.valueOf(attributes.get("id"));
-        return new OAuthUserInfo(SocialProvider.KAKAO, providerUserId, extractKakaoNickname(attributes));
+        return new OAuthUserInfo(SocialProvider.KAKAO, requireId(attributes.get("id")), extractKakaoNickname(attributes));
+    }
+
+    /** 고유 ID가 없으면 거부한다. String.valueOf(null)은 "null"이 되어 모든 사용자가 한 회원으로 묶인다. */
+    private static String requireId(Object id) {
+        if (id == null || id.toString().isBlank()) {
+            throw new IllegalArgumentException("간편 로그인 응답에 회원 고유 ID가 없어요");
+        }
+        return id.toString();
     }
 
     /** kakao_account.profile.nickname. 동의하지 않았거나 응답에 없으면 중간 단계가 비어 있어 null을 돌려준다. */
