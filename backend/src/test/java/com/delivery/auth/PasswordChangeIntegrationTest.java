@@ -210,10 +210,10 @@ class PasswordChangeIntegrationTest {
         assertThat(changeResult.getResponse().getStatus()).isEqualTo(200);
         assertThat(changeResult.getResponse().getContentAsString()).contains("\"passwordChangeReason\":null");
         Cookie newAccess = cookie(changeResult, "ACCESS_TOKEN");
-        // 더는 PASSWORD_CHANGE_REQUIRED로 막히지 않는다 — 매핑이 없는 경로라 그다음 처리 결과(404 등)는 신경 쓰지 않는다
+        // 더는 PASSWORD_CHANGE_REQUIRED로 막히지 않고, 매핑이 없는 경로라 404(NOT_FOUND)가 된다
         MvcResult afterChange = mockMvc.perform(get("/api/owner/anything").cookie(newAccess)).andReturn();
-        assertThat(afterChange.getResponse().getStatus()).isNotEqualTo(403);
-        assertThat(afterChange.getResponse().getContentAsString()).doesNotContain("PASSWORD_CHANGE_REQUIRED");
+        assertThat(afterChange.getResponse().getStatus()).isEqualTo(404);
+        assertThat(afterChange.getResponse().getContentAsString()).contains("\"code\":\"NOT_FOUND\"");
     }
 
     @Test
