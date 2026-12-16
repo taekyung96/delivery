@@ -70,7 +70,10 @@ paths:
 ## 디자인
 
 - 기준: [배달 주문 디자인 시스템](https://claude.ai/artifact/WCFcuX5w6bCAmbkpgrGrBN). 색·글자·간격·모서리는 이 시스템의 토큰 이름으로만 쓰고, 컴포넌트 11개(Button, Chip, Badge, TextField, Switch, QuantityStepper, StatusSteps, EmptyState, InfoCard, Dialog, Navigation)는 `components/common/`에 같은 이름으로 만든다.
-- 화면을 계획하거나 구현하기 전에 **시안(`docs/design/screens.md`의 시안 링크)에서 그 화면을 먼저 열어 보고** 배치·문구·크기·상태(오류·로딩)를 계획서에 옮긴다. 디자인 시스템 컴포넌트 규격만 보고 화면을 짜지 않는다.
+- 화면을 계획하거나 구현하기 전에 **시안에서 그 화면을 먼저 열어 보고** 배치·문구·크기·상태(오류·로딩)를 계획서에 옮긴다. 디자인 시스템 컴포넌트 규격만 보고 화면을 짜지 않는다.
+    - **새 화면뿐 아니라 기존 화면·공용 레이아웃(헤더·사이드바·로그인 등)을 고칠 때도 같다.** "작은 수정"이라도 예외 없다.
+    - 어느 시안을 볼지는 `docs/design/screens.md`의 "경로 ↔ 시안 파일" 표로 찾는다. 표에 없는 화면이면 표부터 채운다.
+    - 화면 작업 계획서와 PR 본문에 **확인한 시안 파일명**(예: `OwnerOrders.dc.html`)을 적는다. 시안이 없는 화면이면 "시안 없음"과 그때 따른 기준을 적는다.
 - 간격은 Tailwind 기본 4px 단위(`mt-1`=4px)를 그대로 쓰고 1·2·3·4·5·6·8·10 단계만 쓴다. `mt-[13px]` 같은 임의값은 쓰지 않는다. 시안 값이 이 단계에 없으면 가장 가까운 단계로 맞추고 계획서에 적는다.
 - 로고는 `components/common/Logo.tsx` 한 곳에서만 그린다. 서비스 이름은 `lib/constants/service.ts`의 `SERVICE_NAME`만 쓴다.
 - 색·글꼴·간격은 디자인 토큰(디자인 기본값에 이름을 붙인 것, Tailwind 설정에 정의)만 쓴다. `#ff6600`, `13px` 같은 값을 직접 쓰지 않는다.
