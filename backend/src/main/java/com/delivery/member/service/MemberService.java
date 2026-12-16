@@ -1,5 +1,6 @@
 package com.delivery.member.service;
 
+import com.delivery.member.entity.SocialProvider;
 import com.delivery.member.vo.MemberCredentialVo;
 import com.delivery.member.vo.MemberSummaryVo;
 import com.delivery.member.vo.OwnerRegisterRequestVo;
@@ -23,4 +24,16 @@ public interface MemberService {
 
     /** 회원 요약 정보. 없으면 빈 값 — 예외는 호출하는 쪽이 자기 트랜잭션 안에서 던진다. */
     Optional<MemberSummaryVo> findSummary(Long memberId);
+
+    /** 간편 로그인으로 연결된 회원 ID. 없으면 빈 값. */
+    Optional<Long> findMemberIdBySocial(SocialProvider provider, String providerUserId);
+
+    /**
+     * 간편 로그인 손님을 가입시킨다. 닉네임이 비어 있으면 "손님", 50자를 넘으면 앞 50자로 자른다.
+     * 동시에 같은 제공자 계정으로 첫 로그인하면 social_account 유니크 제약을 위반할 수 있다 —
+     * 이 메서드는 잡지 않으므로, 동시 첫 로그인 경합 처리는 호출하는 auth 도메인이 담당한다.
+     *
+     * @return 생성된 회원 ID
+     */
+    Long registerSocialCustomer(SocialProvider provider, String providerUserId, String nickname);
 }

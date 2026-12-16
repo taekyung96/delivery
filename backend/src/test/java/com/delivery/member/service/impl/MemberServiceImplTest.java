@@ -4,15 +4,22 @@ import com.delivery.global.crypto.CryptoProperties;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.member.entity.MemberEntity;
+import com.delivery.member.entity.SocialProvider;
 import com.delivery.member.repository.MemberRepository;
+import com.delivery.member.repository.SocialAccountRepository;
 import com.delivery.member.vo.OwnerRegisterRequestVo;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.security.SecureRandom;
 import java.util.Base64;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -22,7 +29,8 @@ import static org.mockito.Mockito.when;
 
 /**
  * 동시 등록 경쟁으로 DB 유니크 제약을 위반했을 때 DUPLICATE_EMAIL로 바뀌는지,
- * BCrypt 한도(72바이트)를 넘는 비밀번호가 500 대신 INVALID_INPUT이 되는지 확인한다.
+ * BCrypt 한도(72바이트)를 넘는 비밀번호가 500 대신 INVALID_INPUT이 되는지,
+ * 간편 로그인 닉네임 기본값·자르기가 올바른지 확인한다.
  */
 class MemberServiceImplTest {
 
@@ -33,10 +41,11 @@ class MemberServiceImplTest {
     }
 
     private final MemberRepository memberRepository = mock(MemberRepository.class);
+    private final SocialAccountRepository socialAccountRepository = mock(SocialAccountRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final CryptoProperties cryptoProperties = new CryptoProperties(randomBase64Key(), randomBase64Key());
     private final MemberServiceImpl memberService =
-            new MemberServiceImpl(memberRepository, passwordEncoder, cryptoProperties);
+            new MemberServiceImpl(memberRepository, socialAccountRepository, passwordEncoder, cryptoProperties);
 
     @Test
     void registerOwner_concurrentUniqueViolation_translatedToDuplicateEmail() {
@@ -63,5 +72,43 @@ class MemberServiceImplTest {
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.INVALID_INPUT);
         verify(passwordEncoder, never()).encode(any());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "  "})
+    void registerSocialCustomer_blankNickname_defaultsToSonnim(String nickname) {
+        when(memberRepository.save(any(MemberEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        memberService.registerSocialCustomer(SocialProvider.KAKAO, "kakao-1", nickname);
+
+        ArgumentCaptor<MemberEntity> captor = ArgumentCaptor.forClass(MemberEntity.class);
+        verify(memberRepository).save(captor.capture());
+        assertThat(captor.getValue().getNickname()).isEqualTo("손님");
+    }
+
+    @Test
+    void registerSocialCustomer_nicknameOver50Chars_truncatedTo50() {
+        String longNickname = "가".repeat(51);
+        when(memberRepository.save(any(MemberEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        memberService.registerSocialCustomer(SocialProvider.KAKAO, "kakao-2", longNickname);
+
+        ArgumentCaptor<MemberEntity> captor = ArgumentCaptor.forClass(MemberEntity.class);
+        verify(memberRepository).save(captor.capture());
+        assertThat(captor.getValue().getNickname()).hasSize(50).isEqualTo("가".repeat(50));
+    }
+
+    @Test
+    void registerSocialCustomer_emojiNickname_truncatedByCodePoint() {
+        // 이모지는 UTF-16 두 단위라, 49자 + 이모지 2개를 자를 때 이모지가 반으로 갈라지면 안 된다
+        String emojiNickname = "가".repeat(49) + "😀😀";
+        when(memberRepository.save(any(MemberEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        memberService.registerSocialCustomer(SocialProvider.KAKAO, "kakao-3", emojiNickname);
+
+        ArgumentCaptor<MemberEntity> captor = ArgumentCaptor.forClass(MemberEntity.class);
+        verify(memberRepository).save(captor.capture());
+        assertThat(captor.getValue().getNickname()).isEqualTo("가".repeat(49) + "😀");
     }
 }

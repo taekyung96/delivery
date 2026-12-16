@@ -3,6 +3,7 @@ package com.delivery.auth.service.impl;
 import com.delivery.auth.entity.RefreshTokenEntity;
 import com.delivery.auth.jwt.JwtProperties;
 import com.delivery.auth.jwt.JwtProvider;
+import com.delivery.auth.oauth.OAuthUserInfo;
 import com.delivery.auth.repository.RefreshTokenRepository;
 import com.delivery.auth.service.AuthService;
 import com.delivery.auth.vo.AuthLoginRequestVo;
@@ -13,6 +14,7 @@ import com.delivery.global.util.CryptoUtils;
 import com.delivery.member.service.MemberService;
 import com.delivery.member.vo.MemberCredentialVo;
 import com.delivery.member.vo.MemberSummaryVo;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,6 +75,25 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(ErrorCode.LOGIN_FAILED);
         }
         return issueTokens(credential.get().memberId());
+    }
+
+    // findMemberIdBySocial·registerSocialCustomer·issueTokens 안의 조회·저장은 각자 자기 트랜잭션에서
+    // 실행된다. 로그인과 같은 이유로 이 메서드 자체는 트랜잭션을 걸지 않는다.
+    @Override
+    public AuthTokens loginSocial(OAuthUserInfo info) {
+        Long memberId = memberService.findMemberIdBySocial(info.provider(), info.providerUserId())
+                .orElseGet(() -> registerSocialMember(info));
+        return issueTokens(memberId);
+    }
+
+    /** 같은 제공자 계정으로 동시에 첫 로그인하면 social_account 유니크 제약을 위반할 수 있어 다시 조회한다. */
+    private Long registerSocialMember(OAuthUserInfo info) {
+        try {
+            return memberService.registerSocialCustomer(info.provider(), info.providerUserId(), info.nickname());
+        } catch (DataIntegrityViolationException e) {
+            return memberService.findMemberIdBySocial(info.provider(), info.providerUserId())
+                    .orElseThrow(() -> e);
+        }
     }
 
     // 재사용 감지 시 전체 폐기는 예외를 던져도 커밋돼야 한다

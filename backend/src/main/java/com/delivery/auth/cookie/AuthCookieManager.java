@@ -26,16 +26,17 @@ public class AuthCookieManager {
     private final AuthCookieProperties authCookieProperties;
 
     public void addTokens(HttpServletResponse response, AuthTokens tokens) {
-        add(response, ACCESS_TOKEN, tokens.accessToken(), "/", jwtProperties.accessTokenTtl());
-        add(response, REFRESH_TOKEN, tokens.refreshToken(), REFRESH_TOKEN_PATH, jwtProperties.refreshTokenTtl());
+        addCookie(response, ACCESS_TOKEN, tokens.accessToken(), "/", jwtProperties.accessTokenTtl());
+        addCookie(response, REFRESH_TOKEN, tokens.refreshToken(), REFRESH_TOKEN_PATH, jwtProperties.refreshTokenTtl());
     }
 
     public void clear(HttpServletResponse response) {
-        add(response, ACCESS_TOKEN, "", "/", Duration.ZERO);
-        add(response, REFRESH_TOKEN, "", REFRESH_TOKEN_PATH, Duration.ZERO);
+        addCookie(response, ACCESS_TOKEN, "", "/", Duration.ZERO);
+        addCookie(response, REFRESH_TOKEN, "", REFRESH_TOKEN_PATH, Duration.ZERO);
     }
 
-    private void add(HttpServletResponse response, String name, String value, String path, Duration maxAge) {
+    /** HttpOnly·Secure(설정값)·SameSite=Lax 쿠키를 내려준다. 간편 로그인 인가 요청 쿠키도 이 메서드를 재사용한다. */
+    public void addCookie(HttpServletResponse response, String name, String value, String path, Duration maxAge) {
         ResponseCookie cookie = ResponseCookie.from(name, value)
                 .httpOnly(true)
                 .secure(authCookieProperties.secure())

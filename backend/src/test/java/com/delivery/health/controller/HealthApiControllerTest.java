@@ -1,11 +1,15 @@
 package com.delivery.health.controller;
 
 import com.delivery.auth.jwt.JwtProvider;
+import com.delivery.auth.oauth.CookieOAuth2AuthorizationRequestRepository;
+import com.delivery.auth.oauth.OAuth2LoginFailureHandler;
+import com.delivery.auth.oauth.OAuth2LoginSuccessHandler;
 import com.delivery.global.config.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -26,6 +30,17 @@ class HealthApiControllerTest {
     // SecurityConfig가 JWT 필터를 만들 때 필요하다. 토큰이 없는 요청이라 동작은 쓰이지 않는다
     @MockitoBean
     private JwtProvider jwtProvider;
+
+    // SecurityConfig의 oauth2Login() 설정이 빈 등록 시점에 필요로 하는 의존성들.
+    // 이 테스트는 /api/health만 확인하므로 동작은 쓰이지 않는다
+    @MockitoBean
+    private ClientRegistrationRepository clientRegistrationRepository;
+    @MockitoBean
+    private CookieOAuth2AuthorizationRequestRepository authorizationRequestRepository;
+    @MockitoBean
+    private OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
+    @MockitoBean
+    private OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
 
     @Test
     void health_permitAll_returns200() throws Exception {
