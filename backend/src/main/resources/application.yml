@@ -36,3 +36,9 @@ admin:
 auth:
     cookie:
         secure: true
+
+# 로컬 확인용 샘플 데이터(테스트 사장님 계정). application-local.yml에서만 켠다 (ADR 0017)
+app:
+    seed:
+        local-sample:
+            enabled: false

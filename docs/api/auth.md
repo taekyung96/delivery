@@ -35,7 +35,7 @@
 { "success": true, "data": { "memberId": 3, "nickname": "테스트 사장님", "role": "OWNER" }, "error": null }
 
 // 실패 응답 — 이메일 없음·비밀번호 틀림 모두 같은 메시지 (가입 여부를 알 수 없게 함)
-{ "success": false, "data": null, "error": { "code": "LOGIN_FAILED", "message": "이메일 또는 비밀번호를 확인해 주세요" } }
+{ "success": false, "data": null, "error": { "code": "LOGIN_FAILED", "message": "이메일 또는 비밀번호가 맞지 않아요" } }
 ```
 
 ### `POST /api/admin/owners`
@@ -89,6 +89,8 @@
 - 프론트(`lib/api/client.ts`)는 여러 요청이 동시에 401을 받아도 재발급 요청을 한 번만 보낸다. 재발급이 실패해도 원래 요청을 한 번 더 보낸다 — 다른 탭이 먼저 재발급해 쿠키가 이미 바뀌었을 수 있기 때문이다.
 
 ## 7. 사장님 계정 등록 (curl)
+
+로컬(`local` 프로파일)에서는 서버가 시작할 때 샘플 사장님 계정(`owner1@test.com` / `owner-pass-1`)이 자동으로 만들어진다(`app.seed.local-sample.enabled`, ADR 0017). 아래 curl은 **그 외에 추가로** 사장님 계정을 등록할 때 쓴다.
 
 운영자 화면은 아직 없다(ADR 0016). 아래 스크립트로 운영자 계정에 로그인한 뒤 사장님 계정을 등록한다. 백엔드(`8080`)가 떠 있어야 한다.
 
