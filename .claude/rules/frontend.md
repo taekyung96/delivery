@@ -24,6 +24,10 @@ paths:
     ├── owner/             # 사장님: /owner/**
     └── admin/             # 운영자: /admin/**
     ```
+- 정적 파일 위치:
+    - `app/`에는 Next.js가 이름으로 자동 처리하는 파일만 둔다. `icon.svg`(파비콘), `globals.css`(전역 스타일, 루트 `layout.tsx`가 import)
+    - 이미지 등 그 밖의 정적 파일은 `public/` 아래 종류별 폴더에 둔다. 예: `public/images/delivery-logo-512.jpg` → 주소 `/images/delivery-logo-512.jpg`
+    - 화면별 스타일은 Tailwind 클래스로 쓰고 CSS 파일을 따로 만들지 않는다.
 - 백엔드 호출은 `lib/api/`의 공통 함수로만 한다. 컴포넌트에서 `fetch`를 직접 흩어 쓰지 않는다.
 - `any`를 쓰지 않는다. API 응답 타입은 `types/`에 정의한다.
 
