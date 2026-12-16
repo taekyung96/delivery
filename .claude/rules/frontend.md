@@ -46,13 +46,20 @@ paths:
 - 페이지 파일(`app/**/page.tsx`)에는 화면 조립만 두고, 재사용 가능한 로직·UI는 위 공용 위치로 뺀다.
 - 한 화면에서만 쓰는 컴포넌트는 그 화면 폴더의 `_components/`에 두고, 다른 화면에서도 쓰게 되면 `components/common/`으로 옮긴다.
 
-## 인증 (ADR 0006)
+## 인증 (ADR 0006, 0016)
 
 - 토큰은 HttpOnly 쿠키로만 다룬다. localStorage·sessionStorage·자바스크립트 변수에 토큰을 저장하지 않는다.
-- `lib/api/`의 공통 함수가 브라우저 요청에 쿠키를 포함하고(`credentials: 'include'`), 401 응답이면 `/api/auth/refresh`로 한 번 재발급한 뒤 원래 요청을 다시 보낸다. 재발급도 실패하면 로그인 화면으로 보낸다.
+- `lib/api/`의 공통 함수(`apiFetch`, `client.ts`)가 브라우저 요청에 쿠키를 포함하고(`credentials: 'include'`), 401 응답이면 `/api/auth/refresh`로 한 번 재발급한 뒤 원래 요청을 다시 보낸다. 재발급도 실패하면 로그인 화면으로 보낸다. `client.ts`는 브라우저 전용이다(서버 컴포넌트에서 쓰지 않는다).
+- `apiFetch`는 쓰기 요청에 `X-XSRF-TOKEN` 헤더를 붙인다. `XSRF-TOKEN` 쿠키가 없으면 `GET /api/auth/csrf`로 먼저 받는다.
+- 401 재발급은 동시에 여러 요청이 실패해도 한 번만 보낸다. 서버는 이미 교체된 Refresh 토큰이 10초가 지나 다시 오면 탈취로 보고 그 회원의 토큰을 전부 폐기한다. 10초 안이면 401만 돌려주므로, 재발급이 실패해도 원래 요청을 한 번 더 보낸다(다른 탭이 갱신한 쿠키를 쓰기 위해).
+- `apiFetch(path, init, { redirectOnUnauthorized })`: 재발급까지 실패했을 때 로그인 화면으로 보낼지 정한다. 기본값은 `true`이고, 로그인 여부만 확인하는 호출(`fetchMe` 등)은 `false`로 호출해 중복 이동을 막는다 — 이동은 `useRoleGuard`가 맡는다.
+- 로그인 성공·로그아웃·역할 불일치로 인한 이동은 `router.replace`가 아니라 `window.location.replace`(새로 불러오기)를 쓴다. `cacheComponents`가 떠난 화면을 `<Activity mode="hidden">`으로 숨겨 상태를 유지하기 때문에, 하드 이동으로 로그인 폼 입력값·이전 계정 상태가 남지 않게 한다.
 - 서버 컴포넌트에서 로그인 사용자 데이터를 가져올 때는 요청 쿠키를 Spring 호출에 그대로 전달한다. 이 처리도 `lib/api/` 안에 둔다.
 - 간편 로그인 버튼은 Spring의 `/oauth2/authorization/{kakao|naver|google}`로 이동만 한다. 로그인 처리 로직을 프론트에 두지 않는다.
-- 로그인 여부·역할에 따른 화면 접근 제한은 공용 훅·레이아웃 한 곳에서 처리한다. 실제 권한 검사는 Spring이 하므로 화면 제한은 사용 편의용이다.
+- 로그인 여부·역할에 따른 화면 접근 제한은 `useRoleGuard` 훅 한 곳에서 처리한다. 실제 권한 검사는 Spring이 하므로 화면 제한은 사용 편의용이다.
+- 역할 화면은 `app/{owner|admin}/(main)/layout.tsx`에서 역할별 레이아웃(`OwnerLayout`·`AdminLayout`)으로 감싼다. 두 레이아웃 모두 안에서 `useRoleGuard`로 접근을 제한한다. 로그인 화면은 `(main)` 밖에 둔다.
+- 사장님 화면은 768px 이상에서 왼쪽 고정 사이드바(200/240/280px), 그 아래에서는 위쪽 바 + ≡ 버튼으로 여는 서랍으로 보여준다. 두 모양 모두 `components/layout/OwnerSidebarContent.tsx`(로고·가게 표시, 메뉴, 로그아웃) 하나를 그대로 쓴다.
+- `(main)` 아래의 **모든 `page.tsx`에 `export const instant = false`**를 넣는다. 로그인 확인 전에는 페이지를 그리지 않아 Next 16의 instant 검증이 경고를 내고, 레이아웃의 설정은 하위 페이지에 적용되지 않는다.
 
 ## 코드값 (ADR 0005)
 
@@ -64,7 +71,14 @@ paths:
 ## 디자인
 
 - 기준: [배달 주문 디자인 시스템](https://claude.ai/artifact/WCFcuX5w6bCAmbkpgrGrBN). 색·글자·간격·모서리는 이 시스템의 토큰 이름으로만 쓰고, 컴포넌트 11개(Button, Chip, Badge, TextField, Switch, QuantityStepper, StatusSteps, EmptyState, InfoCard, Dialog, Navigation)는 `components/common/`에 같은 이름으로 만든다.
-- 간격은 Tailwind 기본 4px 단위(`mt-1`=4px)를 그대로 쓰고 1·2·3·4·5·6·8·10 단계만 쓴다. `mt-[13px]` 같은 임의값은 쓰지 않는다.
+- 화면을 계획하거나 구현하기 전에 **시안에서 그 화면을 먼저 열어 보고** 배치·문구·크기·상태(오류·로딩)를 계획서에 옮긴다. 디자인 시스템 컴포넌트 규격만 보고 화면을 짜지 않는다.
+    - **새 화면뿐 아니라 기존 화면·공용 레이아웃(헤더·사이드바·로그인 등)을 고칠 때도 같다.** "작은 수정"이라도 예외 없다.
+    - 어느 시안을 볼지는 `docs/design/screens.md`의 "경로 ↔ 시안 파일" 표로 찾는다. 표에 없는 화면이면 표부터 채운다.
+    - 화면 작업 계획서와 PR 본문에 **확인한 시안 파일명**(예: `OwnerOrders.dc.html`)을 적는다. 시안이 없는 화면이면 "시안 없음"과 그때 따른 기준을 적는다.
+- 간격은 Tailwind 기본 4px 단위(`mt-1`=4px)를 그대로 쓰고 1·2·3·4·5·6·8·10 단계만 쓴다. `mt-[13px]` 같은 임의값은 쓰지 않는다. 시안 값이 이 단계에 없으면 가장 가까운 단계로 맞추고 계획서에 적는다.
+- 로고는 `components/common/Logo.tsx` 한 곳에서만 그린다. 서비스 이름은 `lib/constants/service.ts`의 `SERVICE_NAME`만 쓴다.
 - 색·글꼴·간격은 디자인 토큰(디자인 기본값에 이름을 붙인 것, Tailwind 설정에 정의)만 쓴다. `#ff6600`, `13px` 같은 값을 직접 쓰지 않는다.
+    - 글자색 토큰 이름이 `text-primary`·`text-secondary`라서 Tailwind 클래스는 **`text-text-primary`**(검정 글자)다. `text-primary`는 브랜드 파랑(`--color-primary`) 글자이므로 헷갈리지 않는다.
+- 사장님 화면 본문은 `OwnerPageBody`로 감싼다(모바일 16px, 태블릿·PC 24px 여백). 페이지마다 여백 클래스를 복사하지 않는다.
 - 화면별 주 사용 기기: 손님은 모바일, 사장님은 태블릿, 운영자는 PC. Flexbox·Grid로 반응형으로 만들되 이 기기를 기준으로 설계한다.
 - 들여쓰기 4칸은 `.prettierrc`의 `"tabWidth": 4`로 강제한다.

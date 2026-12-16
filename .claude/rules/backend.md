@@ -108,9 +108,10 @@ WAS는 Docker 컨테이너로 2대 이상 띄워 로드 밸런싱한다. 어느 
 - 암호화할 때마다 무작위 IV를 만든다. 저장 형식은 `v1:` + base64(IV + 암호문)이다.
 - 검색이 필요한 값은 `~_hash` 컬럼에 HMAC-SHA256을 저장하고 해시끼리 비교한다. 이메일은 해시 전에 `trim()` + 소문자로 정규화한다.
     ```java
-    memberRepository.findByEmailHash(CryptoUtils.hmac(EmailUtils.normalize(inputEmail)));
+    memberRepository.findByEmailHash(CryptoUtils.hmac(EmailUtils.normalize(inputEmail), cryptoProperties.hmacKeyBytes()));
     ```
-- 암호화 키와 HMAC 키는 서로 다른 키를 쓰고, 환경 변수 `CRYPTO_ENCRYPT_KEY`, `CRYPTO_HMAC_KEY`로만 읽는다.
+    키는 `global/crypto/CryptoProperties`가 읽어 넘긴다(유틸 자체는 키를 보관하지 않는다).
+- 암호화 키와 HMAC 키는 서로 다른 키를 쓰고, 환경 변수 `CRYPTO_ENCRYPT_KEY`, `CRYPTO_HMAC_KEY`로만 읽는다. 둘이 같거나, base64로 인코딩한 32바이트가 아니면 `CryptoProperties`가 기동을 거부한다. 키·비밀번호를 담는 설정 레코드는 `toString()`에서 값을 가린다.
 - 복호화한 개인정보와 키는 로그에 남기지 않는다. 화면에 보여 줄 때는 마스킹 유틸(`MaskingUtils`)을 거친다 (예: `010-****-5678`).
 - 사장님에게는 배달을 위해 배송지 **전체**를 보여 주되, 주문이 조리 완료(`COMPLETED`)·취소(`CANCELED`)되면 API가 마스킹해서 내려준다. 연락처는 항상 마스킹한다. 손님 본인에게는 자기 주문의 배송지·연락처를 마스킹해서 보여 준다.
 
@@ -122,14 +123,18 @@ WAS는 Docker 컨테이너로 2대 이상 띄워 로드 밸런싱한다. 어느 
 - 환경별 구현체 선택은 `@Profile`이 아니라 설정값(`file.storage` 등) + `@ConditionalOnProperty`로 한다.
 - `stg`, `prod`는 `spring.flyway.clean-disabled: true`
 
-## 인증 (ADR 0006)
+## 인증 (ADR 0006, 0016)
 
 - 인증 코드는 `auth` 도메인에 둔다: `AuthApiController`(로그인·재발급·로그아웃), OAuth2 성공 핸들러, JWT 발급·검증
 - 손님은 간편 로그인(카카오·네이버·구글), 사장님·운영자는 이메일 + 비밀번호
-- Access 토큰 30분, Refresh 토큰 14일. 둘 다 HttpOnly·Secure·SameSite=Lax 쿠키로 내려주고, Refresh 쿠키의 `Path`는 `/api/auth/refresh`로 제한한다.
-- JWT 필터는 쿠키와 `Authorization: Bearer` 헤더를 모두 확인한다.
+- JWT는 jjwt로 발급·검증하고, `auth/jwt/JwtAuthenticationFilter`(`OncePerRequestFilter`)가 쿠키 → `Authorization: Bearer` 헤더 순으로 읽는다. 필터는 빈으로 만들지 않고 `SecurityConfig`에서만 등록한다.
+- Access 토큰 30분, Refresh 토큰 14일. 둘 다 HttpOnly·Secure·SameSite=Lax 쿠키로 내려주고, Refresh 쿠키의 `Path`는 `/api/auth`로 제한한다(로그아웃도 Refresh 토큰을 받아 폐기해야 해서 `/api/auth/refresh`보다 넓다, ADR 0016).
+- 쿠키 인증이라 CSRF를 켠다(`csrf.spa()`: `XSRF-TOKEN` 쿠키 → `X-XSRF-TOKEN` 헤더). GET 요청은 데이터를 바꾸지 않는다.
 - Refresh 토큰은 원문이 아니라 해시를 `refresh_token`에 저장한다. 재발급할 때마다 교체하고, 이미 교체된 토큰이 다시 오면 그 회원의 Refresh 토큰을 모두 폐기한다.
+- Refresh 토큰 재발급은 `UPDATE ... WHERE id = ? AND is_revoked = false`의 변경 행 수로 판정한다(0이면 재사용 → 전체 폐기). 단, 방금 교체된 토큰이 **10초 유예** 안에 다시 오면 여러 탭의 동시 재발급으로 보고 401만 돌려주고 전체 폐기는 하지 않는다.
+- 401·403 응답은 `SecurityConfig`가 `HandlerExceptionResolver`로 넘겨 `GlobalExceptionHandler`가 만든다. CSRF 검증 실패는 `CSRF_INVALID`(403)로 권한 부족(`FORBIDDEN`)과 구분한다.
 - 간편 로그인 회원은 `social_account.(provider, provider_user_id)`로 식별한다. 이메일이 같다고 다른 회원과 합치지 않는다. 사장님·운영자의 이메일 로그인은 `member.email_hash`로 찾는다.
+- `AuthServiceImpl.login`은 비밀번호 비교(BCrypt) 동안 트랜잭션을 걸지 않는다. BCrypt 연산은 느린데, 트랜잭션 안에서 하면 그만큼 DB 커넥션을 오래 쥐게 된다.
 - JWT 서명 키와 OAuth 클라이언트 시크릿은 환경 변수로만 읽는다. 토큰 원문은 로그에 남기지 않는다.
 
 ## 로깅·보안
@@ -219,4 +224,13 @@ com.delivery
 - 결제·주문 상태 변경 로직은 테스트 없이 머지하지 않는다.
 - Entity 상태 전이는 단위 테스트로 **허용되는 전이와 막혀야 하는 전이**를 모두 검증한다.
 - 동시성(취소와 수락이 겹치는 경우 등)은 여러 스레드로 같은 주문을 동시에 변경하는 통합 테스트로 검증한다.
+- 테스트는 API마다 1:1로 만들지 않고 층으로 나눈다: 단위(도메인 규칙·유틸) → 슬라이스(`@WebMvcTest`) → 통합(실제 DB) → 인수(HTTP로 사용자 흐름 단위, 예: 로그인 → 재발급 → 로그아웃). 인수 테스트는 중요한 시나리오마다 둔다.
+- 트랜잭션 커밋·동시성을 검증하는 테스트는 `@Transactional`을 붙이지 않는다(테스트 트랜잭션에 합류하면 커밋이 일어나지 않는다). 만든 데이터는 `@AfterEach`에서 지운다.
+
+## 로컬·테스트 데이터 (ADR 0017)
+
+- 로컬 확인용 샘플 데이터(테스트 사장님 계정 등)는 **설정값으로 켜는 초기화 코드**(`ApplicationRunner` + `@ConditionalOnProperty`)로 만든다. `application-local.yml`에서만 켜고 다른 프로파일은 기본값 `false`. 예: `member/initializer/LocalSampleDataInitializer`(`app.seed.local-sample.enabled`).
+- 암호화 컬럼(`~_enc`·`~_hash`)이 있는 데이터는 SQL·Flyway로 넣지 않는다. 키가 앱에만 있어 올바른 값을 만들 수 없다.
+- JUnit 테스트를 데이터 생성 도구로 쓰지 않는다. 테스트는 검증만 하고, 만든 데이터는 롤백하거나 지운다.
+- 초기화 코드는 여러 번·여러 WAS에서 동시에 실행돼도 같은 결과여야 한다(이미 있으면 넘어가기, 유니크 제약 위반은 "이미 있음"으로 처리).
 - 토스 API는 테스트에서 실제로 호출하지 않고 대역(가짜 응답을 돌려주는 객체)으로 바꾼다. 실제 연동 확인은 테스트 키로 수동 확인한다.

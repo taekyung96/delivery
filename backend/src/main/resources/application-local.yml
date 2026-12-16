@@ -11,3 +11,14 @@ logging:
 
 file:
     local-path: ./upload
+
+# 로컬은 http라 Secure 쿠키를 끈다
+auth:
+    cookie:
+        secure: false
+
+# 로컬에서만 샘플 사장님 계정(owner1@test.com)을 자동으로 만든다 (ADR 0017)
+app:
+    seed:
+        local-sample:
+            enabled: true

@@ -18,3 +18,27 @@ server:
 
 file:
     storage: local
+
+jwt:
+    secret: ${JWT_SECRET}
+    access-token-ttl: 30m
+    refresh-token-ttl: 14d
+
+crypto:
+    encrypt-key: ${CRYPTO_ENCRYPT_KEY}
+    hmac-key: ${CRYPTO_HMAC_KEY}
+
+# 운영자 계정 자동 생성 (비어 있으면 만들지 않는다)
+admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+
+auth:
+    cookie:
+        secure: true
+
+# 로컬 확인용 샘플 데이터(테스트 사장님 계정). application-local.yml에서만 켠다 (ADR 0017)
+app:
+    seed:
+        local-sample:
+            enabled: false

@@ -1,0 +1,66 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useRef, useState, type ReactNode } from "react";
+import { OwnerMobileDrawer } from "@/components/layout/OwnerMobileDrawer";
+import { OwnerMobileTopBar } from "@/components/layout/OwnerMobileTopBar";
+import { OwnerSidebarContent } from "@/components/layout/OwnerSidebarContent";
+import { useRoleGuard } from "@/hooks/useRoleGuard";
+import { LOGIN_PATH } from "@/lib/constants/authRoutes";
+import { ownerMenuTitleFor } from "@/lib/constants/ownerMenu";
+
+/**
+ * 사장님 화면 공통 레이아웃.
+ * 태블릿·PC(768px 이상): 왼쪽 고정 사이드바(로고·메뉴·로그아웃) + 오른쪽 본문.
+ * 모바일(768px 미만): 위쪽 바 + ≡ 버튼으로 여는 서랍식 사이드바.
+ * 로그인한 사장님만 볼 수 있다. 로그인 화면(/owner/login)은 이 레이아웃 밖에 있다.
+ */
+export function OwnerLayout({ children }: { children: ReactNode }) {
+    const { member } = useRoleGuard("OWNER", LOGIN_PATH.OWNER);
+    const pathname = usePathname();
+    const [drawerOpen, setDrawerOpen] = useState(false);
+    const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+    // 경로가 바뀌면(메뉴 이동·뒤로가기 등) 서랍을 닫는다. 렌더링 중에 바로 반영해 효과(effect) 한 번을 아낀다
+    const [closedForPathname, setClosedForPathname] = useState(pathname);
+    if (pathname !== closedForPathname) {
+        setClosedForPathname(pathname);
+        setDrawerOpen(false);
+    }
+
+    if (!member) {
+        return (
+            <p role="status" className="p-6 text-body-sm text-text-secondary">
+                로그인 상태를 확인하고 있어요
+            </p>
+        );
+    }
+
+    return (
+        <div className="flex min-h-screen flex-1 flex-col md:flex-row">
+            <OwnerMobileTopBar
+                title={ownerMenuTitleFor(pathname)}
+                open={drawerOpen}
+                onMenuOpen={() => setDrawerOpen(true)}
+                menuButtonRef={menuButtonRef}
+            />
+            <OwnerMobileDrawer
+                open={drawerOpen}
+                onClose={() => setDrawerOpen(false)}
+                menuButtonRef={menuButtonRef}
+                nickname={member.nickname}
+                pathname={pathname}
+                loginPath={LOGIN_PATH.OWNER}
+            />
+            {/* 폭: 태블릿 200px(시안), PC는 화면이 넓어 240px(1024~)·280px(1280~)로 넓힌다 (docs/design/screens.md) */}
+            <aside className="hidden w-50 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-subtle px-3 py-5 md:flex lg:w-60 xl:w-70">
+                <OwnerSidebarContent
+                    nickname={member.nickname}
+                    pathname={pathname}
+                    loginPath={LOGIN_PATH.OWNER}
+                />
+            </aside>
+            <main className="flex min-w-0 flex-1 flex-col">{children}</main>
+        </div>
+    );
+}

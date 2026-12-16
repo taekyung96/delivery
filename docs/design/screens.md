@@ -5,6 +5,30 @@
 - 시안: [배달 주문 화면 시안](https://claude.ai/artifact/FPcQkQHCoSp87DeNRdo5Zc) (비공개 링크)
 - 디자인 시스템: [배달 주문 디자인 시스템](https://claude.ai/artifact/WCFcuX5w6bCAmbkpgrGrBN) (토큰·컴포넌트 기준, 비공개 링크)
 
+## 경로 ↔ 시안 파일
+
+화면을 만들거나 고치기 전에 아래 시안 파일을 연다(`.claude/rules/frontend.md` — 디자인). 시안 파일은 시안 아티팩트의 `project/` 아래에 있다.
+
+시안 캔버스는 **손님 · 사장님 · 운영자 3페이지**로 나뉘고, 각 페이지는 위에서부터 **모바일 → 태블릿 → PC** 순서다. 시안이 없는 기기 칸에는 "어떤 규칙으로 처리하는지" 메모가 붙어 있다.
+
+| 경로 / 공용 영역                         | 시안 파일                                                          | 비고                                                                                                                                                         |
+| ---------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/owner/login`                           | `OwnerLogin.dc.html` · 모바일 `OwnerMobileLogin.dc.html`                                               | 서비스 이름 자리는 `Logo` 컴포넌트                                                                                                                           |
+| 사장님 공용 사이드바 (`(main)` 레이아웃) | `OwnerOrders`·`OwnerStore`·`OwnerMenu.dc.html`의 `<nav>` · 모바일 `OwnerMobileDrawer.dc.html`(서랍)           | 세 장 모두 같은 구조. 폭은 태블릿 200px(시안), PC 240px(1024~)·280px(1280~), PC 메뉴 글자 16px(사용자 확인 후 정함). 모바일(767px 이하)은 위쪽 바의 ≡ 버튼으로 여는 서랍 |
+| `/owner` (주문 접수 보드)                | `OwnerOrders.dc.html` · 모바일 `OwnerMobileOrders.dc.html`                                              |                                                                                                                                                              |
+| `/owner` 거절 사유 모달                  | `OwnerReject.dc.html` · 모바일 `OwnerMobileReject.dc.html`(바텀시트)                                              |                                                                                                                                                              |
+| `/owner/orders/{id}` (주문 상세)         | `OwnerOrderDetail.dc.html` · 모바일 `OwnerMobileOrderDetail.dc.html`                                         |                                                                                                                                                              |
+| `/owner/store` (가게 관리)               | `OwnerStore.dc.html` · 모바일 `OwnerMobileStore.dc.html`                                               |                                                                                                                                                              |
+| `/owner/menu` (메뉴 관리)                | `OwnerMenu.dc.html` · 모바일 `OwnerMobileMenu.dc.html`                                                |                                                                                                                                                              |
+| `/admin/login`, 운영자 화면              | 시안 없음                                                          | 5단계 직전에 시안 작업. 그전에는 사장님 로그인과 같은 카드 배치                                                                                              |
+| `/` 손님 로그인                          | `Login.dc.html`                                                    |                                                                                                                                                              |
+| 가게 목록                                | `StoreList`·`StoreListEmpty`·`StoreListWeb.dc.html`                |                                                                                                                                                              |
+| 가게 상세                                | `StoreDetail`·`StoreDetailWeb.dc.html`                             |                                                                                                                                                              |
+| 장바구니 · 주문서                        | `Cart`·`Checkout`·`CheckoutWeb.dc.html`                            |                                                                                                                                                              |
+| 결제 결과                                | `PayResultSuccess`·`PayResultFail.dc.html`                         |                                                                                                                                                              |
+| 주문 상태 · 거절 · 내역 · 취소           | `OrderStatus`·`OrderRejected`·`OrderHistory`·`CancelSheet.dc.html` |                                                                                                                                                              |
+| 불러오기 실패                            | `LoadError.dc.html`                                                |                                                                                                                                                              |
+
 ## 반응형 기준 (손님 화면)
 
 국내 대표 커머스(쿠팡·마켓컬리·무신사·요기요 웹)의 공통 패턴을 따른다.
@@ -48,14 +72,14 @@
 
 ## 사장님 — 태블릿 기준 (`/owner`)
 
-| #   | 화면             | 꼭 들어갈 상태                                                       |
-| --- | ---------------- | -------------------------------------------------------------------- |
-| O1  | 로그인           | 이메일 + 비밀번호, 로그인 실패                                       |
-| O2  | 주문 접수 보드   | **신규 주문 강조**, 수락·거절 버튼, 상태별 칸(신규 / 조리 중 / 완료) |
-| O3  | 거절 사유 (모달) | 사유 선택(`REJECT_REASON`) → 자동 환불 안내                          |
-| O4  | 주문 상세        | 메뉴·금액, 배송지(조리 완료 전까지 전체 표시)·연락처(마스킹), 조리 상태 변경                     |
-| O5  | 가게 관리        | 영업 켜기·끄기, 대표 사진 업로드, 가게 분류                          |
-| O6  | 메뉴 관리        | 메뉴 등록·수정, 사진 업로드, 품절 켜기·끄기                          |
+| #   | 화면             | 꼭 들어갈 상태                                                               |
+| --- | ---------------- | ---------------------------------------------------------------------------- |
+| O1  | 로그인           | 이메일 + 비밀번호, 로그인 실패                                               |
+| O2  | 주문 접수 보드   | **신규 주문 강조**, 수락·거절 버튼, 상태별 칸(신규 / 조리 중 / 완료)         |
+| O3  | 거절 사유 (모달) | 사유 선택(`REJECT_REASON`) → 자동 환불 안내                                  |
+| O4  | 주문 상세        | 메뉴·금액, 배송지(조리 완료 전까지 전체 표시)·연락처(마스킹), 조리 상태 변경 |
+| O5  | 가게 관리        | 영업 켜기·끄기, 대표 사진 업로드, 가게 분류                                  |
+| O6  | 메뉴 관리        | 메뉴 등록·수정, 사진 업로드, 품절 켜기·끄기                                  |
 
 ## 운영자 — PC 기준 (`/admin`)
 
