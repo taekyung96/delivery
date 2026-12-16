@@ -9,23 +9,23 @@
 
 화면을 만들거나 고치기 전에 아래 시안 파일을 연다(`.claude/rules/frontend.md` — 디자인). 시안 파일은 시안 아티팩트의 `project/` 아래에 있다.
 
-| 경로 / 공용 영역                         | 시안 파일                                                          | 비고                                                            |
-| ---------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------- |
-| `/owner/login`                           | `OwnerLogin.dc.html`                                               | 서비스 이름 자리는 `Logo` 컴포넌트                              |
-| 사장님 공용 사이드바 (`(main)` 레이아웃) | `OwnerOrders`·`OwnerStore`·`OwnerMenu.dc.html`의 `<nav>`           | 세 장 모두 같은 구조                                            |
-| `/owner` (주문 접수 보드)                | `OwnerOrders.dc.html`                                              |                                                                 |
-| `/owner` 거절 사유 모달                  | `OwnerReject.dc.html`                                              |                                                                 |
-| `/owner/orders/{id}` (주문 상세)         | `OwnerOrderDetail.dc.html`                                         |                                                                 |
-| `/owner/store` (가게 관리)               | `OwnerStore.dc.html`                                               |                                                                 |
-| `/owner/menu` (메뉴 관리)                | `OwnerMenu.dc.html`                                                |                                                                 |
-| `/admin/login`, 운영자 화면              | 시안 없음                                                          | 5단계 직전에 시안 작업. 그전에는 사장님 로그인과 같은 카드 배치 |
-| `/` 손님 로그인                          | `Login.dc.html`                                                    |                                                                 |
-| 가게 목록                                | `StoreList`·`StoreListEmpty`·`StoreListWeb.dc.html`                |                                                                 |
-| 가게 상세                                | `StoreDetail`·`StoreDetailWeb.dc.html`                             |                                                                 |
-| 장바구니 · 주문서                        | `Cart`·`Checkout`·`CheckoutWeb.dc.html`                            |                                                                 |
-| 결제 결과                                | `PayResultSuccess`·`PayResultFail.dc.html`                         |                                                                 |
-| 주문 상태 · 거절 · 내역 · 취소           | `OrderStatus`·`OrderRejected`·`OrderHistory`·`CancelSheet.dc.html` |                                                                 |
-| 불러오기 실패                            | `LoadError.dc.html`                                                |                                                                 |
+| 경로 / 공용 영역                         | 시안 파일                                                          | 비고                                                                                                                                                         |
+| ---------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/owner/login`                           | `OwnerLogin.dc.html`                                               | 서비스 이름 자리는 `Logo` 컴포넌트                                                                                                                           |
+| 사장님 공용 사이드바 (`(main)` 레이아웃) | `OwnerOrders`·`OwnerStore`·`OwnerMenu.dc.html`의 `<nav>`           | 세 장 모두 같은 구조. 폭은 태블릿 200px(시안), PC 240px(1024~)·280px(1280~), PC 메뉴 글자 16px(사용자 확인 후 정함). 모바일은 서랍식 사이드바 시안 추가 예정 |
+| `/owner` (주문 접수 보드)                | `OwnerOrders.dc.html`                                              |                                                                                                                                                              |
+| `/owner` 거절 사유 모달                  | `OwnerReject.dc.html`                                              |                                                                                                                                                              |
+| `/owner/orders/{id}` (주문 상세)         | `OwnerOrderDetail.dc.html`                                         |                                                                                                                                                              |
+| `/owner/store` (가게 관리)               | `OwnerStore.dc.html`                                               |                                                                                                                                                              |
+| `/owner/menu` (메뉴 관리)                | `OwnerMenu.dc.html`                                                |                                                                                                                                                              |
+| `/admin/login`, 운영자 화면              | 시안 없음                                                          | 5단계 직전에 시안 작업. 그전에는 사장님 로그인과 같은 카드 배치                                                                                              |
+| `/` 손님 로그인                          | `Login.dc.html`                                                    |                                                                                                                                                              |
+| 가게 목록                                | `StoreList`·`StoreListEmpty`·`StoreListWeb.dc.html`                |                                                                                                                                                              |
+| 가게 상세                                | `StoreDetail`·`StoreDetailWeb.dc.html`                             |                                                                                                                                                              |
+| 장바구니 · 주문서                        | `Cart`·`Checkout`·`CheckoutWeb.dc.html`                            |                                                                                                                                                              |
+| 결제 결과                                | `PayResultSuccess`·`PayResultFail.dc.html`                         |                                                                                                                                                              |
+| 주문 상태 · 거절 · 내역 · 취소           | `OrderStatus`·`OrderRejected`·`OrderHistory`·`CancelSheet.dc.html` |                                                                                                                                                              |
+| 불러오기 실패                            | `LoadError.dc.html`                                                |                                                                                                                                                              |
 
 ## 반응형 기준 (손님 화면)
 
