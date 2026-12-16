@@ -1,6 +1,6 @@
 package com.delivery.auth.jwt;
 
-import com.delivery.member.entity.MemberRole;
+import com.delivery.user.entity.UserRole;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -34,11 +34,11 @@ public class JwtProvider {
     }
 
     /** subject = 회원 ID, role 클레임 = 역할. */
-    public String createAccessToken(Long memberId, MemberRole role) {
+    public String createAccessToken(Long userId, UserRole userRole) {
         Instant now = clock.instant();
         return Jwts.builder()
-                .subject(String.valueOf(memberId))
-                .claim(ROLE_CLAIM, role.name())
+                .subject(String.valueOf(userId))
+                .claim(ROLE_CLAIM, userRole.name())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(accessTokenTtl)))
                 .signWith(key)
@@ -46,7 +46,7 @@ public class JwtProvider {
     }
 
     /** 서명·만료를 검증하고 회원 정보를 꺼낸다. 유효하지 않으면 빈 값. */
-    public Optional<AuthMember> parse(String token) {
+    public Optional<AuthUser> parse(String token) {
         try {
             Claims claims = Jwts.parser()
                     .verifyWith(key)
@@ -56,11 +56,11 @@ public class JwtProvider {
                     .getPayload();
             String subject = claims.getSubject();
             String role = claims.get(ROLE_CLAIM, String.class);
-            // role 클레임이 없으면 MemberRole.valueOf(null)이 NPE를 던지므로 먼저 걸러낸다
+            // role 클레임이 없으면 UserRole.valueOf(null)이 NPE를 던지므로 먼저 걸러낸다
             if (subject == null || role == null) {
                 return Optional.empty();
             }
-            return Optional.of(new AuthMember(Long.valueOf(subject), MemberRole.valueOf(role)));
+            return Optional.of(new AuthUser(Long.valueOf(subject), UserRole.valueOf(role)));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }

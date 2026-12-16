@@ -5,8 +5,8 @@ import com.delivery.auth.cookie.AuthCookieProperties;
 import com.delivery.auth.jwt.JwtProperties;
 import com.delivery.auth.service.AuthService;
 import com.delivery.auth.vo.AuthTokens;
-import com.delivery.member.entity.MemberRole;
-import com.delivery.member.vo.MemberSummaryVo;
+import com.delivery.user.entity.UserRole;
+import com.delivery.user.vo.UserSummaryVo;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -46,7 +46,7 @@ class OAuth2LoginSuccessHandlerTest {
     @Test
     void onAuthenticationSuccess_setsTokenCookies_andRedirectsHome() throws Exception {
         AuthTokens tokens = new AuthTokens("access-token", "refresh-token",
-                new MemberSummaryVo(1L, "닉네임", MemberRole.CUSTOMER));
+                new UserSummaryVo(1L, "닉네임", UserRole.CUSTOMER));
         when(authService.loginSocial(any())).thenReturn(tokens);
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();

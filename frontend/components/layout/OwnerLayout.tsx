@@ -16,7 +16,7 @@ import { ownerMenuTitleFor } from "@/lib/constants/ownerMenu";
  * 로그인한 사장님만 볼 수 있다. 로그인 화면(/owner/login)은 이 레이아웃 밖에 있다.
  */
 export function OwnerLayout({ children }: { children: ReactNode }) {
-    const { member } = useRoleGuard("OWNER", LOGIN_PATH.OWNER);
+    const { user } = useRoleGuard("OWNER", LOGIN_PATH.OWNER);
     const pathname = usePathname();
     const [drawerOpen, setDrawerOpen] = useState(false);
     const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -28,7 +28,7 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
         setDrawerOpen(false);
     }
 
-    if (!member) {
+    if (!user) {
         return (
             <p role="status" className="p-6 text-body-sm text-text-secondary">
                 로그인 상태를 확인하고 있어요
@@ -48,14 +48,14 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
                 open={drawerOpen}
                 onClose={() => setDrawerOpen(false)}
                 menuButtonRef={menuButtonRef}
-                nickname={member.nickname}
+                userName={user.userName}
                 pathname={pathname}
                 loginPath={LOGIN_PATH.OWNER}
             />
             {/* 폭: 태블릿 200px(시안), PC는 화면이 넓어 240px(1024~)·280px(1280~)로 넓힌다 (docs/design/screens.md) */}
             <aside className="hidden w-50 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-subtle px-3 py-5 md:flex lg:w-60 xl:w-70">
                 <OwnerSidebarContent
-                    nickname={member.nickname}
+                    userName={user.userName}
                     pathname={pathname}
                     loginPath={LOGIN_PATH.OWNER}
                 />

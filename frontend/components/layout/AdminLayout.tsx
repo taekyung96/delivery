@@ -10,9 +10,9 @@ import { LOGIN_PATH } from "@/lib/constants/authRoutes";
  * 로그인한 운영자만 볼 수 있다. 로그인 화면(/admin/login)은 이 레이아웃 밖에 있다.
  */
 export function AdminLayout({ children }: { children: ReactNode }) {
-    const { member } = useRoleGuard("ADMIN", LOGIN_PATH.ADMIN);
+    const { user } = useRoleGuard("ADMIN", LOGIN_PATH.ADMIN);
 
-    if (!member) {
+    if (!user) {
         return (
             <p role="status" className="p-6 text-body-sm text-text-secondary">
                 로그인 상태를 확인하고 있어요
@@ -22,10 +22,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
     return (
         <div className="flex flex-1 flex-col">
-            <AccountBar
-                nickname={member.nickname}
-                loginPath={LOGIN_PATH.ADMIN}
-            />
+            <AccountBar userName={user.userName} loginPath={LOGIN_PATH.ADMIN} />
             {children}
         </div>
     );

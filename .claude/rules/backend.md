@@ -57,7 +57,7 @@ paths:
 - 서버 메모리(static 필드, 인스턴스 Map, 로컬 캐시)에 상태 저장 금지. 상태는 DB.
 - `HttpSession` 금지. 간편 로그인 임시 상태도 쿠키 저장소.
 - 업로드 파일은 마운트된 서버 경로(`file.local-path`)에 저장 (ADR 0008).
-- `@Scheduled`는 ShedLock(`@SchedulerLock`) 필수. 의존성 `shedlock-spring`·`shedlock-provider-jdbc-template` + `@EnableSchedulerLock`은 첫 `@Scheduled`와 함께 추가. 테이블 `shedlock`은 V1에 이미 있음.
+- `@Scheduled`는 ShedLock(`@SchedulerLock`) 필수. 의존성 `shedlock-spring`·`shedlock-provider-jdbc-template` + `@EnableSchedulerLock`은 첫 `@Scheduled`와 함께 추가. 테이블 `tb_shedlock`은 이미 있음 — LockProvider에 테이블 이름 `tb_shedlock`을 지정한다.
 - 동시 변경 `@Version`, 중복 요청은 멱등 키 + DB unique 제약. `synchronized` 금지.
 
 ## 첨부파일 (ADR 0008)
@@ -97,7 +97,7 @@ paths:
 - CSRF `csrf.spa()`(`XSRF-TOKEN` 쿠키 → `X-XSRF-TOKEN` 헤더). GET은 데이터 변경 금지.
 - Refresh는 해시 저장 + 재발급마다 교체. 재사용 감지·10초 유예·전체 폐기 조건은 `docs/api/auth.md` §6, ADR 0016 ⑤ 참조.
 - 401·403은 `SecurityConfig`→`HandlerExceptionResolver`→`GlobalExceptionHandler`. CSRF 실패는 `CSRF_INVALID`(403), 권한 부족은 `FORBIDDEN`(403)으로 구분.
-- 간편 로그인은 `social_account.(provider, provider_user_id)`로 식별, 이메일 병합 금지. 이메일 로그인은 `member.email_hash`로 조회.
+- 간편 로그인은 `tb_social_account.(provider, provider_user_id)`로 식별, 이메일 병합 금지. 이메일 로그인은 `tb_user.user_email_hash`로 조회.
 - 간편 로그인(ADR 0018): 인가 요청은 `CookieOAuth2AuthorizationRequestRepository`(AES-GCM 암호화 쿠키, 복호화 통과 후에만 역직렬화), 인가된 클라이언트는 `NoOpOAuth2AuthorizedClientRepository`(저장 안 함). 받는 정보는 고유 ID·닉네임만, 고유 ID 없으면 거부. 제공자 추가는 yml + `OAuthUserInfo.from` 분기 + 테스트만.
 - `AuthServiceImpl.login`은 BCrypt 비교 중 트랜잭션 금지.
 - JWT 서명 키·OAuth 시크릿은 환경 변수만. 토큰 원문 로그 금지.
@@ -155,7 +155,7 @@ paths:
 
 ## 로컬·테스트 데이터 (ADR 0017)
 
-- 로컬 샘플 데이터는 `ApplicationRunner` + `@ConditionalOnProperty`(`app.seed.local-sample.enabled`, `local`만 `true`)로 생성. 예: `member/initializer/LocalSampleDataInitializer`.
+- 로컬 샘플 데이터는 `ApplicationRunner` + `@ConditionalOnProperty`(`app.seed.local-sample.enabled`, `local`만 `true`)로 생성. 예: `user/initializer/LocalSampleDataInitializer`.
 - 암호화 컬럼(`~_enc`·`~_hash`) 데이터는 SQL·Flyway로 넣지 않는다.
 - JUnit은 데이터 생성 도구로 쓰지 않는다. 테스트는 검증만, 생성 데이터는 롤백·삭제.
 - 초기화 코드는 멱등(이미 있으면 통과, unique 위반은 "이미 있음" 처리) — 여러 WAS 동시 실행 대비.

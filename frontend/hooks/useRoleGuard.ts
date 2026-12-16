@@ -2,13 +2,13 @@
 
 import { useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import type { AuthMember, MemberRole } from "@/types/auth";
+import type { AuthUser, UserRole } from "@/types/auth";
 
 /**
- * useRoleGuard가 돌려주는 상태. member는 허용된 역할로 로그인했을 때만 값이 있다.
+ * useRoleGuard가 돌려주는 상태. user는 허용된 역할로 로그인했을 때만 값이 있다.
  */
 export interface RoleGuardState {
-    member: AuthMember | null;
+    user: AuthUser | null;
 }
 
 /**
@@ -17,11 +17,11 @@ export interface RoleGuardState {
  * 실제 권한 검사는 Spring이 API마다 한다. 이 제한은 사용 편의용이다.
  */
 export function useRoleGuard(
-    allowedRole: MemberRole,
+    allowedRole: UserRole,
     loginPath: string,
 ): RoleGuardState {
-    const { member, loading } = useAuth();
-    const allowed = member?.role === allowedRole;
+    const { user, loading } = useAuth();
+    const allowed = user?.userRole === allowedRole;
 
     useEffect(() => {
         if (!loading && !allowed) {
@@ -30,5 +30,5 @@ export function useRoleGuard(
         }
     }, [loading, allowed, loginPath]);
 
-    return { member: allowed ? member : null };
+    return { user: allowed ? user : null };
 }

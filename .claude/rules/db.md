@@ -9,10 +9,22 @@ paths:
 
 ## 이름
 
-- 테이블·컬럼은 소문자 snake_case, 테이블명은 단수형
+명명 규칙 전체와 이유는 ADR 0019.
+
+| 대상 | 규칙 | 예 |
+| ---- | ---- | -- |
+| 테이블 | `tb_` + 단수 snake_case (라이브러리 소유 `flyway_schema_history` 제외) | `tb_user`, `tb_order` |
+| 컬럼 | 풀네임 snake_case, 약어 금지 | `min_order_amount` |
+| 기본키 | 대리키는 `{테이블(tb_ 뺀)}_id`, 자연키 테이블은 그 키 | `tb_store.store_id`, `tb_code.(group_code, code)` |
+| 외래키 | 참조 기본키와 같은 이름, 역할이 다르면 역할을 앞에 | `user_id`, `owner_user_id`, `image_attach_file_group_id` |
+| 이름 | 단독 `name` 금지 → `{대상}_name` | `store_name`, `user_name` |
+| 참·거짓 | `{뜻}_yn` `char(1)` `'Y'`/`'N'` + CHECK. Java는 `boolean` + `YesNoConverter` | `use_yn`, `open_yn`, `revoked_yn` |
+| 일시·날짜 | 일시 `_at`(`timestamptz`), 날짜만이면 `_date` | `created_at`, `expires_at` |
+| 그 밖 | 금액 `_amount`, 코드 테이블 값 `_code`, Java enum 상태 `_status`, 역할 `user_role` | `order_status`, `category_code` |
+
 - 제약조건은 `테이블_컬럼_제약` 형태 — PK `~_pk`, FK `~_fk`, UK `~_uk`, Check `~_ck`, Index `idx_~`
-  예: `payment_payment_key_uk`, `order_item_order_id_fk`, `idx_menu_store_id`
-- 주문 테이블은 `customer_order`로 한다. `order`는 SQL 예약어라 쓰지 않는다. (`order_item`처럼 예약어가 아닌 이름은 그대로 쓴다)
+  예: `tb_payment_payment_key_uk`, `tb_order_item_order_id_fk`, `idx_tb_menu_store_id`
+- Java 필드·Vo·API JSON은 컬럼의 camelCase (`userName`, `minOrderAmount`)
 
 - 앱에서 암호화한 컬럼은 `~_enc`(타입 `text`), 검색용 해시 컬럼은 `~_hash`(타입 `varchar(64)`, unique 또는 index)로 짓는다. (ADR 0010)
 - 암호화 컬럼의 `COMMENT ON`에는 "AES-256-GCM 암호화"를, 해시 컬럼에는 "검색용 HMAC-SHA256"을 적는다.
@@ -30,22 +42,22 @@ paths:
 - 코멘트는 한국어로, 컬럼은 "무엇인지 + 값의 의미"까지 쓴다.
 
 ```sql
-CREATE TABLE payment (
-    id          bigserial    NOT NULL,
-    order_id    bigint       NOT NULL,
-    payment_key varchar(200) NOT NULL,
-    amount      bigint       NOT NULL,
-    status      varchar(30)  NOT NULL,
-    CONSTRAINT payment_pk PRIMARY KEY (id),
-    CONSTRAINT payment_payment_key_uk UNIQUE (payment_key)
+CREATE TABLE tb_payment (
+    payment_id     bigserial    NOT NULL,
+    order_id       bigint       NOT NULL,
+    payment_key    varchar(200) NOT NULL,
+    payment_amount bigint       NOT NULL,
+    payment_status varchar(30)  NOT NULL,
+    CONSTRAINT tb_payment_pk PRIMARY KEY (payment_id),
+    CONSTRAINT tb_payment_payment_key_uk UNIQUE (payment_key)
 );
 
-COMMENT ON TABLE payment IS '결제 — 토스페이먼츠 승인 결과';
-COMMENT ON COLUMN payment.id IS '결제 ID';
-COMMENT ON COLUMN payment.order_id IS '주문 ID';
-COMMENT ON COLUMN payment.payment_key IS '토스 결제 키 — 승인·취소·조회 요청에 사용';
-COMMENT ON COLUMN payment.amount IS '결제 금액 (원)';
-COMMENT ON COLUMN payment.status IS '결제 상태 — DONE(승인 완료) | CANCELED(전액 취소) | PARTIAL_CANCELED(부분 취소)';
+COMMENT ON TABLE tb_payment IS '결제 — 토스페이먼츠 승인 결과';
+COMMENT ON COLUMN tb_payment.payment_id IS '결제 ID';
+COMMENT ON COLUMN tb_payment.order_id IS '주문 ID';
+COMMENT ON COLUMN tb_payment.payment_key IS '토스 결제 키 — 승인·취소·조회 요청에 사용';
+COMMENT ON COLUMN tb_payment.payment_amount IS '결제 금액 (원)';
+COMMENT ON COLUMN tb_payment.payment_status IS '결제 상태 — DONE(승인 완료) | CANCELED(전액 취소) | PARTIAL_CANCELED(부분 취소)';
 ```
 
 - 코멘트 누락 점검 쿼리:
@@ -75,8 +87,8 @@ WHERE n.nspname = 'public' AND c.relkind = 'r'
 - 모든 테이블에 `created_at`, `updated_at`을 둔다.
 - 주문 시점의 메뉴명·가격·배송지는 주문 쪽 테이블에 복사해 둔다. 원본이 바뀌어도 과거 주문은 그대로여야 한다.
 - 금액 컬럼은 정수(`bigint`, 원 단위)로 저장한다. 소수(`double`)를 쓰지 않는다.
-- 사용 여부는 `use_yn`(`char(1)`, `'Y'` / `'N'`만 허용)으로 한다. 그 외 상태 여부 컬럼은 `is_~`(`boolean`)으로 한다 (예: `is_open`, `is_sold_out`).
+- 여부 컬럼은 모두 `{뜻}_yn`(`char(1)`, `'Y'` / `'N'`만 허용)으로 한다 (`use_yn`, `open_yn`, `sold_out_yn`, `revoked_yn`). `boolean`·`is_~`는 쓰지 않는다.
     ```sql
     use_yn char(1) NOT NULL DEFAULT 'Y',
-    CONSTRAINT code_use_yn_ck CHECK (use_yn IN ('Y', 'N'))
+    CONSTRAINT tb_code_use_yn_ck CHECK (use_yn IN ('Y', 'N'))
     ```

@@ -6,7 +6,7 @@
 
 - 모든 응답은 `{ success, data, error }` 형태로 감싼다(`ApiResponse`). 실패하면 `success: false`이고 `error.code`·`error.message`가 담긴다.
 - Access·Refresh 토큰은 **응답 본문에 담지 않고 HttpOnly 쿠키로만** 내려준다. 화면은 `document.cookie`로 토큰 값을 읽을 수 없다.
-- 로그인 상태(`memberId`, `nickname`, `role`)가 필요한 요청은 쿠키(또는 `Authorization: Bearer` 헤더)로 인증한다.
+- 로그인 상태(`userId`, `userName`, `userRole`)가 필요한 요청은 쿠키(또는 `Authorization: Bearer` 헤더)로 인증한다.
 - `POST`·`PUT`·`DELETE` 등 쓰기 요청은 모두 `X-XSRF-TOKEN` 헤더가 필요하다. 없거나 쿠키 값과 다르면 `CSRF_INVALID`(403)를 받는다. 화면은 요청 전에 `XSRF-TOKEN` 쿠키가 없으면 `GET /api/auth/csrf`로 먼저 받는다.
 
 ## 2. API 목록
@@ -14,11 +14,11 @@
 | 메서드·경로              | 권한    | 요청                            | 응답 `data`                    | 쿠키                                                             |
 | ------------------------ | ------- | ------------------------------- | ------------------------------ | ---------------------------------------------------------------- |
 | `GET /api/auth/csrf`     | 모두    | —                               | `null`                         | `XSRF-TOKEN` 설정                                                |
-| `POST /api/auth/login`   | 모두    | `{ email, password }`           | `{ memberId, nickname, role }` | `ACCESS_TOKEN`(`Path=/`), `REFRESH_TOKEN`(`Path=/api/auth`) 설정 |
-| `POST /api/auth/refresh` | 모두    | `REFRESH_TOKEN` 쿠키            | `{ memberId, nickname, role }` | 두 토큰 새로 설정(로테이션)                                      |
+| `POST /api/auth/login`   | 모두    | `{ email, password }`           | `{ userId, userName, userRole }` | `ACCESS_TOKEN`(`Path=/`), `REFRESH_TOKEN`(`Path=/api/auth`) 설정 |
+| `POST /api/auth/refresh` | 모두    | `REFRESH_TOKEN` 쿠키            | `{ userId, userName, userRole }` | 두 토큰 새로 설정(로테이션)                                      |
 | `POST /api/auth/logout`  | 모두    | `REFRESH_TOKEN` 쿠키(없어도 됨) | `null`                         | 두 토큰 삭제(값 비우고 `Max-Age=0`)                              |
-| `GET /api/auth/me`       | 로그인  | —                               | `{ memberId, nickname, role }` | —                                                                |
-| `POST /api/admin/owners` | `ADMIN` | `{ email, password, nickname }` | `{ memberId, nickname }`       | —                                                                |
+| `GET /api/auth/me`       | 로그인  | —                               | `{ userId, userName, userRole }` | —                                                                |
+| `POST /api/admin/owners` | `ADMIN` | `{ email, password, userName }` | `{ userId, userName }`         | —                                                                |
 
 - `role`은 `CUSTOMER`·`OWNER`·`ADMIN` 중 하나다.
 - `POST /api/auth/login`·`refresh`·`logout`은 비로그인 상태에서도 호출할 수 있게 `permitAll`이다(로그인 전이거나, 만료된 토큰으로도 로그아웃할 수 있어야 하기 때문).
@@ -32,7 +32,7 @@
 { "email": "owner1@test.com", "password": "owner-pass-1" }
 
 // 성공 응답 (쿠키 2개도 함께 설정됨)
-{ "success": true, "data": { "memberId": 3, "nickname": "테스트 사장님", "role": "OWNER" }, "error": null }
+{ "success": true, "data": { "userId": 3, "userName": "테스트 사장님", "userRole": "OWNER" }, "error": null }
 
 // 실패 응답 — 이메일 없음·비밀번호 틀림 모두 같은 메시지 (가입 여부를 알 수 없게 함)
 { "success": false, "data": null, "error": { "code": "LOGIN_FAILED", "message": "이메일 또는 비밀번호가 맞지 않아요" } }
@@ -42,10 +42,10 @@
 
 ```json
 // 요청 — password는 8~64자, 그리고 UTF-8 72바이트 이하(BCrypt 한도. 한글은 1자 = 3바이트라 24자까지)
-{ "email": "owner1@test.com", "password": "owner-pass-1", "nickname": "테스트 사장님" }
+{ "email": "owner1@test.com", "password": "owner-pass-1", "userName": "테스트 사장님" }
 
 // 성공 응답
-{ "success": true, "data": { "memberId": 3, "nickname": "테스트 사장님" }, "error": null }
+{ "success": true, "data": { "userId": 3, "userName": "테스트 사장님" }, "error": null }
 
 // 실패 응답 — 같은 이메일(대소문자·앞뒤 공백 무시)이 이미 있으면
 { "success": false, "data": null, "error": { "code": "DUPLICATE_EMAIL", "message": "이미 등록된 이메일이에요" } }
@@ -81,8 +81,8 @@
 
 ## 6. Refresh 토큰 재발급 규칙
 
-1. 쿠키의 Refresh 토큰 원문을 SHA-256 해시로 바꿔 `refresh_token`에서 조회한다. 없으면 `INVALID_REFRESH_TOKEN`.
-2. `UPDATE refresh_token SET is_revoked = true WHERE id = ? AND is_revoked = false`를 실행한다. 바뀐 행이 0이면 이미 폐기된 토큰이 재사용된 것이다.
+1. 쿠키의 Refresh 토큰 원문을 SHA-256 해시로 바꿔 `tb_refresh_token`에서 조회한다. 없으면 `INVALID_REFRESH_TOKEN`.
+2. `UPDATE tb_refresh_token SET revoked_yn = 'Y' WHERE refresh_token_id = ? AND revoked_yn = 'N'`를 실행한다. 바뀐 행이 0이면 이미 폐기된 토큰이 재사용된 것이다.
     - **10초 유예**: 방금 폐기(교체)된 토큰이 10초 안에 다시 오면, 같은 쿠키를 공유하는 여러 탭이 거의 동시에 재발급을 시도한 정상 상황으로 보고 `INVALID_REFRESH_TOKEN`만 돌려준다. 전체 폐기는 하지 않는다.
     - 그보다 늦게(10초 이후) 재사용됐거나, 조회 시점엔 안 폐기였는데 막 폐기된 경우(동시 UPDATE 경합)가 아니라면 탈취로 보고 그 회원의 Refresh 토큰을 **모두** 폐기한다.
 3. 토큰이 만료됐으면 `INVALID_REFRESH_TOKEN`.
@@ -99,7 +99,7 @@ JSON API가 아니라 **브라우저 이동(302 리다이렉트)** 으로 진행
 | ---- | ---- | ---- |
 | 1 | `GET /oauth2/authorization/{id}` (`kakao`) | 인가 요청을 암호화 쿠키 `OAUTH2_AUTH_REQUEST`(5분)에 저장하고 제공자 로그인 화면으로 302 |
 | 2 | `GET /login/oauth2/code/{id}?code=…&state=…` (제공자가 돌려보냄) | `state`를 쿠키와 대조 → 코드로 제공자 토큰·사용자 정보 조회 → 쿠키 삭제 |
-| 3 | 성공 | `social_account`로 회원 조회, 없으면 `CUSTOMER` 자동 가입 → `ACCESS_TOKEN`·`REFRESH_TOKEN` 쿠키 → `/`로 302 |
+| 3 | 성공 | `tb_social_account`로 회원 조회, 없으면 `CUSTOMER` 자동 가입 → `ACCESS_TOKEN`·`REFRESH_TOKEN` 쿠키 → `/`로 302 |
 | 3 | 실패 (동의 취소 `error=access_denied`, `state` 불일치, 처리 오류) | `/login?error=social`로 302 |
 
 - 받는 정보: 제공자 고유 ID, 닉네임(없으면 "손님"). 이메일은 받지 않는다.
@@ -125,7 +125,7 @@ curl -s -c "$JAR" -b "$JAR" -H "X-XSRF-TOKEN: $(xsrf)" -H "Content-Type: applica
     -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" "$API/api/auth/login"; echo
 
 curl -s -c "$JAR" -b "$JAR" -H "X-XSRF-TOKEN: $(xsrf)" -H "Content-Type: application/json" \
-    -d '{"email":"owner1@test.com","password":"owner-pass-1","nickname":"테스트 사장님"}' \
+    -d '{"email":"owner1@test.com","password":"owner-pass-1","userName":"테스트 사장님"}' \
     "$API/api/admin/owners"; echo
 rm -f "$JAR"
 ```

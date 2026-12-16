@@ -1,11 +1,11 @@
 import { apiFetch } from "@/lib/api/client";
-import type { AuthMember, LoginRequest } from "@/types/auth";
+import type { AuthUser, LoginRequest } from "@/types/auth";
 
 /**
  * 이메일 로그인. 성공하면 서버가 토큰 쿠키를 내려준다.
  */
-export function login(request: LoginRequest): Promise<AuthMember> {
-    return apiFetch<AuthMember>("/api/auth/login", {
+export function login(request: LoginRequest): Promise<AuthUser> {
+    return apiFetch<AuthUser>("/api/auth/login", {
         method: "POST",
         body: JSON.stringify(request),
     });
@@ -19,11 +19,11 @@ export function logout(): Promise<void> {
 }
 
 /**
- * 로그인한 회원 정보. 로그인하지 않았으면 ApiError(UNAUTHORIZED).
+ * 로그인한 사용자 정보. 로그인하지 않았으면 ApiError(UNAUTHORIZED).
  * 로그인 화면 이동은 호출하는 쪽(RoleGuardLayout)이 맡으므로 재발급 실패 시 강제 이동을 하지 않는다.
  */
-export function fetchMe(): Promise<AuthMember> {
-    return apiFetch<AuthMember>("/api/auth/me", undefined, {
+export function fetchMe(): Promise<AuthUser> {
+    return apiFetch<AuthUser>("/api/auth/me", undefined, {
         redirectOnUnauthorized: false,
     });
 }

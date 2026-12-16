@@ -1,18 +1,18 @@
 package com.delivery.auth.oauth;
 
-import com.delivery.member.entity.SocialProvider;
+import com.delivery.user.entity.SocialProvider;
 
 import java.util.Map;
 
 /**
- * 간편 로그인 제공자 응답에서 꺼낸 사용자 정보. 제공자 고유 ID와 닉네임만 남긴다 (이메일은 받지 않는다).
+ * 간편 로그인 제공자 응답에서 꺼낸 사용자 정보. 제공자 고유 ID와 이름만 남긴다 (이메일은 받지 않는다).
  */
-public record OAuthUserInfo(SocialProvider provider, String providerUserId, String nickname) {
+public record OAuthUserInfo(SocialProvider provider, String providerUserId, String userName) {
 
     /**
-     * registrationId(제공자 식별자)에 맞는 attributes 구조에서 고유 ID·닉네임을 꺼낸다.
-     * 카카오 {@code id}, {@code kakao_account.profile.nickname} / 네이버 {@code response.id}, {@code response.nickname}
-     * / 구글 {@code sub}, {@code name}. 닉네임이 없으면 null(기본값은 회원 가입 시 채운다).
+     * registrationId(제공자 식별자)에 맞는 attributes 구조에서 고유 ID·이름을 꺼낸다.
+     * 카카오 {@code id}, {@code kakao_account.profile.nickname} / 네이버 {@code response.id}, {@code response.name}
+     * / 구글 {@code sub}, {@code name}. 이름이 없으면 null(기본값은 회원 가입 시 채운다).
      *
      * @throws IllegalArgumentException 모르는 registrationId이거나 고유 ID가 없을 때
      */
@@ -24,7 +24,7 @@ public record OAuthUserInfo(SocialProvider provider, String providerUserId, Stri
             }
             case "naver" -> {
                 Map<?, ?> response = child(attributes, "response");
-                yield new OAuthUserInfo(SocialProvider.NAVER, requireId(response.get("id")), text(response.get("nickname")));
+                yield new OAuthUserInfo(SocialProvider.NAVER, requireId(response.get("id")), text(response.get("name")));
             }
             case "google" ->
                     new OAuthUserInfo(SocialProvider.GOOGLE, requireId(attributes.get("sub")), text(attributes.get("name")));
