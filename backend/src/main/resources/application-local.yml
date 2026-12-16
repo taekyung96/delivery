@@ -4,6 +4,12 @@ spring:
         username: delivery
         # 비밀값만 환경 변수로 넣는다 (ADR 0015). 로컬은 backend/.env
         password: ${DB_PASSWORD}
+    security:
+        oauth2:
+            client:
+                registration:
+                    kakao:
+                        redirect-uri: http://localhost:3000/login/oauth2/code/kakao
 
 logging:
     level:

@@ -2,6 +2,10 @@ package com.delivery.global.config;
 
 import com.delivery.auth.jwt.JwtAuthenticationFilter;
 import com.delivery.auth.jwt.JwtProvider;
+import com.delivery.auth.oauth.CookieOAuth2AuthorizationRequestRepository;
+import com.delivery.auth.oauth.NoOpOAuth2AuthorizedClientRepository;
+import com.delivery.auth.oauth.OAuth2LoginFailureHandler;
+import com.delivery.auth.oauth.OAuth2LoginSuccessHandler;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import jakarta.servlet.DispatcherType;
@@ -12,8 +16,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CsrfException;
@@ -28,11 +30,20 @@ public class SecurityConfig {
 
     private final JwtProvider jwtProvider;
     private final HandlerExceptionResolver handlerExceptionResolver;
+    private final CookieOAuth2AuthorizationRequestRepository authorizationRequestRepository;
+    private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
+    private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
 
     public SecurityConfig(JwtProvider jwtProvider,
-                          @Qualifier("handlerExceptionResolver") HandlerExceptionResolver handlerExceptionResolver) {
+                          @Qualifier("handlerExceptionResolver") HandlerExceptionResolver handlerExceptionResolver,
+                          CookieOAuth2AuthorizationRequestRepository authorizationRequestRepository,
+                          OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler,
+                          OAuth2LoginFailureHandler oAuth2LoginFailureHandler) {
         this.jwtProvider = jwtProvider;
         this.handlerExceptionResolver = handlerExceptionResolver;
+        this.authorizationRequestRepository = authorizationRequestRepository;
+        this.oAuth2LoginSuccessHandler = oAuth2LoginSuccessHandler;
+        this.oAuth2LoginFailureHandler = oAuth2LoginFailureHandler;
     }
 
     @Bean
@@ -65,14 +76,15 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/owner/**").hasRole("OWNER")
                         .anyRequest().authenticated())
-                .addFilterBefore(new JwtAuthenticationFilter(jwtProvider), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthenticationFilter(jwtProvider), UsernamePasswordAuthenticationFilter.class)
+                .oauth2Login(oauth2 -> oauth2
+                        .loginPage("/login") // 백엔드 기본 로그인 페이지 생성을 끈다 (화면은 Next.js /login)
+                        .authorizationEndpoint(endpoint -> endpoint
+                                .authorizationRequestRepository(authorizationRequestRepository))
+                        .authorizedClientRepository(new NoOpOAuth2AuthorizedClientRepository())
+                        .successHandler(oAuth2LoginSuccessHandler)
+                        .failureHandler(oAuth2LoginFailureHandler));
 
         return http.build();
-    }
-
-    /** 사장님·운영자 비밀번호 단방향 암호화. */
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
     }
 }
