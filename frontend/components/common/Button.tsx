@@ -8,7 +8,7 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
     primary: "bg-primary text-text-on-primary",
     secondary: "bg-bg-muted text-text-button-secondary",
     danger: "bg-danger text-text-on-primary",
-    outline: "border border-border-default bg-white text-text-primary",
+    outline: "border border-border-strong bg-white text-text-primary",
 };
 
 /** large 56px(화면 아래 주요 버튼), medium 48px(사장님 화면·카드 안). */

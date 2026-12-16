@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { AccountBar } from "@/components/layout/AccountBar";
+import { usePasswordChangeGuard } from "@/hooks/usePasswordChangeGuard";
 import { useRoleGuard } from "@/hooks/useRoleGuard";
 import { LOGIN_PATH } from "@/lib/constants/authRoutes";
 
@@ -11,8 +12,10 @@ import { LOGIN_PATH } from "@/lib/constants/authRoutes";
  */
 export function AdminLayout({ children }: { children: ReactNode }) {
     const { user } = useRoleGuard("ADMIN", LOGIN_PATH.ADMIN);
+    usePasswordChangeGuard(user);
 
-    if (!user) {
+    // 비밀번호를 먼저 바꿔야 하는 계정은 usePasswordChangeGuard가 이동시키는 동안 (main) 화면을 그리지 않는다
+    if (!user || user.passwordChangeReason) {
         return (
             <p role="status" className="p-6 text-body-sm text-text-secondary">
                 로그인 상태를 확인하고 있어요
