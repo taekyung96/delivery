@@ -2,14 +2,15 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/common/Button";
+import { Logo } from "@/components/common/Logo";
 import { TextField } from "@/components/common/TextField";
 import { login, logout } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import type { MemberRole } from "@/types/auth";
 
 interface EmailLoginFormProps {
-    /** 카드 위쪽에 보여줄 서비스·역할 표시 (예: "Delivery 사장님") */
-    eyebrow: string;
+    /** 로고 옆에 보여줄 역할 이름 (예: "사장님") */
+    roleLabel: string;
     title: string;
     expectedRole: MemberRole;
     /** 로그인 성공 후 이동할 화면 */
@@ -25,7 +26,7 @@ interface EmailLoginFormProps {
  * 모든 오류 문구(로그인 실패·다른 역할·네트워크 오류)는 비밀번호 입력창 아래에 보여 준다.
  */
 export function EmailLoginForm({
-    eyebrow,
+    roleLabel,
     title,
     expectedRole,
     successPath,
@@ -75,9 +76,12 @@ export function EmailLoginForm({
                 className="flex w-full max-w-100 flex-col gap-4 rounded-3xl border border-border-default bg-white p-6 sm:p-10"
             >
                 <div className="mb-2 flex flex-col gap-1">
-                    <p className="text-body-sm font-bold text-primary">
-                        {eyebrow}
-                    </p>
+                    <div className="flex items-center gap-2">
+                        <Logo />
+                        <span className="text-label text-text-secondary">
+                            {roleLabel}
+                        </span>
+                    </div>
                     <h1 className="text-title-2 font-bold text-text-primary">
                         {title}
                     </h1>

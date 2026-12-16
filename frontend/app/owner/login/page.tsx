@@ -1,5 +1,4 @@
 import { EmailLoginForm } from "@/components/layout/EmailLoginForm";
-import { SERVICE_NAME } from "@/lib/constants/service";
 
 /**
  * 사장님 로그인 화면 (O1). "/owner/login" 경로.
@@ -7,7 +6,7 @@ import { SERVICE_NAME } from "@/lib/constants/service";
 export default function OwnerLoginPage() {
     return (
         <EmailLoginForm
-            eyebrow={`${SERVICE_NAME} 사장님`}
+            roleLabel="사장님"
             title="사장님 계정으로 로그인"
             expectedRole="OWNER"
             successPath="/owner"

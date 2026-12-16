@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
+import { Logo } from "@/components/common/Logo";
 import { logout } from "@/lib/api/auth";
 
 interface AccountBarProps {
@@ -11,7 +12,7 @@ interface AccountBarProps {
 }
 
 /**
- * 역할 화면 상단의 계정 표시와 로그아웃 버튼.
+ * 역할 화면 상단 바. 왼쪽에 로고, 오른쪽에 계정 표시와 로그아웃 버튼.
  */
 export function AccountBar({ nickname, loginPath }: AccountBarProps) {
     const [pending, setPending] = useState(false);
@@ -28,16 +29,21 @@ export function AccountBar({ nickname, loginPath }: AccountBarProps) {
     }
 
     return (
-        <header className="flex items-center justify-between border-b border-border-default px-4 py-3">
-            <span className="text-label text-text-secondary">{nickname}님</span>
-            <Button
-                variant="secondary"
-                size="medium"
-                onClick={handleLogout}
-                disabled={pending}
-            >
-                {pending ? "로그아웃 중" : "로그아웃"}
-            </Button>
+        <header className="flex items-center justify-between gap-4 border-b border-border-default bg-white px-4 py-3">
+            <Logo size="small" />
+            <div className="flex items-center gap-3">
+                <span className="text-label text-text-secondary">
+                    {nickname}님
+                </span>
+                <Button
+                    variant="secondary"
+                    size="medium"
+                    onClick={handleLogout}
+                    disabled={pending}
+                >
+                    {pending ? "로그아웃 중" : "로그아웃"}
+                </Button>
+            </div>
         </header>
     );
 }
