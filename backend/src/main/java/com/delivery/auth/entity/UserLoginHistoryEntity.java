@@ -1,0 +1,91 @@
+package com.delivery.auth.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.hibernate.type.YesNoConverter;
+
+import java.time.OffsetDateTime;
+
+/**
+ * 로그인 시도 이력. 성공·실패를 모두 남기는 추가 전용(append-only) 로그라 행을 고치지 않는다 (S1·S5).
+ * updated_at이 없어 BaseTimeEntity를 쓰지 않고, 생성 시각도 호출하는 쪽이 넘긴 Clock 기준 시각을 그대로 쓴다.
+ */
+@Entity
+@Table(name = "tb_user_login_history")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class UserLoginHistoryEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "login_history_id")
+    private Long loginHistoryId;
+
+    @Column(name = "user_id")
+    private Long userId;
+
+    @Column(name = "user_email_hash", length = 64)
+    private String userEmailHash;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "login_type", nullable = false, length = 20)
+    private LoginType loginType;
+
+    @Convert(converter = YesNoConverter.class)
+    @Column(name = "success_yn", nullable = false)
+    private boolean success;
+
+    @Column(name = "failure_reason", length = 30)
+    private String failureReason;
+
+    @Column(name = "client_ip", nullable = false, length = 45)
+    private String clientIp;
+
+    @Column(name = "user_agent", length = 500)
+    private String userAgent;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
+    private UserLoginHistoryEntity(Long userId, String userEmailHash, LoginType loginType, boolean success,
+                                    String failureReason, String clientIp, String userAgent,
+                                    OffsetDateTime createdAt) {
+        this.userId = userId;
+        this.userEmailHash = userEmailHash;
+        this.loginType = loginType;
+        this.success = success;
+        this.failureReason = failureReason;
+        this.clientIp = clientIp;
+        this.userAgent = userAgent;
+        this.createdAt = createdAt;
+    }
+
+    /** 로그인 성공 이력을 만든다. */
+    public static UserLoginHistoryEntity success(Long userId, String userEmailHash, LoginType loginType,
+                                                   String clientIp, String userAgent, OffsetDateTime createdAt) {
+        return new UserLoginHistoryEntity(userId, userEmailHash, loginType, true, null, clientIp, userAgent,
+                createdAt);
+    }
+
+    /**
+     * 로그인 실패 이력을 만든다.
+     *
+     * @param failureReason BAD_CREDENTIALS(이메일·비밀번호 불일치) | LOCKED(잠금 중 시도) | SOCIAL_ERROR(간편 로그인 오류)
+     */
+    public static UserLoginHistoryEntity failure(Long userId, String userEmailHash, LoginType loginType,
+                                                   String failureReason, String clientIp, String userAgent,
+                                                   OffsetDateTime createdAt) {
+        return new UserLoginHistoryEntity(userId, userEmailHash, loginType, false, failureReason, clientIp,
+                userAgent, createdAt);
+    }
+}

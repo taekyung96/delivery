@@ -6,10 +6,12 @@ import com.delivery.auth.service.AuthService;
 import com.delivery.auth.vo.AuthLoginRequestVo;
 import com.delivery.auth.vo.AuthUserResponseVo;
 import com.delivery.auth.vo.AuthTokens;
+import com.delivery.auth.vo.LoginClientInfo;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.response.ApiResponse;
 import com.delivery.user.service.UserService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -44,8 +46,8 @@ public class AuthApiController {
 
     @PostMapping("/login")
     public ApiResponse<AuthUserResponseVo> login(@Valid @RequestBody AuthLoginRequestVo request,
-                                                 HttpServletResponse response) {
-        AuthTokens tokens = authService.login(request);
+                                                 HttpServletRequest httpRequest, HttpServletResponse response) {
+        AuthTokens tokens = authService.login(request, LoginClientInfo.from(httpRequest));
         authCookieManager.addTokens(response, tokens);
         return ApiResponse.success(AuthUserResponseVo.from(tokens.user()));
     }

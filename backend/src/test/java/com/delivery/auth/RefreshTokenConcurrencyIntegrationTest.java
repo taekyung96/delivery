@@ -66,6 +66,8 @@ class RefreshTokenConcurrencyIntegrationTest {
     @AfterEach
     void cleanUp() {
         if (userId != null) {
+            // 로그인마다 tb_user_login_history에 이력이 남아(REQUIRES_NEW로 커밋) FK가 걸리므로 먼저 지운다
+            jdbcTemplate.update("DELETE FROM tb_user_login_history WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_refresh_token WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
         }

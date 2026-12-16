@@ -6,6 +6,7 @@ import com.delivery.user.vo.UserSummaryVo;
 import com.delivery.user.vo.OwnerRegisterRequestVo;
 import com.delivery.user.vo.OwnerRegisterResponseVo;
 
+import java.time.OffsetDateTime;
 import java.util.Optional;
 
 /**
@@ -27,6 +28,12 @@ public interface UserService {
 
     /** 간편 로그인으로 연결된 회원 ID. 없으면 빈 값. */
     Optional<Long> findUserIdBySocial(SocialProvider provider, String providerUserId);
+
+    /** 이메일 검색용 HMAC-SHA256 해시. auth 도메인이 로그인 잠금 계산(D1)에 쓴다 — 직접 중복 구현하지 않는다. */
+    String hashEmail(String email);
+
+    /** 로그인 성공 시각을 기록한다. 회원이 없으면 아무것도 하지 않는다. */
+    void updateLastLoginAt(Long userId, OffsetDateTime at);
 
     /**
      * 간편 로그인 손님을 가입시킨다. 이름이 비어 있으면 "손님", 50자를 넘으면 앞 50자로 자른다.

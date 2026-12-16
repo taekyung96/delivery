@@ -1,13 +1,19 @@
 package com.delivery.auth.service.impl;
 
+import com.delivery.auth.entity.LoginType;
 import com.delivery.auth.entity.RefreshTokenEntity;
 import com.delivery.auth.jwt.JwtProperties;
 import com.delivery.auth.jwt.JwtProvider;
 import com.delivery.auth.oauth.OAuthUserInfo;
 import com.delivery.auth.repository.RefreshTokenRepository;
 import com.delivery.auth.service.AuthService;
+import com.delivery.auth.service.LoginHistoryService;
+import com.delivery.auth.service.LoginLockCalculator;
+import com.delivery.auth.service.LoginLockCalculator.Attempt;
+import com.delivery.auth.service.LoginLockCalculator.LockState;
 import com.delivery.auth.vo.AuthLoginRequestVo;
 import com.delivery.auth.vo.AuthTokens;
+import com.delivery.auth.vo.LoginClientInfo;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.util.CryptoUtils;
@@ -23,12 +29,15 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * 이메일 로그인·재발급·로그아웃 구현 (ADR 0006, 0016).
+ * 이메일 로그인·간편 로그인·재발급·로그아웃 구현 (ADR 0006, 0016, 로그인 보안 계획 S1·S5·D1·D2·D6).
  */
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -41,6 +50,10 @@ public class AuthServiceImpl implements AuthService {
      * 여러 탭이 같은 Refresh 토큰으로 동시에 재발급을 시도할 수 있기 때문이다.
      */
     private static final Duration REUSE_GRACE = Duration.ofSeconds(10);
+    /** 이 횟수부터 "N번 틀렸어요" 안내를 응답에 싣는다 (D2). */
+    private static final int FAILURE_COUNT_NOTICE_THRESHOLD = 3;
+    private static final String FAILURE_REASON_BAD_CREDENTIALS = "BAD_CREDENTIALS";
+    private static final String FAILURE_REASON_LOCKED = "LOCKED";
 
     private final UserService userService;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -48,41 +61,85 @@ public class AuthServiceImpl implements AuthService {
     private final JwtProperties jwtProperties;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final LoginHistoryService loginHistoryService;
     /** 없는 이메일로 로그인할 때 비교에 쓰는 해시. 실제 계정 비교와 걸리는 시간을 맞추기 위한 값이다. */
     private final String dummyPasswordHash;
 
     public AuthServiceImpl(UserService userService, RefreshTokenRepository refreshTokenRepository,
                            JwtProvider jwtProvider, JwtProperties jwtProperties,
-                           PasswordEncoder passwordEncoder, Clock clock) {
+                           PasswordEncoder passwordEncoder, Clock clock, LoginHistoryService loginHistoryService) {
         this.userService = userService;
         this.refreshTokenRepository = refreshTokenRepository;
         this.jwtProvider = jwtProvider;
         this.jwtProperties = jwtProperties;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
+        this.loginHistoryService = loginHistoryService;
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     // 비밀번호 비교(BCrypt) 중에는 DB 커넥션을 쥐고 있지 않도록 트랜잭션을 걸지 않는다.
-    // findCredentialByEmail·issueTokens 안의 조회·저장은 각자 자기 트랜잭션에서 실행된다.
+    // findCredentialByEmail·issueTokens·loginHistoryService의 기록은 각자 자기 트랜잭션에서 실행된다.
     @Override
-    public AuthTokens login(AuthLoginRequestVo request) {
+    public AuthTokens login(AuthLoginRequestVo request, LoginClientInfo clientInfo) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        String userEmailHash = userService.hashEmail(request.email());
         Optional<UserCredentialVo> credential = userService.findCredentialByEmail(request.email());
+        Long userId = credential.map(UserCredentialVo::userId).orElse(null);
+
+        // 잠금 여부는 이 이메일 해시의 최근 시도 이력으로만 판단한다 — 가입 여부와 무관하게 같은 규칙이
+        // 적용돼 응답만으로는 가입된 이메일인지 알 수 없다 (D1).
+        List<Attempt> recentAttempts = loginHistoryService.findRecentEmailAttempts(userEmailHash);
+        Optional<OffsetDateTime> alreadyLockedUntil = LoginLockCalculator.evaluate(recentAttempts, now).lockedUntil();
+        if (alreadyLockedUntil.isPresent()) {
+            // 잠금 중에도 맞는 비밀번호를 거부해야 하므로 실제 비교 없이, 응답 시간만 맞추려고 더미 해시와 비교한다
+            passwordEncoder.matches(request.password(), dummyPasswordHash);
+            loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL, FAILURE_REASON_LOCKED,
+                    clientInfo, now);
+            throw lockedException(alreadyLockedUntil.get());
+        }
+
         // 없는 이메일도 BCrypt 비교를 한 번 해서, 응답 시간 차이로 가입 여부를 알 수 없게 한다
         String encodedPassword = credential.map(UserCredentialVo::encodedPassword).orElse(dummyPasswordHash);
         boolean matches = passwordEncoder.matches(request.password(), encodedPassword);
         if (credential.isEmpty() || !matches) {
-            throw new BusinessException(ErrorCode.LOGIN_FAILED);
+            loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL, FAILURE_REASON_BAD_CREDENTIALS,
+                    clientInfo, now);
+            List<Attempt> withThisFailure = new ArrayList<>(recentAttempts);
+            withThisFailure.add(new Attempt(false, now));
+            LockState state = LoginLockCalculator.evaluate(withThisFailure, now);
+            if (state.lockedUntil().isPresent()) {
+                throw lockedException(state.lockedUntil().get());
+            }
+            throw failedException(state.consecutiveFailures());
         }
-        return issueTokens(credential.get().userId());
+
+        loginHistoryService.recordSuccess(userId, userEmailHash, LoginType.EMAIL, clientInfo, now);
+        userService.updateLastLoginAt(userId, now);
+        return issueTokens(userId);
     }
 
-    // findUserIdBySocial·registerSocialCustomer·issueTokens 안의 조회·저장은 각자 자기 트랜잭션에서
-    // 실행된다. 로그인과 같은 이유로 이 메서드 자체는 트랜잭션을 걸지 않는다.
+    private BusinessException lockedException(OffsetDateTime lockedUntil) {
+        return new BusinessException(ErrorCode.LOGIN_LOCKED, Map.of("lockedUntil", lockedUntil));
+    }
+
+    private BusinessException failedException(int consecutiveFailures) {
+        if (consecutiveFailures >= FAILURE_COUNT_NOTICE_THRESHOLD) {
+            return new BusinessException(ErrorCode.LOGIN_FAILED, Map.of("failureCount", consecutiveFailures));
+        }
+        return new BusinessException(ErrorCode.LOGIN_FAILED);
+    }
+
+    // findUserIdBySocial·registerSocialCustomer·issueTokens·loginHistoryService의 기록은 각자 자기
+    // 트랜잭션에서 실행된다. 로그인과 같은 이유로 이 메서드 자체는 트랜잭션을 걸지 않는다.
     @Override
-    public AuthTokens loginSocial(OAuthUserInfo info) {
+    public AuthTokens loginSocial(OAuthUserInfo info, LoginClientInfo clientInfo) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
         Long userId = userService.findUserIdBySocial(info.provider(), info.providerUserId())
                 .orElseGet(() -> registerSocialUser(info));
+        // 간편 로그인은 비밀번호가 없어 잠금 대상이 아니다 — 성공 이력과 마지막 로그인 일시만 남긴다 (D6)
+        loginHistoryService.recordSuccess(userId, null, LoginType.valueOf(info.provider().name()), clientInfo, now);
+        userService.updateLastLoginAt(userId, now);
         return issueTokens(userId);
     }
 

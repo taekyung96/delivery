@@ -14,6 +14,9 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.type.YesNoConverter;
+
+import java.time.OffsetDateTime;
 
 /**
  * 회원. 손님은 간편 로그인, 사장님·운영자는 이메일 + 비밀번호로 로그인한다.
@@ -46,6 +49,16 @@ public class UserEntity extends BaseTimeEntity {
     @Column(name = "user_role", nullable = false, length = 20)
     private UserRole userRole;
 
+    @Column(name = "last_login_at")
+    private OffsetDateTime lastLoginAt;
+
+    @Column(name = "password_changed_at")
+    private OffsetDateTime passwordChangedAt;
+
+    @Convert(converter = YesNoConverter.class)
+    @Column(name = "password_change_required_yn", nullable = false)
+    private boolean passwordChangeRequired;
+
     private UserEntity(String userEmail, String userEmailHash, String userPassword, String userName, UserRole userRole) {
         this.userEmail = userEmail;
         this.userEmailHash = userEmailHash;
@@ -73,5 +86,10 @@ public class UserEntity extends BaseTimeEntity {
      */
     public static UserEntity createSocialUser(String userName) {
         return new UserEntity(null, null, null, userName, UserRole.CUSTOMER);
+    }
+
+    /** 로그인 성공 시각을 기록한다 (S5). */
+    public void recordLogin(OffsetDateTime at) {
+        this.lastLoginAt = at;
     }
 }

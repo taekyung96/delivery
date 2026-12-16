@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
 import java.util.Optional;
 
 /**
@@ -112,6 +113,17 @@ public class UserServiceImpl implements UserService {
         return user.getUserId();
     }
 
+    @Override
+    public String hashEmail(String email) {
+        return CryptoUtils.hmac(EmailUtils.normalize(email), cryptoProperties.hmacKeyBytes());
+    }
+
+    @Override
+    @Transactional
+    public void updateLastLoginAt(Long userId, OffsetDateTime at) {
+        userRepository.findById(userId).ifPresent(user -> user.recordLogin(at));
+    }
+
     /** 이름이 비어 있으면 "손님", 50자를 넘으면 앞 50자로 자른다 (tb_user.user_name은 NOT NULL varchar(50)). */
     private String resolveUserName(String userName) {
         if (userName == null || userName.isBlank()) {
@@ -129,9 +141,5 @@ public class UserServiceImpl implements UserService {
         if (rawPassword.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_PASSWORD_BYTES) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "비밀번호가 너무 길어요 (한글은 24자까지)");
         }
-    }
-
-    private String hashEmail(String email) {
-        return CryptoUtils.hmac(EmailUtils.normalize(email), cryptoProperties.hmacKeyBytes());
     }
 }

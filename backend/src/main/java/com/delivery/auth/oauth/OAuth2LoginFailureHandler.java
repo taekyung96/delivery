@@ -14,6 +14,7 @@ import java.io.IOException;
 
 /**
  * 간편 로그인 실패 처리. 원인은 OAuth2 에러 코드만 남기고 /login?error=social로 돌려보낸다.
+ * user_id·제공자를 알 수 없는 경우가 많아 tb_user_login_history에는 남기지 않는다 (로그인 보안 계획 Task 1 범위).
  */
 @Slf4j
 @Component
