@@ -84,7 +84,16 @@
 
 - `spring-boot-starter-mail`, Gmail SMTP `smtp.gmail.com:587` STARTTLS. 보내는 계정 `dohwanm@gmail.com`(사용자 GitHub 계정 메일, 커밋 기록에 이미 공개)을 yml(`spring.mail.username`, `app.mail.from`, 표시 이름 "Delivery")에, 앱 비밀번호만 `MAIL_PASSWORD` 환경 변수(사용자가 `.env`·`.env.example`에 추가 완료).
 - 제목 "[Delivery] 사장님 계정 비밀번호를 설정해 주세요", 본문: 이름, 설정 버튼(링크), 1시간 유효, 본인이 요청하지 않았으면 무시. HTML + 텍스트 대체본.
-- 메일 템플릿은 지금은 코드(리소스 파일)로 관리한다. 운영자가 화면에서 템플릿을 고치는 기능은 운영자 화면 작업(5단계) 때 시안과 함께 정한다.
+- 메일 템플릿은 DB에서 읽는다(아래 V4). 운영자 편집 화면은 5단계.
+
+### V4 마이그레이션 (Task 3, 사용자 승인 2026-12-16)
+
+| 테이블 | 컬럼 |
+| ------ | ---- |
+| `tb_mail_template` | `template_code`(PK, 예 `OWNER_PASSWORD_SETUP`), `template_name`, `subject`, `body_html`, `body_text`, `use_yn`, `created_at`, `updated_at`. 치환 변수 `{userName}`·`{setupUrl}`·`{expiresAt}`. 첫 행은 마이그레이션 초기 데이터 |
+| `tb_mail_send_history` | `mail_send_history_id`(PK), `template_code`(FK), `user_id`(FK), `recipient_email_enc`(AES, ADR 0010), `success_yn`, `failure_reason`, `sent_at`, `created_at`. **링크·토큰은 저장하지 않는다** |
+
+- 발송 코드는 템플릿을 DB에서 읽어 치환한다(코드에 제목·본문을 두지 않는다). 운영자 화면(5단계)에서 템플릿 수정·미리보기·테스트 발송, 발송 이력 조회·재발송을 붙인다.
 - 링크 주소의 화면 도메인은 프로파일 yml `app.frontend-base-url`(local `http://localhost:3000`).
 - 발송 실패는 등록 자체를 실패시키지 않는다 — 계정은 만들어지고 응답에 "메일 발송 실패, 재발송 필요"를 알린다(운영자가 재발송 API 사용).
 
@@ -94,7 +103,10 @@
 | --------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
 | `OwnerLoginLocked` · `OwnerMobileLoginLocked`       | `/owner/login`, `/admin/login`       | 로그인 카드의 잠금 상태: 비밀번호 칸 아래 오류 문구 대신 경고 상자(잠금 해제 시각), 로그인 버튼 비활성   |
 | `OwnerPasswordChange` · `OwnerMobilePasswordChange` | `/owner/password`, `/admin/password` | 사유 안내(90일 경과 / 첫 로그인), 현재·새·새 확인 입력, 규칙 체크 목록(실시간), 변경 버튼, 로그아웃 링크 |
-| `OwnerPasswordSetup` · `OwnerMobilePasswordSetup`   | `/owner/password/setup?token=…`      | "OOO님, 비밀번호를 정해 주세요", 새·확인 입력, 규칙 체크 목록, 완료 후 로그인 화면. 링크 만료 상태 문구  |
+| `OwnerPasswordSetup` · `OwnerMobilePasswordSetup` | `/owner/password/setup?token=…` | "OOO님, 비밀번호를 정해 주세요", 새·확인 입력, 규칙 체크 목록, 링크 유효 시각(1시간) |
+| `OwnerPasswordSetupExpired` · `OwnerMobilePasswordSetupExpired` | 같은 경로 | 링크 만료·사용됨·잘못됨: "링크가 만료됐어요" + 운영자 요청 안내 + 로그인 화면으로 |
+| `OwnerPasswordChangeDone` · `OwnerMobilePasswordChangeDone` | `/owner/password` 완료 | "비밀번호를 바꿨어요" + 다른 기기 로그아웃 안내 + 계속하기(사장님 첫 화면) |
+| `OwnerPasswordSetupDone` · `OwnerMobilePasswordSetupDone` | `/owner/password/setup` 완료 | "비밀번호를 정했어요" + 로그인하러 가기 |
 
 - 운영자 화면은 시안이 없으므로 사장님과 같은 카드 배치(캔버스 운영자 규칙).
 - 카드·입력칸·버튼은 `OwnerLogin` 규격 그대로(400px 카드, 52px 입력, 56px 버튼).
