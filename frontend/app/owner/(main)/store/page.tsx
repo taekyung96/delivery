@@ -1,3 +1,4 @@
+import { OwnerPageBody } from "@/components/layout/OwnerPageBody";
 import { OwnerPageHeader } from "@/components/layout/OwnerPageHeader";
 
 // 로그인 확인 전에는 OwnerLayout이 이 페이지를 그리지 않아 instant 검증에서 뺀다.
@@ -11,11 +12,11 @@ export default function OwnerStorePage() {
     return (
         <>
             <OwnerPageHeader title="가게 관리" />
-            <div className="flex-1 px-6 pb-6">
+            <OwnerPageBody>
                 <p className="text-body-sm text-text-secondary">
                     준비 중이에요.
                 </p>
-            </div>
+            </OwnerPageBody>
         </>
     );
 }

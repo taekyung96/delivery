@@ -1,3 +1,4 @@
+import { OwnerPageBody } from "@/components/layout/OwnerPageBody";
 import { OwnerPageHeader } from "@/components/layout/OwnerPageHeader";
 
 // 로그인 확인 전에는 OwnerLayout이 이 페이지를 그리지 않아 instant 검증에서 뺀다.
@@ -18,12 +19,12 @@ export default function OwnerOrdersPage() {
                     </p>
                 }
             />
-            <div className="flex-1 px-6 pb-6">
+            <OwnerPageBody>
                 <p className="text-body-sm text-text-secondary">
                     주문 수락·거절 보드는 주문 기능을 만들 때 이 자리에
                     들어와요.
                 </p>
-            </div>
+            </OwnerPageBody>
         </>
     );
 }

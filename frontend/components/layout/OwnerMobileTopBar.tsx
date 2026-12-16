@@ -30,7 +30,7 @@ export function OwnerMobileTopBar({
                 aria-label="메뉴 열기"
                 aria-expanded={open}
                 aria-controls="owner-mobile-drawer"
-                className="flex size-11 shrink-0 items-center justify-center text-primary"
+                className="flex size-11 shrink-0 items-center justify-center text-text-primary"
             >
                 <svg
                     viewBox="0 0 24 24"

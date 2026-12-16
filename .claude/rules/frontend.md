@@ -78,5 +78,7 @@ paths:
 - 간격은 Tailwind 기본 4px 단위(`mt-1`=4px)를 그대로 쓰고 1·2·3·4·5·6·8·10 단계만 쓴다. `mt-[13px]` 같은 임의값은 쓰지 않는다. 시안 값이 이 단계에 없으면 가장 가까운 단계로 맞추고 계획서에 적는다.
 - 로고는 `components/common/Logo.tsx` 한 곳에서만 그린다. 서비스 이름은 `lib/constants/service.ts`의 `SERVICE_NAME`만 쓴다.
 - 색·글꼴·간격은 디자인 토큰(디자인 기본값에 이름을 붙인 것, Tailwind 설정에 정의)만 쓴다. `#ff6600`, `13px` 같은 값을 직접 쓰지 않는다.
+    - 글자색 토큰 이름이 `text-primary`·`text-secondary`라서 Tailwind 클래스는 **`text-text-primary`**(검정 글자)다. `text-primary`는 브랜드 파랑(`--color-primary`) 글자이므로 헷갈리지 않는다.
+- 사장님 화면 본문은 `OwnerPageBody`로 감싼다(모바일 16px, 태블릿·PC 24px 여백). 페이지마다 여백 클래스를 복사하지 않는다.
 - 화면별 주 사용 기기: 손님은 모바일, 사장님은 태블릿, 운영자는 PC. Flexbox·Grid로 반응형으로 만들되 이 기기를 기준으로 설계한다.
 - 들여쓰기 4칸은 `.prettierrc`의 `"tabWidth": 4`로 강제한다.
