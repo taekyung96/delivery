@@ -9,11 +9,21 @@ export interface SocialProvider {
     colorClass: string;
 }
 
-// 이번 PR(①)은 카카오만 연다. 네이버·구글은 PR ②·③에서 한 줄씩 추가한다.
+// 시안 Login.dc.html 순서·색 그대로. 제공자를 추가하면 백엔드 yml·OAuthUserInfo와 함께 한 줄 추가한다.
 export const SOCIAL_PROVIDERS: SocialProvider[] = [
     {
         id: "kakao",
         label: "카카오로 시작하기",
         colorClass: "bg-kakao text-kakao-text",
+    },
+    {
+        id: "naver",
+        label: "네이버로 시작하기",
+        colorClass: "bg-naver text-text-primary",
+    },
+    {
+        id: "google",
+        label: "Google로 시작하기",
+        colorClass: "border border-border-strong bg-white text-text-primary",
     },
 ];

@@ -32,13 +32,20 @@ export default function CustomerLoginPage({
                 </Suspense>
                 <SocialLoginButtons />
                 <p className="px-6 pt-4 text-center text-caption text-text-tertiary">
-                    시작하면 <span>이용약관</span>과{" "}
-                    <span>개인정보 처리방침</span>에 동의하게 돼요
+                    시작하면{" "}
+                    <span className="text-text-secondary underline">
+                        이용약관
+                    </span>
+                    과{" "}
+                    <span className="text-text-secondary underline">
+                        개인정보 처리방침
+                    </span>
+                    에 동의하게 돼요
                 </p>
                 <div className="flex justify-center px-6 pt-3 pb-8">
                     <Link
                         href="/owner/login"
-                        className="inline-flex min-h-11 items-center text-label font-medium text-text-secondary"
+                        className="inline-flex min-h-11 items-center text-label font-medium text-text-secondary underline"
                     >
                         사장님이신가요? 사장님 로그인
                     </Link>

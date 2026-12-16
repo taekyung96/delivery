@@ -3,6 +3,8 @@ package com.delivery.auth;
 import com.delivery.support.TestTags;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -16,7 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 카카오 간편 로그인 인가 요청·콜백 실패 흐름을 실제 Security 설정으로 확인한다 (ADR 0018).
+ * 간편 로그인(카카오·네이버·구글) 인가 요청·콜백 실패 흐름을 실제 Security 설정으로 확인한다 (ADR 0018).
  * 세션을 만들지 않는지(JSESSIONID 없음)도 함께 확인한다 — 다중 WAS 대비 (ADR 0007).
  */
 @SpringBootTest
@@ -45,6 +47,22 @@ class OAuth2LoginAcceptanceIntegrationTest {
         assertThat(result.getResponse().getCookie("OAUTH2_AUTH_REQUEST")).isNotNull();
         assertThat(result.getResponse().getCookie("JSESSIONID")).isNull();
         assertThat(result.getRequest().getSession(false)).isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "naver, https://nid.naver.com/oauth2.0/authorize?, client_id=_6ojV0TVWsuBKkIhQxBF",
+            "google, https://accounts.google.com/o/oauth2/v2/auth?, client_id=1059668781244-cmaej2t99p0jqfk3a6k04j0d5hln1anq.apps.googleusercontent.com"
+    })
+    void authorizationRequest_redirectsToNaverAndGoogle(String registrationId, String authorizeUrl, String clientIdParam)
+            throws Exception {
+        MvcResult result = mockMvc.perform(get("/oauth2/authorization/" + registrationId))
+                .andExpect(status().isFound())
+                .andReturn();
+
+        String location = result.getResponse().getHeader("Location");
+        assertThat(location).startsWith(authorizeUrl).contains(clientIdParam).contains("state=");
+        assertThat(result.getResponse().getCookie("OAUTH2_AUTH_REQUEST")).isNotNull();
     }
 
     @Test

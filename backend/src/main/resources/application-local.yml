@@ -10,6 +10,10 @@ spring:
                 registration:
                     kakao:
                         redirect-uri: http://localhost:3000/login/oauth2/code/kakao
+                    naver:
+                        redirect-uri: http://localhost:3000/login/oauth2/code/naver
+                    google:
+                        redirect-uri: http://localhost:3000/login/oauth2/code/google
 
 logging:
     level:
