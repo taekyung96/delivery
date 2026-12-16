@@ -5,7 +5,7 @@ import { SocialLoginButtons } from "@/components/layout/SocialLoginButtons";
 
 /**
  * 손님 간편 로그인 화면 (S3). "/login" 경로. 시안: Login.dc.html.
- * 모바일은 전체 화면, md 이상은 bg-bg-subtle 위 가운데 카드(사장님 로그인 카드와 같은 폭 규칙).
+ * PC 시안은 없고 캔버스 규칙(가운데 단일 열, 최대 560px, 모바일 구조 그대로)을 따른다.
  */
 export default function CustomerLoginPage({
     searchParams,
@@ -13,8 +13,8 @@ export default function CustomerLoginPage({
     searchParams: Promise<{ error?: string }>;
 }) {
     return (
-        <main className="flex flex-1 flex-col bg-white md:items-center md:justify-center md:bg-bg-subtle md:p-6">
-            <div className="flex w-full flex-1 flex-col md:max-w-100 md:flex-none md:rounded-3xl md:border md:border-border-default md:bg-white md:py-10">
+        <main className="flex flex-1 flex-col items-center bg-white">
+            <div className="flex w-full max-w-140 flex-1 flex-col">
                 <div className="flex flex-1 flex-col justify-center gap-3 px-6">
                     <Logo size="large" />
                     <h1 className="text-title-2 font-bold text-text-primary">
