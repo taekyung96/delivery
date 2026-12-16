@@ -6,13 +6,13 @@ import { Logo } from "@/components/common/Logo";
 import { TextField } from "@/components/common/TextField";
 import { login, logout } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
-import type { MemberRole } from "@/types/auth";
+import type { UserRole } from "@/types/auth";
 
 interface EmailLoginFormProps {
     /** 로고 옆에 보여줄 역할 이름 (예: "사장님") */
     roleLabel: string;
     title: string;
-    expectedRole: MemberRole;
+    expectedRole: UserRole;
     /** 로그인 성공 후 이동할 화면 */
     successPath: string;
     /** 다른 역할 계정으로 로그인했을 때 보여 줄 문구 */
@@ -44,8 +44,8 @@ export function EmailLoginForm({
         setSubmitting(true);
         setError(null);
         try {
-            const member = await login({ email, password });
-            if (member.role !== expectedRole) {
+            const user = await login({ email, password });
+            if (user.userRole !== expectedRole) {
                 try {
                     await logout();
                 } catch {

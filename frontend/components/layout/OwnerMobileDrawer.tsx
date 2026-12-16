@@ -8,7 +8,7 @@ interface OwnerMobileDrawerProps {
     onClose: () => void;
     /** 닫힐 때 포커스를 돌려줄 메뉴 버튼 */
     menuButtonRef: RefObject<HTMLButtonElement | null>;
-    nickname: string;
+    userName: string;
     pathname: string;
     loginPath: string;
 }
@@ -22,7 +22,7 @@ export function OwnerMobileDrawer({
     open,
     onClose,
     menuButtonRef,
-    nickname,
+    userName,
     pathname,
     loginPath,
 }: OwnerMobileDrawerProps) {
@@ -74,7 +74,7 @@ export function OwnerMobileDrawer({
                 className="fixed inset-y-0 left-0 z-50 flex w-70 flex-col gap-1 bg-bg-subtle px-3 pt-3 pb-5"
             >
                 <OwnerSidebarContent
-                    nickname={nickname}
+                    userName={userName}
                     pathname={pathname}
                     loginPath={loginPath}
                     onNavigate={onClose}

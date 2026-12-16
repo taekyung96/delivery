@@ -16,7 +16,7 @@ const MENU_ICON_PATHS: Record<OwnerMenuIcon, string[]> = {
 };
 
 interface OwnerSidebarContentProps {
-    nickname: string;
+    userName: string;
     pathname: string;
     /** 로그인 화면 경로 (로그아웃용) */
     loginPath: string;
@@ -31,7 +31,7 @@ interface OwnerSidebarContentProps {
  * 태블릿·PC 고정 사이드바(`OwnerLayout`)와 모바일 서랍(`OwnerMobileDrawer`)이 이 컴포넌트 하나를 그대로 쓴다.
  */
 export function OwnerSidebarContent({
-    nickname,
+    userName,
     pathname,
     loginPath,
     onNavigate,
@@ -45,7 +45,7 @@ export function OwnerSidebarContent({
                     {headerEnd}
                 </div>
                 <p className="text-caption text-text-tertiary">
-                    사장님 · {nickname}
+                    사장님 · {userName}
                 </p>
             </div>
             <nav aria-label="사장님 메뉴" className="flex flex-col gap-1">
