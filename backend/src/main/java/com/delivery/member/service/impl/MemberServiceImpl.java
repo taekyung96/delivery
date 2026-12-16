@@ -7,7 +7,10 @@ import com.delivery.global.util.CryptoUtils;
 import com.delivery.global.util.EmailUtils;
 import com.delivery.member.entity.MemberEntity;
 import com.delivery.member.entity.MemberRole;
+import com.delivery.member.entity.SocialAccountEntity;
+import com.delivery.member.entity.SocialProvider;
 import com.delivery.member.repository.MemberRepository;
+import com.delivery.member.repository.SocialAccountRepository;
 import com.delivery.member.service.MemberService;
 import com.delivery.member.vo.MemberCredentialVo;
 import com.delivery.member.vo.MemberSummaryVo;
@@ -34,8 +37,12 @@ public class MemberServiceImpl implements MemberService {
     private static final String ADMIN_NICKNAME = "운영자";
     /** BCrypt가 처리하는 비밀번호 최대 길이(바이트). 한글은 1자가 3바이트라 글자 수 검사만으로는 막지 못한다. */
     private static final int BCRYPT_MAX_PASSWORD_BYTES = 72;
+    private static final String DEFAULT_SOCIAL_NICKNAME = "손님";
+    /** member.nickname 컬럼 최대 길이. */
+    private static final int NICKNAME_MAX_LENGTH = 50;
 
     private final MemberRepository memberRepository;
+    private final SocialAccountRepository socialAccountRepository;
     private final PasswordEncoder passwordEncoder;
     private final CryptoProperties cryptoProperties;
 
@@ -88,6 +95,33 @@ public class MemberServiceImpl implements MemberService {
     public Optional<MemberSummaryVo> findSummary(Long memberId) {
         return memberRepository.findById(memberId)
                 .map(member -> new MemberSummaryVo(member.getId(), member.getNickname(), member.getRole()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Long> findMemberIdBySocial(SocialProvider provider, String providerUserId) {
+        return socialAccountRepository.findByProviderAndProviderUserId(provider, providerUserId)
+                .map(SocialAccountEntity::getMemberId);
+    }
+
+    @Override
+    @Transactional
+    public Long registerSocialCustomer(SocialProvider provider, String providerUserId, String nickname) {
+        MemberEntity member = memberRepository.save(MemberEntity.createSocialMember(resolveNickname(nickname)));
+        socialAccountRepository.save(SocialAccountEntity.link(member.getId(), provider, providerUserId));
+        return member.getId();
+    }
+
+    /** 닉네임이 비어 있으면 "손님", 50자를 넘으면 앞 50자로 자른다 (member.nickname은 NOT NULL varchar(50)). */
+    private String resolveNickname(String nickname) {
+        if (nickname == null || nickname.isBlank()) {
+            return DEFAULT_SOCIAL_NICKNAME;
+        }
+        String trimmed = nickname.trim();
+        if (trimmed.length() > NICKNAME_MAX_LENGTH) {
+            return trimmed.substring(0, NICKNAME_MAX_LENGTH);
+        }
+        return trimmed;
     }
 
     private void requireBcryptLength(String rawPassword) {

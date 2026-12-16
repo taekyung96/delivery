@@ -66,4 +66,11 @@ public class MemberEntity extends BaseTimeEntity {
         }
         return new MemberEntity(email, emailHash, encodedPassword, nickname, role);
     }
+
+    /**
+     * 간편 로그인 손님 회원을 만든다. 이메일·비밀번호는 저장하지 않는다.
+     */
+    public static MemberEntity createSocialMember(String nickname) {
+        return new MemberEntity(null, null, null, nickname, MemberRole.CUSTOMER);
+    }
 }
