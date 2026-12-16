@@ -22,18 +22,25 @@ export function TextField({
 
     return (
         <div className="flex flex-col gap-2">
-            <label htmlFor={inputId} className="text-label text-text-secondary">
+            <label
+                htmlFor={inputId}
+                className="text-label font-medium text-text-secondary"
+            >
                 {label}
             </label>
             <input
                 id={inputId}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : undefined}
-                className={`h-12 rounded-md border bg-white px-4 text-body text-text-primary placeholder:text-text-placeholder focus:border-primary ${error ? "border-danger" : "border-border-default"} ${className}`}
+                className={`h-13 rounded-md border bg-white px-4 text-body text-text-primary placeholder:text-text-placeholder focus:border-primary ${error ? "border-danger" : "border-border-default"} ${className}`}
                 {...props}
             />
             {error && (
-                <p id={errorId} className="text-caption text-danger-text">
+                <p
+                    id={errorId}
+                    role="alert"
+                    className="text-caption text-danger-text"
+                >
                     {error}
                 </p>
             )}

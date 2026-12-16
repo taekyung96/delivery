@@ -13,7 +13,7 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
 
 /** large 56px(화면 아래 주요 버튼), medium 48px(사장님 화면·카드 안). */
 const SIZE_CLASS: Record<ButtonSize, string> = {
-    large: "h-14 rounded-lg text-body",
+    large: "h-14 rounded-lg text-subheading",
     medium: "h-12 rounded-md text-body-sm",
 };
 
@@ -35,7 +35,7 @@ export function Button({
     return (
         <button
             type={type}
-            className={`inline-flex items-center justify-center px-5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 ${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]} ${className}`}
+            className={`inline-flex items-center justify-center px-5 font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 ${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]} ${className}`}
             {...props}
         />
     );
