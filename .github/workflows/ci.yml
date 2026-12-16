@@ -1,0 +1,75 @@
+# PR과 main 푸시마다 백엔드 빌드(단위 테스트 포함)와 프론트 린트·빌드를 검증한다.
+# 통합 테스트(DB 필요)는 아직 돌리지 않는다. 로컬에서 ./gradlew integrationTest로 확인한다.
+name: CI
+
+on:
+    pull_request:
+    push:
+        branches: [main]
+
+permissions:
+    contents: read
+
+# 같은 브랜치에 새 커밋이 오면 이전 실행은 취소한다
+concurrency:
+    group: ci-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    backend:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: backend
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-java@v4
+              with:
+                  distribution: temurin
+                  java-version: "21"
+
+            - uses: gradle/actions/setup-gradle@v4
+
+            # CI에는 .env가 없다. 설정 검증(키 길이·서로 다른 키)을 통과할 임의 키를 실행마다 새로 만든다.
+            # 실제 비밀값은 CI에 두지 않는다 (ADR 0015).
+            - name: 임시 비밀값 생성
+              run: |
+                  for name in JWT_SECRET CRYPTO_ENCRYPT_KEY CRYPTO_HMAC_KEY DB_PASSWORD \
+                              KAKAO_CLIENT_SECRET NAVER_CLIENT_SECRET GOOGLE_CLIENT_SECRET; do
+                      value=$(openssl rand -base64 32)
+                      echo "::add-mask::$value"
+                      echo "$name=$value" >> "$GITHUB_ENV"
+                  done
+
+            - name: 빌드·단위 테스트
+              run: ./gradlew build
+
+            - name: 테스트 결과 보관 (실패 시)
+              if: failure()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: backend-test-reports
+                  path: backend/build/reports/tests/
+
+    frontend:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: frontend
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: "22"
+                  cache: npm
+                  cache-dependency-path: frontend/package-lock.json
+
+            - run: npm ci
+
+            - name: 린트
+              run: npm run lint
+
+            - name: 빌드
+              run: npm run build

@@ -14,7 +14,7 @@
 | ---------- | ----------------------------------------------------------------------------------------------------------- |
 | 백엔드     | Java 21, Spring Boot 4.2, JPA + MyBatis, Spring Security, Flyway(DB 변경을 버전별 SQL 파일로 관리하는 도구) |
 | 프론트엔드 | Next.js App Router(폴더 구조가 곧 URL이 되는 라우팅 방식), TypeScript, Tailwind CSS                         |
-| DB         | PostgreSQL 17 (로컬은 Docker 컨테이너 `delivery-postgres-17`)                                                |
+| DB         | PostgreSQL 17 (로컬은 Docker 컨테이너 `delivery-postgres-17`)                                               |
 
 ```
 delivery/
@@ -123,14 +123,16 @@ public void refundOnReject(String reason) { ... }
 
 ## 6. 명령어
 
-| 작업                    | 명령                                                                                                          |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 작업                    | 명령                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------- |
 | 로컬 DB 실행            | `wsl.exe -e sh -lc "docker compose --env-file backend/.env up -d"` (프로젝트 루트에서) |
-| 백엔드 빌드·단위 테스트 | `cd backend && ./gradlew build` (DB 불필요)                                                                   |
-| 백엔드 통합 테스트      | `cd backend && ./gradlew integrationTest` (DB 실행 후)                                                        |
-| 백엔드 실행 (local)     | `cd backend && ./gradlew bootRun`                                                                             |
-| 프론트 개발 서버        | `cd frontend && npm run dev`                                                                                  |
-| 프론트 빌드·린트        | `cd frontend && npm run build && npm run lint`                                                                |
+| 백엔드 빌드·단위 테스트 | `cd backend && ./gradlew build` (DB 불필요)                                            |
+| 백엔드 통합 테스트      | `cd backend && ./gradlew integrationTest` (DB 실행 후)                                 |
+| 백엔드 실행 (local)     | `cd backend && ./gradlew bootRun`                                                      |
+| 프론트 개발 서버        | `cd frontend && npm run dev`                                                           |
+| 프론트 빌드·린트        | `cd frontend && npm run build && npm run lint`                                         |
+
+> **검증:** PR을 올리기 전에 바꾼 쪽의 빌드·테스트(백엔드는 DB 관련 변경이면 통합 테스트까지)·린트를 직접 실행하고, 실행한 명령과 결과를 PR 본문 "확인 방법"에 적는다. PR과 main 푸시는 GitHub Actions(`.github/workflows/ci.yml`)가 백엔드 `build`, 프론트 `lint`·`build`를 다시 검증한다. 통합 테스트는 CI에서 돌리지 않는다.
 
 > Docker는 WSL2 Ubuntu 안에서 실행한다. Windows에서 직접 `docker` 명령을 치지 말고 위처럼 `wsl.exe`를 거친다. WSL은 현재 폴더를 그대로 이어받으므로 경로를 따로 적지 않는다. 포트는 WSL2가 자동으로 Windows localhost로 넘겨준다.
 > 로컬 비밀값은 `backend/.env`에 둔다 (ADR 0013). 백엔드는 spring-dotenv로, docker compose는 `--env-file`로 같은 파일을 읽는다. 셸 환경 변수가 있으면 그 값이 먼저 적용된다.
