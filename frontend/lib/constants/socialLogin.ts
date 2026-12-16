@@ -19,7 +19,7 @@ export const SOCIAL_PROVIDERS: SocialProvider[] = [
     {
         id: "naver",
         label: "네이버로 시작하기",
-        colorClass: "bg-naver text-text-primary",
+        colorClass: "bg-naver text-white",
     },
     {
         id: "google",

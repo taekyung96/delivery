@@ -31,7 +31,7 @@
 
     /* 제3자 브랜드 색 (간편 로그인 버튼) */
     --color-kakao: #fee500;
-    --color-kakao-text: #191919;
+    --color-kakao-text: rgb(0 0 0 / 0.85);
     --color-naver: #03c75a;
 
     --font-sans:
