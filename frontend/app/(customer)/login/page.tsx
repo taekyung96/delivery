@@ -49,7 +49,7 @@ export default function CustomerLoginPage({
 }
 
 /**
- * `?error=social`이면 카카오 인증 실패 안내를 버튼 위에 보여 준다(S6).
+ * `?error=social`이면 간편 로그인 실패 안내를 버튼 위에 보여 준다(S6).
  */
 async function SocialLoginError({
     searchParams,
