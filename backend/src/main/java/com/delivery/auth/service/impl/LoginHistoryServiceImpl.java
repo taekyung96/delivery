@@ -4,16 +4,16 @@ import com.delivery.auth.entity.LoginType;
 import com.delivery.auth.entity.UserLoginHistoryEntity;
 import com.delivery.auth.repository.UserLoginHistoryRepository;
 import com.delivery.auth.service.LoginHistoryService;
-import com.delivery.auth.service.LoginLockCalculator;
 import com.delivery.auth.vo.LoginClientInfo;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
-import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 로그인 시도 이력 기록·조회 구현. 기록 메서드는 REQUIRES_NEW로 별도 트랜잭션에서 커밋해,
@@ -27,13 +27,24 @@ public class LoginHistoryServiceImpl implements LoginHistoryService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<LoginLockCalculator.Attempt> findRecentEmailAttempts(String userEmailHash) {
-        List<UserLoginHistoryEntity> recent = userLoginHistoryRepository
-                .findTop10ByUserEmailHashAndLoginTypeOrderByCreatedAtDesc(userEmailHash, LoginType.EMAIL);
-        Collections.reverse(recent);
-        return recent.stream()
-                .map(history -> new LoginLockCalculator.Attempt(history.isSuccess(), history.getCreatedAt()))
-                .toList();
+    public Optional<LoginResetPoint> findResetPoint(String userEmailHash) {
+        List<UserLoginHistoryEntity> candidates = userLoginHistoryRepository.findResetPointCandidates(
+                userEmailHash, LoginType.EMAIL, UserLoginHistoryEntity.FAILURE_REASON_LOCK_STARTED,
+                PageRequest.of(0, 1));
+        return candidates.stream().findFirst()
+                .map(h -> new LoginResetPoint(
+                        UserLoginHistoryEntity.FAILURE_REASON_LOCK_STARTED.equals(h.getFailureReason()),
+                        h.getCreatedAt()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countBadCredentialsSince(String userEmailHash, Optional<OffsetDateTime> resetPointAt) {
+        return resetPointAt
+                .map(at -> userLoginHistoryRepository.countBadCredentialsAfter(userEmailHash, LoginType.EMAIL,
+                        UserLoginHistoryEntity.FAILURE_REASON_BAD_CREDENTIALS, at))
+                .orElseGet(() -> userLoginHistoryRepository.countBadCredentials(userEmailHash, LoginType.EMAIL,
+                        UserLoginHistoryEntity.FAILURE_REASON_BAD_CREDENTIALS));
     }
 
     @Override

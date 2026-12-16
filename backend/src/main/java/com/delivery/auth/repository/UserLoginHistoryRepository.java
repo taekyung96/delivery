@@ -2,8 +2,12 @@ package com.delivery.auth.repository;
 
 import com.delivery.auth.entity.LoginType;
 import com.delivery.auth.entity.UserLoginHistoryEntity;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
@@ -11,7 +15,41 @@ import java.util.List;
  */
 public interface UserLoginHistoryRepository extends JpaRepository<UserLoginHistoryEntity, Long> {
 
-    /** 이메일 로그인 잠금 계산(D1)에 쓸 최근 시도 — 최신순 최대 10건. */
-    List<UserLoginHistoryEntity> findTop10ByUserEmailHashAndLoginTypeOrderByCreatedAtDesc(
-            String userEmailHash, LoginType loginType);
+    /**
+     * 이메일 로그인 잠금 계산(D1)의 기준점 후보 — 이 이메일 해시의 성공 또는 LOCK_STARTED 행을 최신순으로.
+     * 호출하는 쪽에서 {@code Pageable}을 1건으로 제한해 가장 최근 1건만 꺼낸다.
+     * idx_tb_user_login_history_user_email_hash_created_at을 탄다.
+     */
+    @Query("select h from UserLoginHistoryEntity h "
+            + "where h.userEmailHash = :userEmailHash and h.loginType = :loginType "
+            + "and (h.success = true or h.failureReason = :lockStarted) "
+            + "order by h.createdAt desc")
+    List<UserLoginHistoryEntity> findResetPointCandidates(@Param("userEmailHash") String userEmailHash,
+                                                           @Param("loginType") LoginType loginType,
+                                                           @Param("lockStarted") String lockStarted,
+                                                           Pageable pageable);
+
+    /**
+     * 기준점이 없을 때(한 번도 성공·잠금이 없었을 때) 전체 BAD_CREDENTIALS 실패 수.
+     * LOCKED·LOCK_STARTED 행은 세지 않아, 잠금 중에 아무리 많이 시도해도 이 수가 늘지 않는다.
+     */
+    @Query("select count(h) from UserLoginHistoryEntity h "
+            + "where h.userEmailHash = :userEmailHash and h.loginType = :loginType "
+            + "and h.failureReason = :badCredentials")
+    long countBadCredentials(@Param("userEmailHash") String userEmailHash,
+                              @Param("loginType") LoginType loginType,
+                              @Param("badCredentials") String badCredentials);
+
+    /**
+     * 기준점(resetPointAt) 이후의 BAD_CREDENTIALS 실패 수.
+     * resetPointAt 파라미터를 {@code IS NULL} 비교에도 쓰면 PostgreSQL 드라이버가 파라미터 타입을 추론하지
+     * 못해({@code could not determine data type of parameter}) 기준점 유무로 쿼리를 나눴다.
+     */
+    @Query("select count(h) from UserLoginHistoryEntity h "
+            + "where h.userEmailHash = :userEmailHash and h.loginType = :loginType "
+            + "and h.failureReason = :badCredentials and h.createdAt > :resetPointAt")
+    long countBadCredentialsAfter(@Param("userEmailHash") String userEmailHash,
+                                   @Param("loginType") LoginType loginType,
+                                   @Param("badCredentials") String badCredentials,
+                                   @Param("resetPointAt") OffsetDateTime resetPointAt);
 }

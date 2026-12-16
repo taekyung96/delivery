@@ -4,7 +4,7 @@ import com.delivery.auth.entity.LoginType;
 import com.delivery.auth.vo.LoginClientInfo;
 
 import java.time.OffsetDateTime;
-import java.util.List;
+import java.util.Optional;
 
 /**
  * 로그인 시도 이력 기록·조회. 기록 메서드는 로그인 처리가 그 뒤에 실패하거나 외부 트랜잭션이 롤백돼도
@@ -12,8 +12,14 @@ import java.util.List;
  */
 public interface LoginHistoryService {
 
-    /** 이메일 로그인 잠금 계산(D1)에 쓸 최근 시도 목록(오래된 순, 최대 10건). */
-    List<LoginLockCalculator.Attempt> findRecentEmailAttempts(String userEmailHash);
+    /**
+     * 이메일 로그인 잠금 계산(D1)의 기준점 — 이 이메일 해시의 가장 최근 "성공" 또는 "LOCK_STARTED" 행.
+     * 둘 다 없으면 빈 값(지금까지 한 번도 성공·잠금이 없었다는 뜻).
+     */
+    Optional<LoginResetPoint> findResetPoint(String userEmailHash);
+
+    /** 기준점(없으면 전체) 이후의 BAD_CREDENTIALS 실패 수. */
+    long countBadCredentialsSince(String userEmailHash, Optional<OffsetDateTime> resetPointAt);
 
     /** 로그인 성공 이력을 남긴다. */
     void recordSuccess(Long userId, String userEmailHash, LoginType loginType, LoginClientInfo clientInfo,
@@ -22,8 +28,17 @@ public interface LoginHistoryService {
     /**
      * 로그인 실패 이력을 남긴다.
      *
-     * @param failureReason BAD_CREDENTIALS | LOCKED | SOCIAL_ERROR
+     * @param failureReason UserLoginHistoryEntity.FAILURE_REASON_* 상수 중 하나
      */
     void recordFailure(Long userId, String userEmailHash, LoginType loginType, String failureReason,
                         LoginClientInfo clientInfo, OffsetDateTime at);
+
+    /**
+     * 잠금 계산 기준점 1건.
+     *
+     * @param lockStarted true면 LOCK_STARTED(잠금이 시작된) 행, false면 성공 행
+     * @param at          그 행의 시각
+     */
+    record LoginResetPoint(boolean lockStarted, OffsetDateTime at) {
+    }
 }

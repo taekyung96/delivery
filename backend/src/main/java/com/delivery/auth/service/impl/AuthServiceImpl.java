@@ -2,15 +2,14 @@ package com.delivery.auth.service.impl;
 
 import com.delivery.auth.entity.LoginType;
 import com.delivery.auth.entity.RefreshTokenEntity;
+import com.delivery.auth.entity.UserLoginHistoryEntity;
 import com.delivery.auth.jwt.JwtProperties;
 import com.delivery.auth.jwt.JwtProvider;
 import com.delivery.auth.oauth.OAuthUserInfo;
 import com.delivery.auth.repository.RefreshTokenRepository;
 import com.delivery.auth.service.AuthService;
 import com.delivery.auth.service.LoginHistoryService;
-import com.delivery.auth.service.LoginLockCalculator;
-import com.delivery.auth.service.LoginLockCalculator.Attempt;
-import com.delivery.auth.service.LoginLockCalculator.LockState;
+import com.delivery.auth.service.LoginHistoryService.LoginResetPoint;
 import com.delivery.auth.vo.AuthLoginRequestVo;
 import com.delivery.auth.vo.AuthTokens;
 import com.delivery.auth.vo.LoginClientInfo;
@@ -29,9 +28,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.Base64;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -52,8 +49,9 @@ public class AuthServiceImpl implements AuthService {
     private static final Duration REUSE_GRACE = Duration.ofSeconds(10);
     /** 이 횟수부터 "N번 틀렸어요" 안내를 응답에 싣는다 (D2). */
     private static final int FAILURE_COUNT_NOTICE_THRESHOLD = 3;
-    private static final String FAILURE_REASON_BAD_CREDENTIALS = "BAD_CREDENTIALS";
-    private static final String FAILURE_REASON_LOCKED = "LOCKED";
+    /** 이 연속 실패 수에 도달하면 잠근다 (S1). */
+    private static final int FAILURE_THRESHOLD = 5;
+    private static final Duration LOCK_DURATION = Duration.ofMinutes(30);
 
     private final UserService userService;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -87,31 +85,41 @@ public class AuthServiceImpl implements AuthService {
         Optional<UserCredentialVo> credential = userService.findCredentialByEmail(request.email());
         Long userId = credential.map(UserCredentialVo::userId).orElse(null);
 
-        // 잠금 여부는 이 이메일 해시의 최근 시도 이력으로만 판단한다 — 가입 여부와 무관하게 같은 규칙이
-        // 적용돼 응답만으로는 가입된 이메일인지 알 수 없다 (D1).
-        List<Attempt> recentAttempts = loginHistoryService.findRecentEmailAttempts(userEmailHash);
-        Optional<OffsetDateTime> alreadyLockedUntil = LoginLockCalculator.evaluate(recentAttempts, now).lockedUntil();
-        if (alreadyLockedUntil.isPresent()) {
+        // 잠금 계산(S1, D1, 보안 리뷰 반영): "기준점"은 이 이메일 해시의 가장 최근 성공 또는 LOCK_STARTED
+        // 행이다. 기준점 이후의 BAD_CREDENTIALS 수만 세므로 창(최근 N건) 밖으로 실패가 밀려날 일이 없고,
+        // 잠금 중 시도(LOCKED 행)는 기준점도 되지 않고 수에도 안 들어가 아무리 많이 시도해도(홍수 공격)
+        // 해제 시각이 늘어나거나 계산이 흐트러지지 않는다. 기준점이 LOCK_STARTED면 그 시각 + 30분까지
+        // 잠금이고, 그 시각이 지나면 성공 없이도 다음 실패부터 다시 0부터 세어 5번 틀리면 또 잠긴다.
+        Optional<LoginResetPoint> resetPoint = loginHistoryService.findResetPoint(userEmailHash);
+        OffsetDateTime activeLockedUntil = resetPoint
+                .filter(LoginResetPoint::lockStarted)
+                .map(point -> point.at().plus(LOCK_DURATION))
+                .filter(now::isBefore)
+                .orElse(null);
+        if (activeLockedUntil != null) {
             // 잠금 중에도 맞는 비밀번호를 거부해야 하므로 실제 비교 없이, 응답 시간만 맞추려고 더미 해시와 비교한다
             passwordEncoder.matches(request.password(), dummyPasswordHash);
-            loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL, FAILURE_REASON_LOCKED,
-                    clientInfo, now);
-            throw lockedException(alreadyLockedUntil.get());
+            loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL,
+                    UserLoginHistoryEntity.FAILURE_REASON_LOCKED, clientInfo, now);
+            throw lockedException(activeLockedUntil);
         }
 
         // 없는 이메일도 BCrypt 비교를 한 번 해서, 응답 시간 차이로 가입 여부를 알 수 없게 한다
         String encodedPassword = credential.map(UserCredentialVo::encodedPassword).orElse(dummyPasswordHash);
         boolean matches = passwordEncoder.matches(request.password(), encodedPassword);
         if (credential.isEmpty() || !matches) {
-            loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL, FAILURE_REASON_BAD_CREDENTIALS,
-                    clientInfo, now);
-            List<Attempt> withThisFailure = new ArrayList<>(recentAttempts);
-            withThisFailure.add(new Attempt(false, now));
-            LockState state = LoginLockCalculator.evaluate(withThisFailure, now);
-            if (state.lockedUntil().isPresent()) {
-                throw lockedException(state.lockedUntil().get());
+            long failuresSinceReset = loginHistoryService.countBadCredentialsSince(
+                    userEmailHash, resetPoint.map(LoginResetPoint::at));
+            int failureCount = (int) failuresSinceReset + 1;
+            if (failureCount >= FAILURE_THRESHOLD) {
+                // 이번 실패가 5번째 — 이 행 자체가 다음 잠금 계산의 새 기준점이 된다
+                loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL,
+                        UserLoginHistoryEntity.FAILURE_REASON_LOCK_STARTED, clientInfo, now);
+                throw lockedException(now.plus(LOCK_DURATION));
             }
-            throw failedException(state.consecutiveFailures());
+            loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL,
+                    UserLoginHistoryEntity.FAILURE_REASON_BAD_CREDENTIALS, clientInfo, now);
+            throw failedException(failureCount);
         }
 
         loginHistoryService.recordSuccess(userId, userEmailHash, LoginType.EMAIL, clientInfo, now);
