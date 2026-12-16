@@ -52,4 +52,14 @@ public interface UserLoginHistoryRepository extends JpaRepository<UserLoginHisto
                                    @Param("loginType") LoginType loginType,
                                    @Param("badCredentials") String badCredentials,
                                    @Param("resetPointAt") OffsetDateTime resetPointAt);
+
+    /**
+     * userId 기준 특정 실패 사유의 최근(시간 창 내) 건수 — 로그인 잠금(D1, 이메일 해시 기준)과는 별개의 계수다.
+     * 비밀번호 변경 API로 현재 비밀번호를 대입하는 시도를 세는 데 쓴다.
+     */
+    @Query("select count(h) from UserLoginHistoryEntity h "
+            + "where h.userId = :userId and h.failureReason = :failureReason and h.createdAt > :since")
+    long countByUserIdAndFailureReasonSince(@Param("userId") Long userId,
+                                             @Param("failureReason") String failureReason,
+                                             @Param("since") OffsetDateTime since);
 }

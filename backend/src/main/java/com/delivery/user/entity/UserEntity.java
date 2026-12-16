@@ -128,4 +128,13 @@ public class UserEntity extends BaseTimeEntity {
     public boolean isActive() {
         return this.userStatus == UserStatus.ACTIVE;
     }
+
+    /**
+     * 비밀번호는 그대로 두고 Access 토큰 무효화 기준 시각만 갱신한다. 로그인된 상태에서 비밀번호 변경 API로
+     * 현재 비밀번호를 대입하는 시도가 임계치를 넘었을 때, 비밀번호를 바꾸지 않고도 지금 들고 있는 토큰을
+     * 죽이기 위해 쓴다.
+     */
+    public void invalidateCredentials(OffsetDateTime at) {
+        this.credentialsChangedAt = at;
+    }
 }

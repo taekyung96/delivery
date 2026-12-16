@@ -63,6 +63,12 @@ public interface UserService {
      */
     void changePasswordChecked(Long userId, String rawNewPassword, OffsetDateTime at);
 
+    /**
+     * 비밀번호는 바꾸지 않고 Access 토큰 무효화 기준 시각만 갱신한다. 로그인 상태에서 비밀번호 변경 API로
+     * 현재 비밀번호를 대입하는 시도가 임계치를 넘었을 때 쓴다 — 회원이 없으면 아무것도 하지 않는다.
+     */
+    void invalidateCredentials(Long userId, OffsetDateTime at);
+
     /** 사장님 계정을 정지한다. 대상이 사장님이 아니거나 운영자 자신이면 FORBIDDEN, 없으면 NOT_FOUND (A1). */
     void suspend(Long adminUserId, Long targetUserId, OffsetDateTime at);
 

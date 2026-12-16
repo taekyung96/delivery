@@ -48,6 +48,12 @@ public class LoginHistoryServiceImpl implements LoginHistoryService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public long countFailuresSince(Long userId, String failureReason, OffsetDateTime since) {
+        return userLoginHistoryRepository.countByUserIdAndFailureReasonSince(userId, failureReason, since);
+    }
+
+    @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordSuccess(Long userId, String userEmailHash, LoginType loginType, LoginClientInfo clientInfo,
                                OffsetDateTime at) {

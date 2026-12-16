@@ -84,8 +84,9 @@ public class AuthApiController {
     @PostMapping("/password")
     public ApiResponse<AuthUserResponseVo> changePassword(@AuthenticationPrincipal AuthUser authUser,
                                                            @Valid @RequestBody AuthPasswordChangeRequestVo request,
-                                                           HttpServletResponse response) {
-        AuthTokens tokens = authService.changePassword(authUser.userId(), request.currentPassword(), request.newPassword());
+                                                           HttpServletRequest httpRequest, HttpServletResponse response) {
+        AuthTokens tokens = authService.changePassword(authUser.userId(), request.currentPassword(),
+                request.newPassword(), LoginClientInfo.from(httpRequest));
         authCookieManager.addTokens(response, tokens);
         return ApiResponse.success(AuthUserResponseVo.from(tokens.user()));
     }

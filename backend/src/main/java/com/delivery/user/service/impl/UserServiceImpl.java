@@ -235,6 +235,12 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
+    public void invalidateCredentials(Long userId, OffsetDateTime at) {
+        userRepository.findById(userId).ifPresent(user -> user.invalidateCredentials(at));
+    }
+
+    @Override
+    @Transactional
     public void suspend(Long adminUserId, Long targetUserId, OffsetDateTime at) {
         if (adminUserId.equals(targetUserId)) {
             throw new BusinessException(ErrorCode.FORBIDDEN);

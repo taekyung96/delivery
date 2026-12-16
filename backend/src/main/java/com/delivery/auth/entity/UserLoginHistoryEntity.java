@@ -34,6 +34,11 @@ public class UserLoginHistoryEntity {
     public static final String FAILURE_REASON_LOCK_STARTED = "LOCK_STARTED";
     /** 간편 로그인 처리 중 오류. */
     public static final String FAILURE_REASON_SOCIAL_ERROR = "SOCIAL_ERROR";
+    /**
+     * 로그인된 상태에서 비밀번호 변경 API(POST /api/auth/password)로 현재 비밀번호를 대입하다 틀림.
+     * 탈취한 세션 쿠키로 로그인 잠금(D1)을 우회해 현재 비밀번호를 알아내려는 시도를 막기 위해 별도로 센다.
+     */
+    public static final String FAILURE_REASON_PASSWORD_CHANGE_MISMATCH = "PASSWORD_CHANGE_MISMATCH";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

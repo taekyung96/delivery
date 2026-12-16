@@ -149,19 +149,39 @@ class PasswordChangeIntegrationTest {
     }
 
     @Test
-    void changePassword_wrongCurrentPassword_rejected_andNotCountedTowardLoginLockout() throws Exception {
+    void changePassword_fourWrongCurrentPasswords_sessionStillWorks_fifthInvalidatesSession_thenNormalLoginStillWorks()
+            throws Exception {
         String email = registerOwner("InitPass0!Aa");
-        Cookie access = cookie(login(email, "InitPass0!Aa"), "ACCESS_TOKEN");
+        MvcResult loginResult = login(email, "InitPass0!Aa");
+        Cookie access = cookie(loginResult, "ACCESS_TOKEN");
+        Cookie refresh = cookie(loginResult, "REFRESH_TOKEN");
+        // A2 비교는 초 단위라, 로그인과 5번째 대입 실패가 같은 초 안에 일어나면 구분이 안 된다 — 1초 이상 벌린다
+        Thread.sleep(1100);
 
         for (int i = 0; i < 4; i++) {
             MvcResult result = changePassword(access, "wrong-current", "ChangedOk1!Bb");
             assertThat(result.getResponse().getStatus()).isEqualTo(400);
             assertThat(result.getResponse().getContentAsString()).contains("CURRENT_PASSWORD_MISMATCH");
         }
+        // 4번까지는 세션이 멀쩡하다 — 탈취한 쿠키로 대입해 보는 사람이 계속 시도할 수 있다는 뜻이기도 해서
+        // 5번째에는 비밀번호를 바꾸지 않고도 토큰을 무효화해야 한다
+        mockMvc.perform(get("/api/auth/me").cookie(access)).andExpect(status().isOk());
 
-        // 4번 틀렸어도 로그인 잠금(5회 연속 실패)과 무관하므로 정상 비밀번호로 바로 로그인된다
-        MvcResult loginResult = login(email, "InitPass0!Aa");
-        assertThat(loginResult.getResponse().getStatus()).isEqualTo(200);
+        // 5번째 불일치 — 로그인 잠금 우회(탈취한 세션 쿠키로 현재 비밀번호 대입) 차단: 비밀번호는 그대로 두고
+        // 이 세션(Access·Refresh 토큰)을 즉시 끊는다
+        MvcResult fifth = changePassword(access, "wrong-current", "ChangedOk1!Bb");
+        assertThat(fifth.getResponse().getStatus()).isEqualTo(401);
+        assertThat(fifth.getResponse().getContentAsString()).contains("UNAUTHORIZED");
+
+        mockMvc.perform(get("/api/auth/me").cookie(access)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/auth/refresh").with(csrf()).cookie(refresh))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("INVALID_REFRESH_TOKEN"));
+
+        // 이메일 해시 기준 로그인 잠금(D1, 5회 연속 실패)과는 완전히 별개의 계수라, 올바른 비밀번호로 다시
+        // 로그인하면 잠기지 않고 바로 된다
+        MvcResult reLogin = login(email, "InitPass0!Aa");
+        assertThat(reLogin.getResponse().getStatus()).isEqualTo(200);
     }
 
     @Test

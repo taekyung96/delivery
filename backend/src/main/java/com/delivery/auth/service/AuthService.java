@@ -39,8 +39,10 @@ public interface AuthService {
      * 비밀번호를 바꾼다. 현재 비밀번호 확인(CURRENT_PASSWORD_MISMATCH) → 새 비밀번호가 현재와 같은지
      * (PASSWORD_SAME_AS_CURRENT) → 정책(PASSWORD_POLICY_VIOLATION) → 최근 3개 재사용(PASSWORD_REUSED) 순으로
      * 검사한다. 통과하면 기존 세션(이 요청의 세션 포함)을 모두 끊고 새 토큰을 발급한다 (A2·A3).
+     * 현재 비밀번호 불일치는 로그인 이력에 남고, 최근 30분 안에 5번째 불일치면 로그인 잠금 우회(탈취한 세션
+     * 쿠키로 현재 비밀번호를 대입하는 공격)를 막기 위해 토큰을 즉시 무효화하고 UNAUTHORIZED를 던진다.
      */
-    AuthTokens changePassword(Long userId, String currentPassword, String newPassword);
+    AuthTokens changePassword(Long userId, String currentPassword, String newPassword, LoginClientInfo clientInfo);
 
     /** 회원의 Refresh 토큰을 모두 폐기한다 (계정 정지 등 다른 도메인에서 요청하는 전체 로그아웃). */
     void revokeAllTokens(Long userId);

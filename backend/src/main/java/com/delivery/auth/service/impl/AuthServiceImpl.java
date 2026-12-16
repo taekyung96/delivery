@@ -62,6 +62,12 @@ public class AuthServiceImpl implements AuthService {
     /** 이 연속 실패 수에 도달하면 잠근다 (S1). */
     private static final int FAILURE_THRESHOLD = 5;
     private static final Duration LOCK_DURATION = Duration.ofMinutes(30);
+    /**
+     * 비밀번호 변경 API(POST /api/auth/password)에서 현재 비밀번호를 이 횟수만큼 틀리면(보안 리뷰 — 탈취한
+     * 세션 쿠키로 로그인 잠금을 우회해 현재 비밀번호를 대입하는 공격 차단) 토큰을 즉시 무효화한다.
+     */
+    private static final int PASSWORD_CHANGE_MISMATCH_THRESHOLD = 5;
+    private static final Duration PASSWORD_CHANGE_MISMATCH_WINDOW = Duration.ofMinutes(30);
 
     private final UserService userService;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -227,15 +233,17 @@ public class AuthServiceImpl implements AuthService {
                 .ifPresent(token -> refreshTokenRepository.revokeIfActive(token.getRefreshTokenId(), OffsetDateTime.now(clock)));
     }
 
-    // login()과 달리 이 메서드는 인증된 회원 자신의 비밀번호 비교라 응답 시간으로 계정 존재 여부가 새지
-    // 않는다 — 트랜잭션을 걸어 비밀번호 교체·이력 저장·기존 세션 전체 폐기·새 토큰 발급을 한 번에 묶는다.
+    // login()과 같은 이유로 이 메서드 자체는 트랜잭션을 걸지 않는다 — 현재 비밀번호 불일치 임계치 초과 시
+    // 토큰을 무효화한 "다음"에 예외를 던져야 하는데, 메서드 전체를 트랜잭션으로 묶으면 그 예외(RuntimeException)
+    // 때문에 바깥 트랜잭션이 롤백되면서 방금 한 무효화까지 함께 취소돼 버린다. changePasswordChecked·
+    // revokeAllByUserId·issueTokens는 각자 자기 트랜잭션(또는 리포지터리 메서드 자체 트랜잭션)에서 커밋된다.
     @Override
-    @Transactional
-    public AuthTokens changePassword(Long userId, String currentPassword, String newPassword) {
+    public AuthTokens changePassword(Long userId, String currentPassword, String newPassword,
+                                      LoginClientInfo clientInfo) {
         UserCredentialVo credential = userService.findCredentialById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
         if (!passwordEncoder.matches(currentPassword, credential.encodedPassword())) {
-            throw new BusinessException(ErrorCode.CURRENT_PASSWORD_MISMATCH);
+            rejectCurrentPasswordMismatch(userId, credential.userEmail(), clientInfo);
         }
         if (passwordEncoder.matches(newPassword, credential.encodedPassword())) {
             throw new BusinessException(ErrorCode.PASSWORD_SAME_AS_CURRENT);
@@ -246,6 +254,28 @@ public class AuthServiceImpl implements AuthService {
         // 이 요청의 세션을 포함해 기존에 발급된 모든 세션을 끊는다 — 곧바로 아래에서 새 토큰을 다시 내준다 (A2)
         refreshTokenRepository.revokeAllByUserId(userId, now);
         return issueTokens(userId);
+    }
+
+    /**
+     * 현재 비밀번호 불일치를 로그인 이력에 남긴다(로그인 잠금 D1과는 별개의 userId 기준 시간 창 계수).
+     * 탈취한 세션 쿠키로 이 API를 반복 호출해 로그인 잠금을 우회하며 현재 비밀번호를 대입해 보는 공격을
+     * 막기 위해, 최근 30분 안에 5번째 불일치면 비밀번호는 그대로 두고 토큰만 즉시 무효화한다 — 성공한
+     * 비밀번호 변경·로그인으로 리셋하지 않는 단순 시간 창이다. 항상 예외를 던진다.
+     */
+    private void rejectCurrentPasswordMismatch(Long userId, String userEmail, LoginClientInfo clientInfo) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        String userEmailHash = userService.hashEmail(userEmail);
+        loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL,
+                UserLoginHistoryEntity.FAILURE_REASON_PASSWORD_CHANGE_MISMATCH, clientInfo, now);
+        long mismatches = loginHistoryService.countFailuresSince(userId,
+                UserLoginHistoryEntity.FAILURE_REASON_PASSWORD_CHANGE_MISMATCH,
+                now.minus(PASSWORD_CHANGE_MISMATCH_WINDOW));
+        if (mismatches >= PASSWORD_CHANGE_MISMATCH_THRESHOLD) {
+            userService.invalidateCredentials(userId, now);
+            refreshTokenRepository.revokeAllByUserId(userId, now);
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        throw new BusinessException(ErrorCode.CURRENT_PASSWORD_MISMATCH);
     }
 
     @Override

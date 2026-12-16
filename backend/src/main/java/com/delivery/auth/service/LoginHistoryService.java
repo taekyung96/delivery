@@ -21,6 +21,12 @@ public interface LoginHistoryService {
     /** 기준점(없으면 전체) 이후의 BAD_CREDENTIALS 실패 수. */
     long countBadCredentialsSince(String userEmailHash, Optional<OffsetDateTime> resetPointAt);
 
+    /**
+     * userId 기준 특정 실패 사유의 최근(시간 창 내) 건수. 로그인 잠금(D1)과는 별개의 단순 시간 창 계수라
+     * 성공·LOCK_STARTED로 리셋되지 않는다 — 비밀번호 변경 API로 현재 비밀번호를 대입하는 시도를 세는 데 쓴다.
+     */
+    long countFailuresSince(Long userId, String failureReason, OffsetDateTime since);
+
     /** 로그인 성공 이력을 남긴다. */
     void recordSuccess(Long userId, String userEmailHash, LoginType loginType, LoginClientInfo clientInfo,
                         OffsetDateTime at);
