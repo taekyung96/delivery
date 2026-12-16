@@ -29,6 +29,11 @@
     --color-warning-strong-text: #5c3200;
     --color-overlay: rgb(25 31 40 / 0.48);
 
+    /* 제3자 브랜드 색 (간편 로그인 버튼) */
+    --color-kakao: #fee500;
+    --color-kakao-text: #191919;
+    --color-naver: #03c75a;
+
     --font-sans:
         var(--font-noto-sans-kr), "Pretendard", "Noto Sans KR", system-ui,
         sans-serif;
