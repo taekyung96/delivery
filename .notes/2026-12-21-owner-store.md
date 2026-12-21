@@ -10,7 +10,7 @@
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | 위쪽           | 제목 "가게 관리" + **저장** 버튼(primary). 모바일은 위쪽 바 ≡ + 제목                                                               |
 | 영업 상태 카드 | "영업 중"(초록 점 + 글자) + 스위치(`role="switch"`). 설명 "끄면 손님 화면에 '준비 중'으로 보이고 새 주문을 받지 않아요"            |
-| 기본 정보 카드 | 가게 이름 입력, 가게 분류 칩 8개(코드 그룹 `STORE_CATEGORY`), 대표 사진(미리보기 + "jpg · png · webp, 5MB 이하" + **사진 바꾸기**) |
+| 기본 정보 카드 | 가게 이름 입력, 가게 분류 선택 상자(`<select>`, 코드 그룹 `STORE_CATEGORY` 8개 — 태블릿·모바일 시안 모두 select), 대표 사진(미리보기 + "jpg · png · webp, 5MB 이하" + **사진 바꾸기**) |
 | 주문 조건 카드 | 최소 주문 금액(원), 배달팁(원) — 숫자 입력, 천 단위 쉼표                                                                           |
 
 ## 1. 설계 판단 (권장안 — 사용자 확인 필요)
@@ -79,7 +79,7 @@ COMMENT ON COLUMN tb_store.owner_user_id IS '사장님 사용자 ID — 사장�
 | `components/common/`                                            | `Switch`, `Chip`(디자인 시스템 컴포넌트), `PictureFrame`(비율 고정 + `object-fit: cover`, 없음·실패는 회색 칸), `AmountField`(천 단위 쉼표 숫자 입력 — 메뉴 가격에서도 재사용) |
 | `app/owner/(main)/store/page.tsx` + `_components/StoreForm.tsx` | 시안 배치. 저장 중·성공(토스트 또는 상태 문구)·오류 상태                                                                                                                       |
 
-- 스위치는 키보드(Space·Enter)로 조작할 수 있어야 하고 `role="switch"`와 `aria-checked`를 둔다. 칩은 `radiogroup`, 사진 바꾸기는 `<label>` + 숨긴 `<input type="file" accept="image/jpeg,image/png,image/webp">`로 만든다.
+- 스위치는 키보드(Space·Enter)로 조작할 수 있어야 하고 `role="switch"`와 `aria-checked`를 둔다. 사진 바꾸기는 `<label>` + 숨긴 `<input type="file" accept="image/jpeg,image/png,image/webp">`로 만든다.
 - 영업 상태가 바뀌면 사이드바와 위쪽 바의 가게 표시도 갱신할지는 레이아웃 코드를 확인해 정한다(지금 사이드바 가게 이름이 고정값이면 `fetchMyStore`로 바꾼다).
 
 ## 6. 테스트
