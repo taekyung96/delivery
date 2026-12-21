@@ -35,6 +35,7 @@ class SocialUserServiceIntegrationTest {
     void cleanUp() {
         if (userId != null) {
             jdbcTemplate.update("DELETE FROM tb_social_account WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_idempotency_key WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
         }
     }

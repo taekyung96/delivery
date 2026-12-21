@@ -1,0 +1,188 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/common/Button";
+import { NoticeBox } from "@/components/common/NoticeBox";
+import { PageLoading } from "@/components/common/PageLoading";
+import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
+import { PageBody } from "@/components/layout/PageBody";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
+import { useDesktopRedirect } from "@/hooks/useDesktopRedirect";
+import { ApiError } from "@/lib/api/client";
+import { createMenu, fetchMyMenus, updateMenu } from "@/lib/api/menu";
+import type { MenuItem, MenuSaveRequest } from "@/types/menu";
+import { DeleteMenuDialog } from "./DeleteMenuDialog";
+import { MenuEditForm } from "./MenuEditForm";
+
+const FORM_ID = "owner-menu-mobile-form";
+
+function messageOf(err: unknown, fallback: string): string {
+    return err instanceof ApiError ? err.message : fallback;
+}
+
+interface MenuEditPageProps {
+    mode: "add" | "edit";
+    /** mode가 "edit"일 때만 쓴다. */
+    menuId?: number;
+}
+
+/**
+ * 메뉴 추가·수정 화면 (모바일 전용 경로, D8). "/owner/menu/new"·"/owner/menu/{menuId}".
+ * 768px 이상이면 같은 역할을 하는 "/owner/menu" 오른쪽 패널로 보낸다(useDesktopRedirect).
+ * 저장하면 목록 화면으로 돌아간다(시안 OwnerMobileMenuEdit의 저장 링크와 같은 동작).
+ */
+export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
+    const router = useRouter();
+    useDesktopRedirect(
+        mode === "add"
+            ? "/owner/menu?menuId=new"
+            : `/owner/menu?menuId=${menuId}`,
+    );
+
+    const [menus, setMenus] = useState<MenuItem[] | null>(
+        mode === "add" ? [] : null,
+    );
+    const [loadError, setLoadError] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (mode !== "edit") {
+            return;
+        }
+        let active = true;
+        fetchMyMenus()
+            .then((result) => {
+                if (active) {
+                    setMenus(result);
+                }
+            })
+            .catch((err: unknown) => {
+                if (active) {
+                    setLoadError(
+                        messageOf(err, "메뉴 정보를 불러오지 못했어요"),
+                    );
+                }
+            });
+        return () => {
+            active = false;
+        };
+    }, [mode]);
+
+    const menu =
+        mode === "edit"
+            ? (menus?.find((m) => m.menuId === menuId) ?? null)
+            : null;
+
+    const saveAction = useAsyncAction();
+    const [saveError, setSaveError] = useState<string | null>(null);
+    const [deleteOpen, setDeleteOpen] = useState(false);
+
+    async function handleSubmit(request: MenuSaveRequest) {
+        setSaveError(null);
+        try {
+            const saved = await saveAction.run(() =>
+                mode === "add"
+                    ? createMenu(request)
+                    : updateMenu(menuId as number, request),
+            );
+            if (!saved) {
+                return;
+            }
+            router.push("/owner/menu");
+        } catch (err) {
+            setSaveError(messageOf(err, "저장하지 못했어요"));
+        }
+    }
+
+    function handleDeleted() {
+        router.push("/owner/menu");
+    }
+
+    // mode는 화면이 떠 있는 동안 바뀌지 않아 의존성에서 빼도 안전하다(JSX 참조 고정용 useMemo)
+    const deleteAction = useMemo(
+        () =>
+            mode === "edit" ? (
+                <button
+                    type="button"
+                    onClick={() => setDeleteOpen(true)}
+                    className="flex h-11 shrink-0 items-center px-3 text-label font-bold text-danger-text"
+                >
+                    삭제
+                </button>
+            ) : undefined,
+        [mode],
+    );
+    useMobileTopBar({
+        backHref: "/owner/menu",
+        title: mode === "add" ? "메뉴 추가" : "메뉴 수정",
+        action: deleteAction,
+    });
+
+    if (mode === "edit" && menus && !menu) {
+        return (
+            <PageBody>
+                <NoticeBox
+                    variant="warn"
+                    title="메뉴를 찾을 수 없어요"
+                    description="삭제됐거나 잘못된 주소예요."
+                />
+            </PageBody>
+        );
+    }
+
+    if (mode === "edit" && !menus && !loadError) {
+        return (
+            <PageBody>
+                <PageLoading message="불러오는 중이에요" />
+            </PageBody>
+        );
+    }
+
+    return (
+        <div className="flex flex-1 flex-col">
+            <PageBody>
+                {loadError && (
+                    <NoticeBox
+                        variant="warn"
+                        title="메뉴 정보를 불러오지 못했어요"
+                        description={loadError}
+                    />
+                )}
+                <MenuEditForm
+                    formId={FORM_ID}
+                    menu={menu}
+                    savePending={saveAction.pending}
+                    saveError={saveError}
+                    onSubmit={handleSubmit}
+                    onMenuChanged={(updated) =>
+                        setMenus((prev) =>
+                            prev
+                                ? prev.map((m) =>
+                                      m.menuId === updated.menuId ? updated : m,
+                                  )
+                                : prev,
+                        )
+                    }
+                />
+            </PageBody>
+            <div className="sticky bottom-0 border-t border-border-default bg-white px-4 pt-3 pb-6">
+                <Button
+                    type="submit"
+                    form={FORM_ID}
+                    variant="primary"
+                    size="large"
+                    className="w-full"
+                    loading={saveAction.pending}
+                >
+                    저장
+                </Button>
+            </div>
+            <DeleteMenuDialog
+                open={deleteOpen}
+                onClose={() => setDeleteOpen(false)}
+                menu={menu}
+                onDeleted={handleDeleted}
+            />
+        </div>
+    );
+}

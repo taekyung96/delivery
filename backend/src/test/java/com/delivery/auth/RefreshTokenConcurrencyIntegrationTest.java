@@ -68,6 +68,7 @@ class RefreshTokenConcurrencyIntegrationTest {
             jdbcTemplate.update("DELETE FROM tb_user_login_history WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_refresh_token WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_idempotency_key WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
         }
     }

@@ -92,6 +92,7 @@ class PasswordSetupIntegrationTest {
             jdbcTemplate.update("DELETE FROM tb_user_login_history WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_refresh_token WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_idempotency_key WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
         }
     }
@@ -125,7 +126,7 @@ class PasswordSetupIntegrationTest {
     }
 
     private MvcResult registerOwner(Cookie adminAccess, String email, String userName) throws Exception {
-        return mockMvc.perform(post("/api/admin/owners").with(csrf()).cookie(adminAccess)
+        return mockMvc.perform(post("/api/admin/owners").with(csrf()).header("Idempotency-Key", UUID.randomUUID().toString()).cookie(adminAccess)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"%s\",\"userName\":\"%s\"}".formatted(email, userName)))
                 .andReturn();
@@ -262,7 +263,7 @@ class PasswordSetupIntegrationTest {
         String firstToken = extractToken(captor.getValue());
 
         MvcResult reissueResult = mockMvc.perform(
-                        post("/api/admin/owners/" + ownerId + "/password-setup-link").with(csrf()).cookie(adminAccess))
+                        post("/api/admin/owners/" + ownerId + "/password-setup-link").with(csrf()).header("Idempotency-Key", UUID.randomUUID().toString()).cookie(adminAccess))
                 .andReturn();
         assertThat(reissueResult.getResponse().getStatus()).isEqualTo(200);
 
@@ -338,7 +339,7 @@ class PasswordSetupIntegrationTest {
         mockMvc.perform(post("/api/admin/users/" + ownerId + "/suspend").with(csrf()).cookie(adminAccess));
 
         MvcResult result = mockMvc.perform(
-                        post("/api/admin/owners/" + ownerId + "/password-setup-link").with(csrf()).cookie(adminAccess))
+                        post("/api/admin/owners/" + ownerId + "/password-setup-link").with(csrf()).header("Idempotency-Key", UUID.randomUUID().toString()).cookie(adminAccess))
                 .andReturn();
 
         assertThat(result.getResponse().getStatus()).isEqualTo(403);
@@ -353,7 +354,7 @@ class PasswordSetupIntegrationTest {
         createdUserIds.add(customerId);
 
         MvcResult result = mockMvc.perform(
-                        post("/api/admin/owners/" + customerId + "/password-setup-link").with(csrf()).cookie(adminAccess))
+                        post("/api/admin/owners/" + customerId + "/password-setup-link").with(csrf()).header("Idempotency-Key", UUID.randomUUID().toString()).cookie(adminAccess))
                 .andReturn();
 
         assertThat(result.getResponse().getStatus()).isEqualTo(403);

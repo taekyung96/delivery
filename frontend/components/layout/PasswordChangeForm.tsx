@@ -7,8 +7,10 @@ import { Logo } from "@/components/common/Logo";
 import { LogoutButton } from "@/components/layout/LogoutButton";
 import { NoticeBox } from "@/components/common/NoticeBox";
 import { PasswordRuleChecklist } from "@/components/common/PasswordRuleChecklist";
+import { PageLoading } from "@/components/common/PageLoading";
 import { SuccessIcon } from "@/components/common/SuccessIcon";
 import { TextField } from "@/components/common/TextField";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useRoleGuard } from "@/hooks/useRoleGuard";
 import { changePassword } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
@@ -46,15 +48,11 @@ export function PasswordChangeForm({
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-    const [submitting, setSubmitting] = useState(false);
+    const { run, pending } = useAsyncAction();
     const [done, setDone] = useState(false);
 
     if (!user) {
-        return (
-            <p role="status" className="p-6 text-body-sm text-text-secondary">
-                로그인 상태를 확인하고 있어요
-            </p>
-        );
+        return <PageLoading message="로그인 상태를 확인하고 있어요" />;
     }
 
     if (done) {
@@ -95,15 +93,18 @@ export function PasswordChangeForm({
         complexityOk &&
         differsFromCurrent &&
         confirmMatches &&
-        currentPassword.length > 0 &&
-        !submitting;
+        currentPassword.length > 0;
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        setSubmitting(true);
         setFieldErrors({});
         try {
-            await changePassword({ currentPassword, newPassword });
+            const user = await run(() =>
+                changePassword({ currentPassword, newPassword }),
+            );
+            if (!user) {
+                return;
+            }
             setDone(true);
         } catch (e) {
             if (e instanceof ApiError) {
@@ -119,8 +120,6 @@ export function PasswordChangeForm({
                     new: "비밀번호를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요",
                 });
             }
-        } finally {
-            setSubmitting(false);
         }
     }
 
@@ -202,8 +201,13 @@ export function PasswordChangeForm({
                         ]}
                     />
                 </div>
-                <Button type="submit" className="mt-2" disabled={!canSubmit}>
-                    {submitting ? "바꾸는 중" : "비밀번호 바꾸기"}
+                <Button
+                    type="submit"
+                    className="mt-2"
+                    loading={pending}
+                    disabled={!canSubmit}
+                >
+                    비밀번호 바꾸기
                 </Button>
                 <div className="flex justify-center">
                     <LogoutButton variant="link" loginPath={loginPath} />

@@ -5,8 +5,10 @@ import { AuthCard } from "@/components/layout/AuthCard";
 import { Button } from "@/components/common/Button";
 import { Logo } from "@/components/common/Logo";
 import { PasswordRuleChecklist } from "@/components/common/PasswordRuleChecklist";
+import { PageLoading } from "@/components/common/PageLoading";
 import { SuccessIcon } from "@/components/common/SuccessIcon";
 import { TextField } from "@/components/common/TextField";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { completePasswordSetup, fetchPasswordSetupInfo } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { formatHourMinute } from "@/lib/utils/formatDateTime";
@@ -31,7 +33,7 @@ export function PasswordSetupForm({ token }: PasswordSetupFormProps) {
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
     const [serverError, setServerError] = useState<string | null>(null);
-    const [submitting, setSubmitting] = useState(false);
+    const { run, pending } = useAsyncAction();
 
     useEffect(() => {
         let active = true;
@@ -58,14 +60,18 @@ export function PasswordSetupForm({ token }: PasswordSetupFormProps) {
     const complexityOk = satisfiesPasswordComplexity(newPassword);
     const confirmMatches =
         confirmPassword.length > 0 && confirmPassword === newPassword;
-    const canSubmit = complexityOk && confirmMatches && !submitting;
+    const canSubmit = complexityOk && confirmMatches;
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        setSubmitting(true);
         setServerError(null);
         try {
-            await completePasswordSetup({ token, newPassword });
+            const result = await run(() =>
+                completePasswordSetup({ token, newPassword }),
+            );
+            if (!result) {
+                return;
+            }
             setStage("done");
         } catch (e) {
             if (e instanceof ApiError && e.code === "INVALID_SETUP_TOKEN") {
@@ -77,17 +83,13 @@ export function PasswordSetupForm({ token }: PasswordSetupFormProps) {
                     ? e.message
                     : "비밀번호를 정하지 못했어요. 잠시 후 다시 시도해 주세요",
             );
-        } finally {
-            setSubmitting(false);
         }
     }
 
     if (stage === "loading") {
         return (
             <AuthCard>
-                <p role="status" className="text-body-sm text-text-secondary">
-                    확인하고 있어요
-                </p>
+                <PageLoading message="확인하고 있어요" />
             </AuthCard>
         );
     }
@@ -205,8 +207,13 @@ export function PasswordSetupForm({ token }: PasswordSetupFormProps) {
                         ]}
                     />
                 </div>
-                <Button type="submit" className="mt-2" disabled={!canSubmit}>
-                    {submitting ? "정하는 중" : "비밀번호 정하기"}
+                <Button
+                    type="submit"
+                    className="mt-2"
+                    loading={pending}
+                    disabled={!canSubmit}
+                >
+                    비밀번호 정하기
                 </Button>
                 <p className="text-center text-caption text-text-tertiary">
                     이 링크는 {info ? formatHourMinute(info.expiresAt) : ""}

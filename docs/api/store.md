@@ -1,4 +1,4 @@
-# 가게·코드·첨부파일 API
+# 가게·메뉴·코드·첨부파일 API
 
 > 기준: 계획서 `.notes/2026-12-21-owner-store.md`, ADR [0005](../adr/0005-code-management.md)(코드값), [0008](../adr/0008-file-storage.md)(첨부파일). 공통 응답 형태·CSRF·쿠키는 [auth.md](auth.md) §1을 따른다.
 
@@ -35,3 +35,20 @@
 2. 저장 위치 `file.local-path` 아래 `{용도}/{yyyy}/{MM}/{UUID}.jpg` (가게 사진 용도 `store`). 원본 파일명은 암호화해 DB에 둔다.
 3. 교체하면 이전 파일은 `use_yn = 'N'`이 되어 바로 404가 된다. 실제 파일 삭제는 예약 작업 도입 때 만든다.
 4. DB 저장이 실패하면 방금 쓴 파일을 지운다.
+
+## 4. 메뉴 (사장님)
+
+> 계획서 `.notes/2026-12-21-owner-menu.md`. 모두 `OWNER` 권한, 로그인한 사장님 가게의 메뉴만 다룬다.
+
+| 메서드·경로 | 요청 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/owner/menus` | — | `[MenuItem]` — 삭제 제외, 등록순 |
+| `POST /api/owner/menus` | `{ menuName, menuDescription, menuPrice }` + `Idempotency-Key` 헤더(ADR 0021) | `MenuItem` |
+| `PUT /api/owner/menus/{menuId}` | 위와 같음 | `MenuItem` |
+| `PATCH /api/owner/menus/{menuId}/sold-out` | `{ soldOut }` | `MenuItem` |
+| `PUT /api/owner/menus/{menuId}/image` | multipart `file` (가게 사진과 같은 규칙) | `MenuItem` |
+| `DELETE /api/owner/menus/{menuId}` | — | `null` — 숨김 처리(`use_yn = 'N'`), 주문 내역은 남는다 |
+
+- `MenuItem` = `{ menuId, menuName, menuDescription, menuPrice, soldOut, imageUrl }`.
+- 검증: 이름 1~50자, 설명 0~100자(비면 `null`), 가격 0 ~ 1,000,000원. 가게가 없으면 `STORE_NOT_FOUND`, 남의 메뉴·삭제된 메뉴는 `MENU_NOT_FOUND`(404 — 있는지 드러내지 않는다).
+- 메뉴 추가는 멱등 키가 필수다. 같은 키로 다시 오면 처음 응답을 그대로 돌려주고 새로 만들지 않는다. 키가 없으면 `IDEMPOTENCY_KEY_REQUIRED`(400), 처리 중이면 `REQUEST_IN_PROGRESS`(409).

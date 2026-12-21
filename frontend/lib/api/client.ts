@@ -28,6 +28,7 @@ export class ApiError extends Error {
 
 const CSRF_COOKIE = "XSRF-TOKEN";
 const CSRF_HEADER = "X-XSRF-TOKEN";
+const IDEMPOTENCY_HEADER = "Idempotency-Key";
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 /** 401이어도 재발급을 시도하지 않는 경로. 로그인·재발급 자체의 실패는 그대로 돌려준다. */
 const NO_REFRESH_PATHS = [
@@ -180,6 +181,21 @@ function redirectToPasswordChange(): void {
 }
 
 /**
+ * POST 요청에 멱등 키를 붙인다 (ADR 0021). apiFetch 호출 한 번에 키 하나 — 아래 자체 재전송(CSRF·401)도 같은 키를
+ * 보내므로 서버가 같은 요청으로 알아보고 두 번 저장하지 않는다. 서버는 `@Idempotent` API에서만 이 헤더를 본다.
+ */
+function withIdempotencyKey(init?: RequestInit): RequestInit | undefined {
+    if ((init?.method ?? "GET").toUpperCase() !== "POST") {
+        return init;
+    }
+    const headers = new Headers(init?.headers);
+    if (!headers.has(IDEMPOTENCY_HEADER)) {
+        headers.set(IDEMPOTENCY_HEADER, crypto.randomUUID());
+    }
+    return { ...init, headers };
+}
+
+/**
  * 백엔드 API를 호출하고 공통 응답(ApiResponse<T>)에서 data만 꺼내 반환한다.
  * 쿠키를 함께 보내고, 쓰기 요청에는 CSRF 헤더를 붙인다. 401이면 한 번 재발급한 뒤 원래 요청을 다시 보낸다 (ADR 0006).
  * 실패 응답이면 ApiError를 던진다.
@@ -193,6 +209,7 @@ export async function apiFetch<T>(
     options?: { redirectOnUnauthorized?: boolean },
 ): Promise<T> {
     const redirectOnUnauthorized = options?.redirectOnUnauthorized ?? true;
+    init = withIdempotencyKey(init);
     let response = await send(path, init);
 
     // CSRF 쿠키가 서버 토큰과 어긋났으면(쿠키가 아직 없거나 다른 요청과 겹쳐 갱신 전에 보냈을 때) 토큰을 새로 받아 한 번 다시 보낸다
