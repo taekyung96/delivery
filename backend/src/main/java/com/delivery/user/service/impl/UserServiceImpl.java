@@ -5,17 +5,25 @@ import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.util.CryptoUtils;
 import com.delivery.global.util.EmailUtils;
+import com.delivery.global.util.MaskingUtils;
 import com.delivery.global.util.PasswordPolicy;
 import com.delivery.user.entity.UserEntity;
 import com.delivery.user.entity.UserPasswordHistoryEntity;
 import com.delivery.user.entity.UserRole;
 import com.delivery.user.entity.SocialAccountEntity;
 import com.delivery.user.entity.SocialProvider;
+import com.delivery.user.mapper.UserAdminMapper;
 import com.delivery.user.repository.UserPasswordHistoryRepository;
 import com.delivery.user.repository.UserRepository;
 import com.delivery.user.repository.SocialAccountRepository;
 import com.delivery.user.service.UserService;
 import com.delivery.user.vo.OwnerContactVo;
+import com.delivery.user.vo.OwnerDetailVo;
+import com.delivery.user.vo.OwnerListItemResponseVo;
+import com.delivery.user.vo.OwnerListResponseVo;
+import com.delivery.user.vo.OwnerListRowVo;
+import com.delivery.user.vo.OwnerStatus;
+import com.delivery.user.vo.OwnerStatusCountsVo;
 import com.delivery.user.vo.PasswordChangeReason;
 import com.delivery.user.vo.UserAuthStatusVo;
 import com.delivery.user.vo.UserCredentialVo;
@@ -49,10 +57,13 @@ public class UserServiceImpl implements UserService {
     private static final String DEFAULT_SOCIAL_USER_NAME = "손님";
     /** tb_user.user_name 컬럼 최대 길이. */
     private static final int USER_NAME_MAX_LENGTH = 50;
+    /** 사장님 목록 한 페이지 크기 (D6). */
+    private static final int OWNER_PAGE_SIZE = 20;
 
     private final UserRepository userRepository;
     private final SocialAccountRepository socialAccountRepository;
     private final UserPasswordHistoryRepository userPasswordHistoryRepository;
+    private final UserAdminMapper userAdminMapper;
     private final PasswordEncoder passwordEncoder;
     private final CryptoProperties cryptoProperties;
     private final Clock clock;
@@ -254,6 +265,76 @@ public class UserServiceImpl implements UserService {
     public void activate(Long targetUserId) {
         UserEntity target = requireOwner(targetUserId);
         target.activate();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OwnerListResponseVo listOwners(String status, String q, int page) {
+        OwnerStatus parsedStatus = parseOwnerStatus(status);
+        String emailHash = null;
+        String nameLike = null;
+        String trimmedQ = q == null ? "" : q.trim();
+        if (!trimmedQ.isEmpty()) {
+            if (trimmedQ.contains("@")) {
+                emailHash = hashEmail(trimmedQ);
+            } else {
+                nameLike = "%" + escapeLike(trimmedQ) + "%";
+            }
+        }
+        OwnerStatusCountsVo counts = userAdminMapper.countByStatus(emailHash, nameLike);
+        long totalCount = totalCountFor(parsedStatus, counts);
+        int safePage = Math.max(page, 0);
+        List<OwnerListRowVo> rows = userAdminMapper.findOwners(
+                parsedStatus == null ? null : parsedStatus.name(), emailHash, nameLike,
+                safePage * OWNER_PAGE_SIZE, OWNER_PAGE_SIZE);
+        List<OwnerListItemResponseVo> items = rows.stream().map(this::toListItem).toList();
+        int totalPages = (int) ((totalCount + OWNER_PAGE_SIZE - 1) / OWNER_PAGE_SIZE);
+        return new OwnerListResponseVo(items, safePage, totalPages, totalCount, counts);
+    }
+
+    private OwnerStatus parseOwnerStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return null;
+        }
+        try {
+            return OwnerStatus.valueOf(status);
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "상태 값이 올바르지 않아요");
+        }
+    }
+
+    private long totalCountFor(OwnerStatus status, OwnerStatusCountsVo counts) {
+        if (status == null) {
+            return counts.all();
+        }
+        return switch (status) {
+            case ACTIVE -> counts.active();
+            case PENDING -> counts.pending();
+            case SUSPENDED -> counts.suspended();
+        };
+    }
+
+    private OwnerListItemResponseVo toListItem(OwnerListRowVo row) {
+        String email = CryptoUtils.decrypt(row.userEmailEnc(), cryptoProperties.encryptSecretKey());
+        OwnerStatus ownerStatus = OwnerStatus.of(row.userStatus(), row.hasPassword());
+        return new OwnerListItemResponseVo(row.userId(), row.userName(), MaskingUtils.maskEmail(email),
+                row.storeName(), ownerStatus, row.lastLoginAt(), row.createdAt());
+    }
+
+    /** ILIKE 패턴에 쓰일 '%'·'_'를 이스케이프한다 — 검색어에 그대로 들어와도 와일드카드로 해석되지 않게 한다. */
+    private static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OwnerDetailVo findOwnerDetail(Long userId) {
+        UserEntity user = userRepository.findById(userId)
+                .filter(u -> u.getUserRole() == UserRole.OWNER)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        OwnerStatus ownerStatus = OwnerStatus.of(user.getUserStatus(), user.getUserPassword() != null);
+        return new OwnerDetailVo(user.getUserId(), user.getUserName(), user.getUserEmail(), ownerStatus,
+                user.getCreatedAt(), user.getPasswordChangedAt(), user.getLastLoginAt());
     }
 
     /** 정지·정지 해제 대상은 사장님 계정만 허용한다 (A1). */

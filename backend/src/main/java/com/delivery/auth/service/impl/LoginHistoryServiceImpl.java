@@ -4,6 +4,7 @@ import com.delivery.auth.entity.LoginType;
 import com.delivery.auth.entity.UserLoginHistoryEntity;
 import com.delivery.auth.repository.UserLoginHistoryRepository;
 import com.delivery.auth.service.LoginHistoryService;
+import com.delivery.auth.vo.LoginAttemptVo;
 import com.delivery.auth.vo.LoginClientInfo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -67,5 +68,13 @@ public class LoginHistoryServiceImpl implements LoginHistoryService {
                                LoginClientInfo clientInfo, OffsetDateTime at) {
         userLoginHistoryRepository.save(UserLoginHistoryEntity.failure(
                 userId, userEmailHash, loginType, failureReason, clientInfo.clientIp(), clientInfo.userAgent(), at));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LoginAttemptVo> findRecent(Long userId, int limit) {
+        return userLoginHistoryRepository.findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(0, limit)).stream()
+                .map(h -> new LoginAttemptVo(h.getCreatedAt(), h.isSuccess(), h.getFailureReason(), h.getClientIp()))
+                .toList();
     }
 }

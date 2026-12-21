@@ -2,29 +2,42 @@ package com.delivery.user.controller;
 
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.auth.service.AuthService;
+import com.delivery.auth.service.LoginHistoryService;
+import com.delivery.auth.vo.LoginAttemptVo;
 import com.delivery.auth.vo.PasswordSetupTokenVo;
 import com.delivery.global.config.FrontendProperties;
 import com.delivery.global.response.ApiResponse;
+import com.delivery.global.util.MaskingUtils;
 import com.delivery.mail.AppMailProperties;
 import com.delivery.mail.service.MailService;
+import com.delivery.store.service.StoreService;
+import com.delivery.store.vo.StoreDetailResponseVo;
 import com.delivery.user.service.UserService;
 import com.delivery.user.vo.OwnerContactVo;
+import com.delivery.user.vo.OwnerDetailResponseVo;
+import com.delivery.user.vo.OwnerDetailVo;
+import com.delivery.user.vo.OwnerListResponseVo;
+import com.delivery.user.vo.OwnerLoginAttemptResponseVo;
 import com.delivery.user.vo.OwnerPasswordSetupLinkResponseVo;
 import com.delivery.user.vo.OwnerRegisterRequestVo;
 import com.delivery.user.vo.OwnerRegisterResponseVo;
+import com.delivery.user.vo.OwnerStoreSummaryVo;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -42,13 +55,50 @@ public class UserAdminApiController {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.of("Asia/Seoul"));
     private static final String OWNER_PASSWORD_SETUP_TEMPLATE_CODE = "OWNER_PASSWORD_SETUP";
     private static final String PASSWORD_SETUP_PATH = "/owner/password/setup?token=";
+    /** 상세 화면에 보여줄 최근 로그인 기록 건수. */
+    private static final int RECENT_LOGIN_LIMIT = 10;
 
     private final UserService userService;
     private final AuthService authService;
     private final MailService mailService;
+    private final StoreService storeService;
+    private final LoginHistoryService loginHistoryService;
     private final FrontendProperties frontendProperties;
     private final AppMailProperties appMailProperties;
     private final Clock clock;
+
+    /** 사장님 목록. status 없으면 전체, q에 '@'가 있으면 이메일 정확 검색, 아니면 이름 부분 검색 (D1·D2·D6). */
+    @GetMapping("/owners")
+    public ApiResponse<OwnerListResponseVo> listOwners(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page) {
+        return ApiResponse.success(userService.listOwners(status, q, page));
+    }
+
+    /** 사장님 상세. 가게·최근 로그인 기록을 함께 담는다. 사장님이 아니거나 없으면 NOT_FOUND. */
+    @GetMapping("/owners/{userId}")
+    public ApiResponse<OwnerDetailResponseVo> getOwnerDetail(@PathVariable Long userId) {
+        OwnerDetailVo owner = userService.findOwnerDetail(userId);
+        OwnerStoreSummaryVo store = storeService.findMyStore(userId).map(this::toStoreSummary).orElse(null);
+        List<OwnerLoginAttemptResponseVo> recentLogins = loginHistoryService
+                .findRecent(userId, RECENT_LOGIN_LIMIT).stream()
+                .map(this::toLoginAttemptResponse)
+                .toList();
+        return ApiResponse.success(new OwnerDetailResponseVo(owner.userId(), owner.userName(), owner.userEmail(),
+                owner.ownerStatus(), owner.createdAt(), owner.passwordChangedAt(), owner.lastLoginAt(), store,
+                recentLogins));
+    }
+
+    private OwnerStoreSummaryVo toStoreSummary(StoreDetailResponseVo store) {
+        return new OwnerStoreSummaryVo(store.storeName(), store.categoryCode(), store.open(),
+                store.minOrderAmount(), store.deliveryFee());
+    }
+
+    private OwnerLoginAttemptResponseVo toLoginAttemptResponse(LoginAttemptVo attempt) {
+        return new OwnerLoginAttemptResponseVo(attempt.loginAt(), attempt.success(), attempt.failureReason(),
+                MaskingUtils.maskIp(attempt.clientIp()));
+    }
 
     /** 사장님 계정을 비밀번호 없이 만들고 설정 링크를 메일로 보낸다 (D4·S6). */
     @PostMapping("/owners")

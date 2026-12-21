@@ -1,31 +1,41 @@
 "use client";
 
-import { useEffect, useRef, type RefObject } from "react";
-import { OwnerSidebarContent } from "@/components/layout/OwnerSidebarContent";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { AppSidebarContent } from "@/components/layout/AppSidebarContent";
+import type { AppMenuItem } from "@/lib/utils/menu";
 
-interface OwnerMobileDrawerProps {
+interface AppMobileDrawerProps {
     open: boolean;
     onClose: () => void;
     /** 닫힐 때 포커스를 돌려줄 메뉴 버튼 */
     menuButtonRef: RefObject<HTMLButtonElement | null>;
-    userName: string;
+    menu: AppMenuItem[];
     pathname: string;
-    loginPath: string;
+    subtitle: string;
+    bottomSlot: ReactNode;
+    navLabel: string;
+    /** 서랍 dialog의 id(`AppMobileTopBar`의 aria-controls와 맞춘다)와 aria-label. */
+    drawerId: string;
+    drawerLabel: string;
 }
 
 /**
- * 모바일(768px 미만) 서랍식 사이드바. 오버레이 클릭·Esc·메뉴 이동·경로 변경으로 닫힌다.
+ * 역할 공용 모바일(768px 미만) 서랍식 사이드바 (D7). 오버레이 클릭·Esc·메뉴 이동·경로 변경으로 닫힌다.
  * 열리면 닫기 버튼에 포커스를 주고, 닫히면 메뉴 버튼으로 포커스를 돌려준다.
  * 열려 있는 동안 배경(본문) 스크롤을 막는다.
  */
-export function OwnerMobileDrawer({
+export function AppMobileDrawer({
     open,
     onClose,
     menuButtonRef,
-    userName,
+    menu,
     pathname,
-    loginPath,
-}: OwnerMobileDrawerProps) {
+    subtitle,
+    bottomSlot,
+    navLabel,
+    drawerId,
+    drawerLabel,
+}: AppMobileDrawerProps) {
     const closeButtonRef = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
@@ -67,16 +77,18 @@ export function OwnerMobileDrawer({
                 className="fixed inset-0 z-40 bg-overlay"
             />
             <div
-                id="owner-mobile-drawer"
+                id={drawerId}
                 role="dialog"
                 aria-modal="true"
-                aria-label="사장님 메뉴"
+                aria-label={drawerLabel}
                 className="fixed inset-y-0 left-0 z-50 flex w-70 flex-col gap-1 bg-bg-subtle px-3 pt-3 pb-5"
             >
-                <OwnerSidebarContent
-                    userName={userName}
+                <AppSidebarContent
+                    menu={menu}
                     pathname={pathname}
-                    loginPath={loginPath}
+                    subtitle={subtitle}
+                    bottomSlot={bottomSlot}
+                    navLabel={navLabel}
                     onNavigate={onClose}
                     headerEnd={
                         <button

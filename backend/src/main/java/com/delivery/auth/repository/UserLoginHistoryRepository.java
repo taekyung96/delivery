@@ -62,4 +62,7 @@ public interface UserLoginHistoryRepository extends JpaRepository<UserLoginHisto
     long countByUserIdAndFailureReasonSince(@Param("userId") Long userId,
                                              @Param("failureReason") String failureReason,
                                              @Param("since") OffsetDateTime since);
+
+    /** userId의 로그인 시도를 최신순으로. 운영자 상세 화면(D4)이 {@code Pageable}로 건수를 제한해 부른다. */
+    List<UserLoginHistoryEntity> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
 }
