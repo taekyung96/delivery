@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Badge } from "@/components/common/Badge";
 import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
-import { Spinner } from "@/components/common/Spinner";
+import { PageLoading } from "@/components/common/PageLoading";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
@@ -169,13 +169,7 @@ export function OwnerDetailView({ userId }: { userId: number }) {
     if (loading) {
         return (
             <PageBody>
-                <p
-                    role="status"
-                    className="flex items-center gap-2 text-body-sm text-text-secondary"
-                >
-                    <Spinner size="sm" />
-                    불러오는 중이에요
-                </p>
+                <PageLoading message="불러오는 중이에요" />
             </PageBody>
         );
     }
@@ -201,12 +195,25 @@ export function OwnerDetailView({ userId }: { userId: number }) {
         <PageBody>
             <div className="flex flex-col gap-4">
                 {/* 모바일은 위쪽 바가 뒤로가기·이름·배지를 대신 보여준다(useMobileTopBar) — 중복 표시 안 함 */}
-                <div className="hidden flex-col gap-1 md:flex">
+                {/* 뒤로가기와 제목 사이를 띄워 위계를 나눈다 (시안 2026-12-21 사용자 피드백) */}
+                <div className="hidden flex-col gap-3 md:flex">
                     <Link
                         href="/admin/owners"
-                        className="inline-flex min-h-6 items-center gap-1 text-label text-text-secondary"
+                        className="-ml-2 inline-flex min-h-9 items-center gap-1 self-start rounded-md pr-3 pl-1 text-label font-medium text-text-secondary hover:bg-bg-muted hover:text-text-primary"
                     >
-                        ← 사장님 관리
+                        <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            className="size-5"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <path d="M15 5l-7 7 7 7" />
+                        </svg>
+                        사장님 관리
                     </Link>
                     <h1 className="flex items-center gap-2 text-title-3 font-bold text-text-primary">
                         {owner.userName}

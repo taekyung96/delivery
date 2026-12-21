@@ -7,7 +7,7 @@ import { Logo } from "@/components/common/Logo";
 import { LogoutButton } from "@/components/layout/LogoutButton";
 import { NoticeBox } from "@/components/common/NoticeBox";
 import { PasswordRuleChecklist } from "@/components/common/PasswordRuleChecklist";
-import { Spinner } from "@/components/common/Spinner";
+import { PageLoading } from "@/components/common/PageLoading";
 import { SuccessIcon } from "@/components/common/SuccessIcon";
 import { TextField } from "@/components/common/TextField";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
@@ -52,15 +52,7 @@ export function PasswordChangeForm({
     const [done, setDone] = useState(false);
 
     if (!user) {
-        return (
-            <p
-                role="status"
-                className="flex items-center gap-2 p-6 text-body-sm text-text-secondary"
-            >
-                <Spinner size="sm" />
-                로그인 상태를 확인하고 있어요
-            </p>
-        );
+        return <PageLoading message="로그인 상태를 확인하고 있어요" />;
     }
 
     if (done) {

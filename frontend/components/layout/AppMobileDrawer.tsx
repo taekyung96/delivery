@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import type { LogoSize } from "@/components/common/Logo";
 import { AppSidebarContent } from "@/components/layout/AppSidebarContent";
 import type { AppMenuItem } from "@/lib/utils/menu";
 
@@ -11,7 +12,9 @@ interface AppMobileDrawerProps {
     menuButtonRef: RefObject<HTMLButtonElement | null>;
     menu: AppMenuItem[];
     pathname: string;
-    subtitle: string;
+    subtitle?: string;
+    /** 로고 크기 — `AppSidebarContent`와 같다. */
+    logoSize?: LogoSize;
     bottomSlot: ReactNode;
     navLabel: string;
     /** 서랍 dialog의 id(`AppMobileTopBar`의 aria-controls와 맞춘다)와 aria-label. */
@@ -31,6 +34,7 @@ export function AppMobileDrawer({
     menu,
     pathname,
     subtitle,
+    logoSize,
     bottomSlot,
     navLabel,
     drawerId,
@@ -87,6 +91,7 @@ export function AppMobileDrawer({
                     menu={menu}
                     pathname={pathname}
                     subtitle={subtitle}
+                    logoSize={logoSize}
                     bottomSlot={bottomSlot}
                     navLabel={navLabel}
                     onNavigate={onClose}

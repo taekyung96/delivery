@@ -5,7 +5,7 @@ import { AuthCard } from "@/components/layout/AuthCard";
 import { Button } from "@/components/common/Button";
 import { Logo } from "@/components/common/Logo";
 import { PasswordRuleChecklist } from "@/components/common/PasswordRuleChecklist";
-import { Spinner } from "@/components/common/Spinner";
+import { PageLoading } from "@/components/common/PageLoading";
 import { SuccessIcon } from "@/components/common/SuccessIcon";
 import { TextField } from "@/components/common/TextField";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
@@ -89,13 +89,7 @@ export function PasswordSetupForm({ token }: PasswordSetupFormProps) {
     if (stage === "loading") {
         return (
             <AuthCard>
-                <p
-                    role="status"
-                    className="flex items-center gap-2 text-body-sm text-text-secondary"
-                >
-                    <Spinner size="sm" />
-                    확인하고 있어요
-                </p>
+                <PageLoading message="확인하고 있어요" />
             </AuthCard>
         );
     }

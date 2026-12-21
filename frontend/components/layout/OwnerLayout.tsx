@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
-import { Spinner } from "@/components/common/Spinner";
+import { PageLoading } from "@/components/common/PageLoading";
 import { AppMobileDrawer } from "@/components/layout/AppMobileDrawer";
 import { AppMobileTopBar } from "@/components/layout/AppMobileTopBar";
 import { AppSidebarContent } from "@/components/layout/AppSidebarContent";
@@ -38,15 +38,7 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
 
     // 비밀번호를 먼저 바꿔야 하는 계정은 usePasswordChangeGuard가 이동시키는 동안 (main) 화면을 그리지 않는다
     if (!user || user.passwordChangeReason) {
-        return (
-            <p
-                role="status"
-                className="flex items-center gap-2 p-6 text-body-sm text-text-secondary"
-            >
-                <Spinner size="sm" />
-                로그인 상태를 확인하고 있어요
-            </p>
-        );
+        return <PageLoading message="로그인 상태를 확인하고 있어요" />;
     }
 
     const subtitle = `사장님 · ${user.userName}`;

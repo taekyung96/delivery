@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { Chip } from "@/components/common/Chip";
-import { Spinner } from "@/components/common/Spinner";
+import { PageLoading } from "@/components/common/PageLoading";
 import { FIELD_CLASS } from "@/components/common/TextField";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
@@ -181,15 +181,7 @@ export function OwnersPage() {
                             {error}
                         </p>
                     )}
-                    {loading && (
-                        <p
-                            role="status"
-                            className="flex items-center gap-2 text-body-sm text-text-secondary"
-                        >
-                            <Spinner size="sm" />
-                            불러오는 중이에요
-                        </p>
-                    )}
+                    {loading && <PageLoading message="불러오는 중이에요" />}
                     {!loading && result && result.items.length === 0 && (
                         <p className="text-body-sm text-text-secondary">
                             조건에 맞는 사장님이 없어요.

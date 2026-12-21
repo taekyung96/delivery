@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Logo } from "@/components/common/Logo";
+import { Logo, type LogoSize } from "@/components/common/Logo";
 import {
     isMenuActive,
     type AppMenuIcon,
@@ -20,8 +20,10 @@ const MENU_ICON_PATHS: Record<AppMenuIcon, string[]> = {
 interface AppSidebarContentProps {
     menu: AppMenuItem[];
     pathname: string;
-    /** 로고 아래에 보여줄 한 줄(예: "사장님 · 김민준", "운영자"). */
-    subtitle: string;
+    /** 로고 아래에 보여줄 한 줄(예: "사장님 · 김민준"). 비우면 그리지 않는다(운영자 — 계정 카드가 대신 보여준다). */
+    subtitle?: string;
+    /** 로고 크기. 기본 small(사장님 시안), 운영자는 title(시안 2026-12-21). */
+    logoSize?: LogoSize;
     /** 메뉴 아래 영역. 기본은 로그아웃 버튼만이지만, 운영자처럼 계정 표시를 함께 보여줄 때 커스텀한다. */
     bottomSlot: ReactNode;
     /** 메뉴 nav의 aria-label (예: "사장님 메뉴", "운영자 메뉴"). */
@@ -41,6 +43,7 @@ export function AppSidebarContent({
     menu,
     pathname,
     subtitle,
+    logoSize = "small",
     bottomSlot,
     navLabel,
     onNavigate,
@@ -50,10 +53,14 @@ export function AppSidebarContent({
         <>
             <div className="flex flex-col gap-1 px-3 pt-1 pb-5">
                 <div className="flex items-center justify-between">
-                    <Logo size="small" />
+                    <Logo size={logoSize} />
                     {headerEnd}
                 </div>
-                <p className="text-caption text-text-tertiary">{subtitle}</p>
+                {subtitle && (
+                    <p className="text-caption text-text-tertiary">
+                        {subtitle}
+                    </p>
+                )}
             </div>
             <nav aria-label={navLabel} className="flex flex-col gap-1">
                 {menu.map((item) => {

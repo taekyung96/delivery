@@ -6,6 +6,7 @@ import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
 import { PictureFrame } from "@/components/common/PictureFrame";
 import { SelectField } from "@/components/common/SelectField";
+import { PageLoading } from "@/components/common/PageLoading";
 import { Spinner } from "@/components/common/Spinner";
 import { Switch } from "@/components/common/Switch";
 import { TextField } from "@/components/common/TextField";
@@ -236,13 +237,7 @@ export function StoreForm() {
             <>
                 <PageHeader title="가게 관리" />
                 <PageBody>
-                    <p
-                        role="status"
-                        className="flex items-center gap-2 text-body-sm text-text-secondary"
-                    >
-                        <Spinner size="sm" />
-                        불러오는 중이에요
-                    </p>
+                    <PageLoading message="불러오는 중이에요" />
                 </PageBody>
             </>
         );

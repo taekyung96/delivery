@@ -2,11 +2,11 @@
 
 import { usePathname } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
-import { Spinner } from "@/components/common/Spinner";
+import { PageLoading } from "@/components/common/PageLoading";
+import { AccountCard } from "@/components/layout/AccountCard";
 import { AppMobileDrawer } from "@/components/layout/AppMobileDrawer";
 import { AppMobileTopBar } from "@/components/layout/AppMobileTopBar";
 import { AppSidebarContent } from "@/components/layout/AppSidebarContent";
-import { LogoutButton } from "@/components/layout/LogoutButton";
 import { MobileTopBarProvider } from "@/components/layout/MobileTopBarContext";
 import { usePasswordChangeGuard } from "@/hooks/usePasswordChangeGuard";
 import { useRoleGuard } from "@/hooks/useRoleGuard";
@@ -36,24 +36,16 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
     // 비밀번호를 먼저 바꿔야 하는 계정은 usePasswordChangeGuard가 이동시키는 동안 (main) 화면을 그리지 않는다
     if (!user || user.passwordChangeReason) {
-        return (
-            <p
-                role="status"
-                className="flex items-center gap-2 p-6 text-body-sm text-text-secondary"
-            >
-                <Spinner size="sm" />
-                로그인 상태를 확인하고 있어요
-            </p>
-        );
+        return <PageLoading message="로그인 상태를 확인하고 있어요" />;
     }
 
-    // 운영자는 사장님과 달리 로고 아래 이름 없이 "운영자"만 보여주고, 메뉴 아래에 "운영자 · 로그아웃"을
-    // 구분선과 함께 보여준다 (시안 aRule).
+    // 로고 아래 부제 없이, 메뉴 아래 계정 카드에 이름·역할·로그아웃을 보여준다 (시안 aRule·aState, 2026-12-21)
     const bottomSlot = (
-        <div className="flex items-center justify-between gap-2 border-t border-border-default px-3 py-3">
-            <span className="text-label text-text-secondary">운영자</span>
-            <LogoutButton variant="text" loginPath={LOGIN_PATH.ADMIN} />
-        </div>
+        <AccountCard
+            userName={user.userName}
+            roleLabel="운영자 계정"
+            loginPath={LOGIN_PATH.ADMIN}
+        />
     );
 
     return (
@@ -72,7 +64,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                     menuButtonRef={menuButtonRef}
                     menu={ADMIN_MENU}
                     pathname={pathname}
-                    subtitle="운영자"
+                    logoSize="title"
                     bottomSlot={bottomSlot}
                     navLabel="운영자 메뉴"
                     drawerId={DRAWER_ID}
@@ -83,7 +75,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                     <AppSidebarContent
                         menu={ADMIN_MENU}
                         pathname={pathname}
-                        subtitle="운영자"
+                        logoSize="title"
                         bottomSlot={bottomSlot}
                         navLabel="운영자 메뉴"
                     />
