@@ -1,0 +1,396 @@
+package com.delivery.menu;
+
+import com.delivery.auth.jwt.JwtProvider;
+import com.delivery.store.service.StoreService;
+import com.delivery.store.vo.StoreSaveRequestVo;
+import com.delivery.support.TestTags;
+import com.delivery.user.entity.SocialProvider;
+import com.delivery.user.entity.UserRole;
+import com.delivery.user.service.UserService;
+import com.delivery.user.vo.OwnerRegisterResponseVo;
+import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 사장님 메뉴 관리 API(계획서 §3)를 실제 DB·보안 설정으로 확인한다. 업로드 파일은 임시 폴더에 저장한다.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Tag(TestTags.INTEGRATION)
+class MenuOwnerApiIntegrationTest {
+
+    @DynamicPropertySource
+    static void fileProperties(DynamicPropertyRegistry registry) {
+        registry.add("file.local-path",
+                () -> System.getProperty("java.io.tmpdir") + "/delivery-test-upload-" + UUID.randomUUID());
+    }
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private UserService userService;
+
+    @Autowired
+    private StoreService storeService;
+
+    @Autowired
+    private JwtProvider jwtProvider;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    private final List<Long> createdUserIds = new ArrayList<>();
+
+    @AfterEach
+    void cleanUp() {
+        for (Long userId : createdUserIds) {
+            // tb_menu → tb_store → tb_attach_file_group 순서로 FK가 걸려 있어, 그룹 ID를 먼저 받아 두고
+            // 참조하는 쪽(메뉴·가게)부터 지운 다음 그룹(참조되는 쪽)을 지운다
+            List<Long> storeIds = jdbcTemplate.queryForList(
+                    "SELECT store_id FROM tb_store WHERE owner_user_id = ?", Long.class, userId);
+            List<Long> groupIds = new ArrayList<>(jdbcTemplate.queryForList(
+                    "SELECT image_attach_file_group_id FROM tb_store "
+                            + "WHERE owner_user_id = ? AND image_attach_file_group_id IS NOT NULL",
+                    Long.class, userId));
+            for (Long storeId : storeIds) {
+                groupIds.addAll(jdbcTemplate.queryForList(
+                        "SELECT image_attach_file_group_id FROM tb_menu "
+                                + "WHERE store_id = ? AND image_attach_file_group_id IS NOT NULL",
+                        Long.class, storeId));
+                jdbcTemplate.update("DELETE FROM tb_menu WHERE store_id = ?", storeId);
+            }
+            for (Long groupId : groupIds) {
+                jdbcTemplate.update("DELETE FROM tb_attach_file WHERE attach_file_group_id = ?", groupId);
+            }
+            jdbcTemplate.update("DELETE FROM tb_store WHERE owner_user_id = ?", userId);
+            for (Long groupId : groupIds) {
+                jdbcTemplate.update("DELETE FROM tb_attach_file_group WHERE attach_file_group_id = ?", groupId);
+            }
+            jdbcTemplate.update("DELETE FROM tb_social_account WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
+        }
+    }
+
+    private Long createOwner() {
+        String email = "menu-owner-" + UUID.randomUUID() + "@test.com";
+        OwnerRegisterResponseVo response = userService.createOwnerWithPassword(email, "OwnerPass1!", "사장님");
+        createdUserIds.add(response.userId());
+        return response.userId();
+    }
+
+    /** 사장님 가게를 바로 만들어 둔다(서비스 직접 호출 — API 호출로 매번 만들면 테스트가 느려진다). */
+    private void createStoreFor(Long ownerUserId) {
+        storeService.saveMyStore(ownerUserId,
+                new StoreSaveRequestVo("가게", "CHICKEN", 0L, 0L));
+    }
+
+    private Cookie loginOwner(Long userId) {
+        return accessCookieFor(userId, UserRole.OWNER);
+    }
+
+    private Cookie accessCookieFor(Long userId, UserRole role) {
+        return new Cookie("ACCESS_TOKEN", jwtProvider.createAccessToken(userId, role, false));
+    }
+
+    private Long createOwnerWithStore() {
+        Long ownerId = createOwner();
+        createStoreFor(ownerId);
+        return ownerId;
+    }
+
+    private byte[] jpegBytes(Color color, int width, int height) throws Exception {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setColor(color);
+        g.fillRect(0, 0, width, height);
+        g.dispose();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(image, "jpg", out);
+        return out.toByteArray();
+    }
+
+    private byte[] pngBytes(Color color, int width, int height) throws Exception {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setColor(color);
+        g.fillRect(0, 0, width, height);
+        g.dispose();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", out);
+        return out.toByteArray();
+    }
+
+    private Long createMenu(Cookie access, String name) throws Exception {
+        String body = """
+                {"menuName":"%s","menuDescription":"설명","menuPrice":9000}""".formatted(name);
+        MvcResult result = mockMvc.perform(post("/api/owner/menus").with(csrf()).cookie(access)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andReturn();
+        Number menuId = (Number) JsonPath.read(result.getResponse().getContentAsString(), "$.data.menuId");
+        return menuId.longValue();
+    }
+
+    @Test
+    void getMyMenus_noStore_returnsStoreNotFound() throws Exception {
+        Cookie access = loginOwner(createOwner());
+
+        mockMvc.perform(get("/api/owner/menus").cookie(access))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("STORE_NOT_FOUND"));
+    }
+
+    @Test
+    void createMenu_noStore_returnsStoreNotFound() throws Exception {
+        Cookie access = loginOwner(createOwner());
+
+        mockMvc.perform(post("/api/owner/menus").with(csrf()).cookie(access)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"menuName":"후라이드","menuDescription":null,"menuPrice":15000}"""))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("STORE_NOT_FOUND"));
+    }
+
+    @Test
+    void createMenu_thenAppearsInList_orderedByMenuId() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+
+        Long firstId = createMenu(access, "후라이드");
+        Long secondId = createMenu(access, "양념치킨");
+
+        mockMvc.perform(get("/api/owner/menus").cookie(access))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].menuId").value(firstId.intValue()))
+                .andExpect(jsonPath("$.data[0].menuName").value("후라이드"))
+                .andExpect(jsonPath("$.data[0].soldOut").value(false))
+                .andExpect(jsonPath("$.data[1].menuId").value(secondId.intValue()));
+    }
+
+    @Test
+    void updateMenu_changesInfo() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+        Long menuId = createMenu(access, "후라이드");
+
+        mockMvc.perform(put("/api/owner/menus/" + menuId).with(csrf()).cookie(access)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"menuName":"후라이드 반마리","menuDescription":"바삭해요","menuPrice":12000}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.menuName").value("후라이드 반마리"))
+                .andExpect(jsonPath("$.data.menuDescription").value("바삭해요"))
+                .andExpect(jsonPath("$.data.menuPrice").value(12000));
+    }
+
+    @Test
+    void changeSoldOut_immediatelyReflectedInList() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+        Long menuId = createMenu(access, "후라이드");
+
+        mockMvc.perform(patch("/api/owner/menus/" + menuId + "/sold-out").with(csrf()).cookie(access)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"soldOut\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.soldOut").value(true));
+
+        mockMvc.perform(get("/api/owner/menus").cookie(access))
+                .andExpect(jsonPath("$.data[0].soldOut").value(true));
+    }
+
+    @Test
+    void deleteMenu_excludedFromList() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+        Long menuId = createMenu(access, "후라이드");
+
+        mockMvc.perform(delete("/api/owner/menus/" + menuId).with(csrf()).cookie(access))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").doesNotExist());
+
+        mockMvc.perform(get("/api/owner/menus").cookie(access))
+                .andExpect(jsonPath("$.data.length()").value(0));
+    }
+
+    @Test
+    void otherOwnersMenu_update_returnsMenuNotFound() throws Exception {
+        Cookie owner1Access = loginOwner(createOwnerWithStore());
+        Long menuId = createMenu(owner1Access, "후라이드");
+        Cookie owner2Access = loginOwner(createOwnerWithStore());
+
+        mockMvc.perform(put("/api/owner/menus/" + menuId).with(csrf()).cookie(owner2Access)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"menuName":"가로채기","menuDescription":null,"menuPrice":1000}"""))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("MENU_NOT_FOUND"));
+    }
+
+    @Test
+    void otherOwnersMenu_delete_returnsMenuNotFound() throws Exception {
+        Cookie owner1Access = loginOwner(createOwnerWithStore());
+        Long menuId = createMenu(owner1Access, "후라이드");
+        Cookie owner2Access = loginOwner(createOwnerWithStore());
+
+        mockMvc.perform(delete("/api/owner/menus/" + menuId).with(csrf()).cookie(owner2Access))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("MENU_NOT_FOUND"));
+    }
+
+    @Test
+    void otherOwnersMenu_image_returnsMenuNotFound() throws Exception {
+        Cookie owner1Access = loginOwner(createOwnerWithStore());
+        Long menuId = createMenu(owner1Access, "후라이드");
+        Cookie owner2Access = loginOwner(createOwnerWithStore());
+        MockMultipartFile image = new MockMultipartFile("file", "menu.jpg", "image/jpeg",
+                jpegBytes(Color.RED, 100, 100));
+
+        mockMvc.perform(multipart(HttpMethod.PUT, "/api/owner/menus/" + menuId + "/image")
+                        .file(image).with(csrf()).cookie(owner2Access))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("MENU_NOT_FOUND"));
+    }
+
+    @Test
+    void createMenu_blankName_rejected() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+
+        mockMvc.perform(post("/api/owner/menus").with(csrf()).cookie(access)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"menuName":"  ","menuDescription":null,"menuPrice":1000}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+    }
+
+    @Test
+    void createMenu_descriptionOverLength_rejected() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+        String longDescription = "가".repeat(101);
+
+        mockMvc.perform(post("/api/owner/menus").with(csrf()).cookie(access)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"menuName":"후라이드","menuDescription":"%s","menuPrice":1000}"""
+                                .formatted(longDescription)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+    }
+
+    @Test
+    void createMenu_priceOverRange_rejected() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+
+        mockMvc.perform(post("/api/owner/menus").with(csrf()).cookie(access)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"menuName":"후라이드","menuDescription":null,"menuPrice":1000001}"""))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void changeImage_uploadsThenServes_oldImageBecomes404AfterReplace() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+        Long menuId = createMenu(access, "후라이드");
+
+        MockMultipartFile firstImage = new MockMultipartFile("file", "menu.jpg", "image/jpeg",
+                jpegBytes(Color.RED, 100, 100));
+        MvcResult first = mockMvc.perform(multipart(HttpMethod.PUT, "/api/owner/menus/" + menuId + "/image")
+                        .file(firstImage).with(csrf()).cookie(access))
+                .andExpect(status().isOk())
+                .andReturn();
+        String firstImageUrl = JsonPath.read(first.getResponse().getContentAsString(), "$.data.imageUrl");
+        assertThat(firstImageUrl).startsWith("/api/files/");
+        mockMvc.perform(get(firstImageUrl)).andExpect(status().isOk());
+
+        MockMultipartFile secondImage = new MockMultipartFile("file", "menu2.png", "image/png",
+                pngBytes(Color.BLUE, 200, 200));
+        MvcResult second = mockMvc.perform(multipart(HttpMethod.PUT, "/api/owner/menus/" + menuId + "/image")
+                        .file(secondImage).with(csrf()).cookie(access))
+                .andExpect(status().isOk())
+                .andReturn();
+        String secondImageUrl = JsonPath.read(second.getResponse().getContentAsString(), "$.data.imageUrl");
+        assertThat(secondImageUrl).isNotEqualTo(firstImageUrl);
+
+        mockMvc.perform(get(firstImageUrl)).andExpect(status().isNotFound());
+        mockMvc.perform(get(secondImageUrl)).andExpect(status().isOk());
+    }
+
+    @Test
+    void changeImage_fakeFileRenamedToJpg_rejected() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+        Long menuId = createMenu(access, "후라이드");
+        MockMultipartFile fake = new MockMultipartFile("file", "fake.jpg", "image/jpeg",
+                "가짜 이미지".getBytes(StandardCharsets.UTF_8));
+
+        mockMvc.perform(multipart(HttpMethod.PUT, "/api/owner/menus/" + menuId + "/image")
+                        .file(fake).with(csrf()).cookie(access))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_FILE_TYPE"));
+    }
+
+    @Test
+    void customer_cannotAccessOwnerMenuApi() throws Exception {
+        Long customerId = userService.registerSocialCustomer(SocialProvider.KAKAO, "kakao-" + UUID.randomUUID(),
+                "손님");
+        createdUserIds.add(customerId);
+        Cookie access = accessCookieFor(customerId, UserRole.CUSTOMER);
+
+        mockMvc.perform(get("/api/owner/menus").cookie(access))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void admin_cannotAccessOwnerMenuApi() throws Exception {
+        String email = "menu-admin-" + UUID.randomUUID() + "@test.com";
+        userService.createAdminIfAbsent(email, "AdminPass1!");
+        Long adminId = jdbcTemplate.queryForObject(
+                "SELECT user_id FROM tb_user WHERE user_email_hash = ?", Long.class, userService.hashEmail(email));
+        createdUserIds.add(adminId);
+        Cookie access = accessCookieFor(adminId, UserRole.ADMIN);
+
+        mockMvc.perform(get("/api/owner/menus").cookie(access))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anonymous_cannotAccessOwnerMenuApi() throws Exception {
+        mockMvc.perform(get("/api/owner/menus"))
+                .andExpect(status().isUnauthorized());
+    }
+}

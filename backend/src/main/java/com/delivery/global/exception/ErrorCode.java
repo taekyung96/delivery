@@ -25,6 +25,7 @@ public enum ErrorCode {
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 등록된 이메일이에요"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없어요"),
     STORE_NOT_FOUND(HttpStatus.NOT_FOUND, "가게 정보를 먼저 저장해 주세요"),
+    MENU_NOT_FOUND(HttpStatus.NOT_FOUND, "메뉴를 찾을 수 없어요"),
     INVALID_FILE_TYPE(HttpStatus.BAD_REQUEST, "jpg·png·webp 사진만 올릴 수 있어요"),
     FILE_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "5MB 이하 사진만 올릴 수 있어요"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했어요");
