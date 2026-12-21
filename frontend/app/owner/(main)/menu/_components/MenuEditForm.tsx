@@ -156,14 +156,15 @@ export function MenuEditForm({
             noValidate
             className="flex flex-col gap-4"
         >
-            <div className="flex items-center gap-4">
+            <div className="flex min-w-0 items-center gap-4">
                 <PictureFrame
                     src={menu?.imageUrl}
                     alt={menu ? `${menu.menuName} 사진` : "메뉴 사진"}
                     placeholderLabel="메뉴 사진"
-                    className="aspect-square w-24 shrink-0 rounded-xl"
+                    shape="square"
+                    className="size-24 shrink-0"
                 />
-                <div className="flex flex-col gap-2">
+                <div className="flex min-w-0 flex-col gap-2">
                     <label
                         htmlFor={photoInputId}
                         aria-disabled={!menu || photoAction.pending}
@@ -223,6 +224,7 @@ export function MenuEditForm({
                     checked={menu?.soldOut ?? false}
                     onChange={handleSoldOutToggle}
                     label="품절"
+                    tone="danger"
                     disabled={!menu || soldOutAction.pending}
                 />
             </div>

@@ -49,7 +49,8 @@ export function MenuList({
                                 src={menu.imageUrl}
                                 alt={`${menu.menuName} 사진`}
                                 placeholderLabel=""
-                                className="aspect-square size-14 shrink-0 rounded-md"
+                                shape="square"
+                                className="size-14 shrink-0"
                             />
                             <div className="flex min-w-0 flex-col">
                                 <span className="truncate text-body-sm font-bold text-text-primary">
@@ -70,6 +71,7 @@ export function MenuList({
                                 checked={menu.soldOut}
                                 onChange={(next) => onSoldOutChange(menu, next)}
                                 label={`${menu.menuName} 품절`}
+                                tone="danger"
                                 disabled={soldOutPendingId === menu.menuId}
                             />
                         </div>

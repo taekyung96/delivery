@@ -260,8 +260,13 @@ export function MenuPageView() {
                                             selectedMenu?.menuId ?? null
                                         }
                                         onSelect={(menu) =>
+                                            // 모바일은 패널이 안 보이므로 별도 수정 화면으로, 태블릿·PC는 패널 선택(쿼리)으로 보낸다 (D8)
                                             router.push(
-                                                `/owner/menu?menuId=${menu.menuId}`,
+                                                window.matchMedia(
+                                                    "(min-width: 768px)",
+                                                ).matches
+                                                    ? `/owner/menu?menuId=${menu.menuId}`
+                                                    : `/owner/menu/${menu.menuId}`,
                                             )
                                         }
                                         onSoldOutChange={handleSoldOutChange}
