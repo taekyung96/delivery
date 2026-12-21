@@ -5,8 +5,10 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Badge } from "@/components/common/Badge";
 import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
+import { Spinner } from "@/components/common/Spinner";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCodes } from "@/hooks/useCodes";
 import {
     activateOwner,
@@ -60,11 +62,11 @@ export function OwnerDetailView({ userId }: { userId: number }) {
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
 
-    const [resendPending, setResendPending] = useState(false);
+    const resendAction = useAsyncAction();
     const [resendMessage, setResendMessage] = useState<string | null>(null);
     const [resendError, setResendError] = useState<string | null>(null);
 
-    const [activatePending, setActivatePending] = useState(false);
+    const activateAction = useAsyncAction();
     const [activateError, setActivateError] = useState<string | null>(null);
 
     const [suspendOpen, setSuspendOpen] = useState(false);
@@ -110,11 +112,15 @@ export function OwnerDetailView({ userId }: { userId: number }) {
     }, [userId]);
 
     async function handleResend() {
-        setResendPending(true);
         setResendError(null);
         setResendMessage(null);
         try {
-            const result = await reissuePasswordSetupLink(userId);
+            const result = await resendAction.run(() =>
+                reissuePasswordSetupLink(userId),
+            );
+            if (!result) {
+                return;
+            }
             setResendMessage(
                 result.mailSent
                     ? "설정 링크를 다시 보냈어요."
@@ -122,21 +128,22 @@ export function OwnerDetailView({ userId }: { userId: number }) {
             );
         } catch (err) {
             setResendError(messageOf(err, "링크를 다시 보내지 못했어요"));
-        } finally {
-            setResendPending(false);
         }
     }
 
     async function handleActivate() {
-        setActivatePending(true);
         setActivateError(null);
         try {
-            await activateOwner(userId);
+            const ok = await activateAction.run(async () => {
+                await activateOwner(userId);
+                return true;
+            });
+            if (!ok) {
+                return;
+            }
             load();
         } catch (err) {
             setActivateError(messageOf(err, "정지를 해제하지 못했어요"));
-        } finally {
-            setActivatePending(false);
         }
     }
 
@@ -162,7 +169,11 @@ export function OwnerDetailView({ userId }: { userId: number }) {
     if (loading) {
         return (
             <PageBody>
-                <p role="status" className="text-body-sm text-text-secondary">
+                <p
+                    role="status"
+                    className="flex items-center gap-2 text-body-sm text-text-secondary"
+                >
+                    <Spinner size="sm" />
                     불러오는 중이에요
                 </p>
             </PageBody>
@@ -262,11 +273,9 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                             variant="primary"
                                             size="medium"
                                             onClick={handleActivate}
-                                            disabled={activatePending}
+                                            loading={activateAction.pending}
                                         >
-                                            {activatePending
-                                                ? "해제하는 중"
-                                                : "정지 해제"}
+                                            정지 해제
                                         </Button>
                                     </div>
                                 </>
@@ -298,11 +307,9 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                             variant="secondary"
                                             size="medium"
                                             onClick={handleResend}
-                                            disabled={resendPending}
+                                            loading={resendAction.pending}
                                         >
-                                            {resendPending
-                                                ? "보내는 중"
-                                                : "설정 링크 다시 보내기"}
+                                            설정 링크 다시 보내기
                                         </Button>
                                         <Button
                                             variant="dangerOutline"

@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes } from "react";
+import { Spinner } from "@/components/common/Spinner";
 
 export type ButtonVariant =
     "primary" | "secondary" | "danger" | "outline" | "dangerOutline";
@@ -20,26 +21,43 @@ const SIZE_CLASS: Record<ButtonSize, string> = {
     medium: "h-12 rounded-md text-body-sm",
 };
 
+/** 스피너 크기 — large 버튼은 md, medium 버튼은 sm (ADR 0021). */
+const SPINNER_SIZE: Record<ButtonSize, "sm" | "md"> = {
+    large: "md",
+    medium: "sm",
+};
+
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     variant?: ButtonVariant;
     size?: ButtonSize;
+    /** 처리 중이면 글자 앞에 스피너를 보여주고 disabled·aria-busy를 함께 건다 (ADR 0021). */
+    loading?: boolean;
 }
 
 /**
- * 화면의 동작 하나를 실행하는 버튼. 처리 중에는 disabled로 잠그고 글자를 바꾼다(중복 요청 방지).
+ * 화면의 동작 하나를 실행하는 버튼. 처리 중(loading)에는 disabled + aria-busy로 잠그고
+ * 글자 앞에 스피너를 보여준다(중복 요청 방지, `useAsyncAction`과 함께 쓴다).
  */
 export function Button({
     variant = "primary",
     size = "large",
     type = "button",
     className = "",
+    loading = false,
+    disabled,
+    children,
     ...props
 }: ButtonProps) {
     return (
         <button
             type={type}
-            className={`inline-flex items-center justify-center px-5 font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:border-transparent disabled:bg-border-default disabled:text-text-placeholder ${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]} ${className}`}
+            disabled={disabled || loading}
+            aria-busy={loading || undefined}
+            className={`inline-flex items-center justify-center gap-2 px-5 font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:border-transparent disabled:bg-border-default disabled:text-text-placeholder ${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]} ${className}`}
             {...props}
-        />
+        >
+            {loading && <Spinner size={SPINNER_SIZE[size]} />}
+            {children}
+        </button>
     );
 }

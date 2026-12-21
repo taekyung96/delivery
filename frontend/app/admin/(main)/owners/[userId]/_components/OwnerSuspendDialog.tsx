@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { suspendOwner } from "@/lib/api/adminOwner";
 import { ApiError } from "@/lib/api/client";
 
@@ -29,19 +30,22 @@ export function OwnerSuspendDialog({
     userName,
     onSuspended,
 }: OwnerSuspendDialogProps) {
-    const [pending, setPending] = useState(false);
+    const { run, pending } = useAsyncAction();
     const [error, setError] = useState<string | null>(null);
 
     async function handleSuspend() {
-        setPending(true);
         setError(null);
         try {
-            await suspendOwner(userId);
+            const ok = await run(async () => {
+                await suspendOwner(userId);
+                return true;
+            });
+            if (!ok) {
+                return;
+            }
             onSuspended();
         } catch (err) {
             setError(messageOf(err, "정지하지 못했어요"));
-        } finally {
-            setPending(false);
         }
     }
 
@@ -77,9 +81,9 @@ export function OwnerSuspendDialog({
                     size="large"
                     className="flex-1 md:flex-initial"
                     onClick={handleSuspend}
-                    disabled={pending}
+                    loading={pending}
                 >
-                    {pending ? "정지하는 중" : "정지하기"}
+                    정지하기
                 </Button>
             </div>
         </Dialog>

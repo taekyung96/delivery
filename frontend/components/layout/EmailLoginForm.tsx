@@ -6,6 +6,7 @@ import { Button } from "@/components/common/Button";
 import { Logo } from "@/components/common/Logo";
 import { NoticeBox } from "@/components/common/NoticeBox";
 import { TextField } from "@/components/common/TextField";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { login, logout } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { passwordPathFor } from "@/lib/constants/authRoutes";
@@ -43,7 +44,7 @@ export function EmailLoginForm({
     const [error, setError] = useState<string | null>(null);
     const [lockedUntil, setLockedUntil] = useState<Date | null>(null);
     const [suspended, setSuspended] = useState(false);
-    const [submitting, setSubmitting] = useState(false);
+    const { run, pending } = useAsyncAction();
     const [showForgotHelp, setShowForgotHelp] = useState(false);
 
     // 잠금 해제 시각이 지나면 다시 시도해 보지 않아도 자동으로 입력·버튼을 활성화한다.
@@ -59,11 +60,13 @@ export function EmailLoginForm({
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        setSubmitting(true);
         setError(null);
         setSuspended(false);
         try {
-            const user = await login({ email, password });
+            const user = await run(() => login({ email, password }));
+            if (!user) {
+                return;
+            }
             if (user.userRole !== expectedRole) {
                 try {
                     await logout();
@@ -108,8 +111,6 @@ export function EmailLoginForm({
             } else {
                 setError("로그인하지 못했어요. 잠시 후 다시 시도해 주세요");
             }
-        } finally {
-            setSubmitting(false);
         }
     }
 
@@ -167,11 +168,10 @@ export function EmailLoginForm({
                 <Button
                     type="submit"
                     className="mt-2"
-                    disabled={
-                        submitting || !email || !password || !!lockedUntil
-                    }
+                    loading={pending}
+                    disabled={!email || !password || !!lockedUntil}
                 >
-                    {submitting ? "로그인 중" : "로그인"}
+                    로그인
                 </Button>
                 {forgotPasswordHelp && (
                     <>

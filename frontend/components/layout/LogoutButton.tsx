@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@/components/common/Button";
+import { Spinner } from "@/components/common/Spinner";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { logout } from "@/lib/api/auth";
 
 export type LogoutButtonVariant = "button" | "text" | "link";
@@ -20,15 +21,16 @@ export function LogoutButton({
     loginPath,
     variant = "button",
 }: LogoutButtonProps) {
-    const [pending, setPending] = useState(false);
+    const { run, pending } = useAsyncAction();
 
     async function handleLogout() {
-        setPending(true);
-        try {
-            await logout();
-        } catch {
-            // 무시: 쿠키가 이미 지워졌거나 네트워크 오류여도 로그인 화면으로는 보낸다
-        }
+        await run(async () => {
+            try {
+                await logout();
+            } catch {
+                // 무시: 쿠키가 이미 지워졌거나 네트워크 오류여도 로그인 화면으로는 보낸다
+            }
+        });
         // cacheComponents가 보존한 "로그아웃 중" 상태가 다음 로그인 화면에 남지 않도록 하드 이동한다
         window.location.replace(loginPath);
     }
@@ -39,9 +41,11 @@ export function LogoutButton({
                 type="button"
                 onClick={handleLogout}
                 disabled={pending}
-                className={`min-h-11 px-3 text-left text-label text-text-secondary disabled:opacity-50 ${variant === "link" ? "underline" : ""}`}
+                aria-busy={pending || undefined}
+                className={`inline-flex min-h-11 items-center gap-2 px-3 text-left text-label text-text-secondary disabled:opacity-50 ${variant === "link" ? "underline" : ""}`}
             >
-                {pending ? "로그아웃 중" : "로그아웃"}
+                {pending && <Spinner size="sm" />}
+                로그아웃
             </button>
         );
     }
@@ -51,9 +55,9 @@ export function LogoutButton({
             variant="secondary"
             size="medium"
             onClick={handleLogout}
-            disabled={pending}
+            loading={pending}
         >
-            {pending ? "로그아웃 중" : "로그아웃"}
+            로그아웃
         </Button>
     );
 }

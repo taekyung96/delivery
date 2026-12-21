@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { Chip } from "@/components/common/Chip";
+import { Spinner } from "@/components/common/Spinner";
 import { FIELD_CLASS } from "@/components/common/TextField";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
@@ -183,8 +184,9 @@ export function OwnersPage() {
                     {loading && (
                         <p
                             role="status"
-                            className="text-body-sm text-text-secondary"
+                            className="flex items-center gap-2 text-body-sm text-text-secondary"
                         >
+                            <Spinner size="sm" />
                             불러오는 중이에요
                         </p>
                     )}

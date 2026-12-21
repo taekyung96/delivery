@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
 import { TextField } from "@/components/common/TextField";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { ApiError } from "@/lib/api/client";
 import { registerOwner, reissuePasswordSetupLink } from "@/lib/api/adminOwner";
 import type { OwnerPasswordSetupLinkResult } from "@/types/adminOwner";
@@ -33,7 +34,7 @@ export function OwnerRegisterDialog({
     const [view, setView] = useState<View>("form");
     const [email, setEmail] = useState("");
     const [userName, setUserName] = useState("");
-    const [submitting, setSubmitting] = useState(false);
+    const { run, pending } = useAsyncAction();
     const [error, setError] = useState<string | null>(null);
     const [result, setResult] = useState<OwnerPasswordSetupLinkResult | null>(
         null,
@@ -57,20 +58,22 @@ export function OwnerRegisterDialog({
             setError("이메일과 이름을 모두 입력해 주세요");
             return;
         }
-        setSubmitting(true);
         setError(null);
         try {
-            const response = await registerOwner({
-                email: email.trim(),
-                userName: userName.trim(),
-            });
+            const response = await run(() =>
+                registerOwner({
+                    email: email.trim(),
+                    userName: userName.trim(),
+                }),
+            );
+            if (!response) {
+                return;
+            }
             setResult(response);
             setRegisteredEmail(email.trim());
             setView(response.mailSent ? "sent" : "failed");
         } catch (err) {
             setError(messageOf(err, "등록하지 못했어요"));
-        } finally {
-            setSubmitting(false);
         }
     }
 
@@ -78,16 +81,18 @@ export function OwnerRegisterDialog({
         if (!result) {
             return;
         }
-        setSubmitting(true);
         setError(null);
         try {
-            const response = await reissuePasswordSetupLink(result.userId);
+            const response = await run(() =>
+                reissuePasswordSetupLink(result.userId),
+            );
+            if (!response) {
+                return;
+            }
             setResult(response);
             setView(response.mailSent ? "sent" : "failed");
         } catch (err) {
             setError(messageOf(err, "다시 보내지 못했어요"));
-        } finally {
-            setSubmitting(false);
         }
     }
 
@@ -95,7 +100,7 @@ export function OwnerRegisterDialog({
         <Dialog
             open={open}
             onClose={handleClose}
-            closeDisabled={submitting}
+            closeDisabled={pending}
             title={view === "form" ? "사장님 등록" : "사장님을 등록했어요"}
         >
             {view === "form" && (
@@ -129,7 +134,7 @@ export function OwnerRegisterDialog({
                             size="large"
                             className="flex-1 md:flex-initial"
                             onClick={handleClose}
-                            disabled={submitting}
+                            disabled={pending}
                         >
                             취소
                         </Button>
@@ -138,11 +143,9 @@ export function OwnerRegisterDialog({
                             size="large"
                             className="flex-1 md:flex-initial"
                             onClick={handleSubmit}
-                            disabled={submitting}
+                            loading={pending}
                         >
-                            {submitting
-                                ? "등록하는 중"
-                                : "등록하고 메일 보내기"}
+                            등록하고 메일 보내기
                         </Button>
                     </div>
                 </>
@@ -187,7 +190,7 @@ export function OwnerRegisterDialog({
                                 size="large"
                                 className="flex-1 md:flex-initial"
                                 onClick={handleClose}
-                                disabled={submitting}
+                                disabled={pending}
                             >
                                 확인
                             </Button>
@@ -198,7 +201,7 @@ export function OwnerRegisterDialog({
                                     size="large"
                                     className="flex-1 md:flex-initial"
                                     onClick={handleClose}
-                                    disabled={submitting}
+                                    disabled={pending}
                                 >
                                     닫기
                                 </Button>
@@ -207,11 +210,9 @@ export function OwnerRegisterDialog({
                                     size="large"
                                     className="flex-1 md:flex-initial"
                                     onClick={handleResend}
-                                    disabled={submitting}
+                                    loading={pending}
                                 >
-                                    {submitting
-                                        ? "보내는 중"
-                                        : "링크 다시 보내기"}
+                                    링크 다시 보내기
                                 </Button>
                             </>
                         )}

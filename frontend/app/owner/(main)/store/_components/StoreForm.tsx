@@ -6,10 +6,12 @@ import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
 import { PictureFrame } from "@/components/common/PictureFrame";
 import { SelectField } from "@/components/common/SelectField";
+import { Spinner } from "@/components/common/Spinner";
 import { Switch } from "@/components/common/Switch";
 import { TextField } from "@/components/common/TextField";
 import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCodes } from "@/hooks/useCodes";
 import { ApiError } from "@/lib/api/client";
 import {
@@ -109,14 +111,14 @@ export function StoreForm() {
     const [deliveryFee, setDeliveryFee] = useState<number | null>(null);
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
-    const [saving, setSaving] = useState(false);
+    const saveAction = useAsyncAction();
     const [saveMessage, setSaveMessage] = useState<string | null>(null);
     const [saveError, setSaveError] = useState<string | null>(null);
 
-    const [openPending, setOpenPending] = useState(false);
+    const openAction = useAsyncAction();
     const [openError, setOpenError] = useState<string | null>(null);
 
-    const [uploading, setUploading] = useState(false);
+    const photoAction = useAsyncAction();
     const [uploadError, setUploadError] = useState<string | null>(null);
 
     // 처음 들어왔을 때 가게 정보를 불러와 입력값을 채운다. 가게가 없으면 빈 폼 그대로 둔다
@@ -165,14 +167,18 @@ export function StoreForm() {
         if (Object.keys(errors).length > 0) {
             return;
         }
-        setSaving(true);
         try {
-            const result = await saveMyStore({
-                storeName: storeName.trim(),
-                categoryCode,
-                minOrderAmount: minOrderAmount as number,
-                deliveryFee: deliveryFee as number,
-            });
+            const result = await saveAction.run(() =>
+                saveMyStore({
+                    storeName: storeName.trim(),
+                    categoryCode,
+                    minOrderAmount: minOrderAmount as number,
+                    deliveryFee: deliveryFee as number,
+                }),
+            );
+            if (!result) {
+                return;
+            }
             setStore(result);
             setStoreName(result.storeName);
             setCategoryCode(result.categoryCode);
@@ -181,8 +187,6 @@ export function StoreForm() {
             setSaveMessage("저장했어요");
         } catch (err) {
             setSaveError(messageOf(err, "저장하지 못했어요"));
-        } finally {
-            setSaving(false);
         }
     }
 
@@ -191,13 +195,15 @@ export function StoreForm() {
             return;
         }
         setOpenError(null);
-        setOpenPending(true);
         try {
-            setStore(await changeStoreOpen(nextOpen));
+            const result = await openAction.run(() =>
+                changeStoreOpen(nextOpen),
+            );
+            if (result) {
+                setStore(result);
+            }
         } catch (err) {
             setOpenError(messageOf(err, "영업 상태를 바꾸지 못했어요"));
-        } finally {
-            setOpenPending(false);
         }
     }
 
@@ -213,13 +219,16 @@ export function StoreForm() {
             return;
         }
         setUploadError(null);
-        setUploading(true);
-        uploadStoreImage(file)
-            .then((result) => setStore(result))
+        photoAction
+            .run(() => uploadStoreImage(file))
+            .then((result) => {
+                if (result) {
+                    setStore(result);
+                }
+            })
             .catch((err: unknown) =>
                 setUploadError(messageOf(err, "사진을 올리지 못했어요")),
-            )
-            .finally(() => setUploading(false));
+            );
     }
 
     if (loading) {
@@ -229,8 +238,9 @@ export function StoreForm() {
                 <PageBody>
                     <p
                         role="status"
-                        className="text-body-sm text-text-secondary"
+                        className="flex items-center gap-2 text-body-sm text-text-secondary"
                     >
+                        <Spinner size="sm" />
                         불러오는 중이에요
                     </p>
                 </PageBody>
@@ -259,9 +269,9 @@ export function StoreForm() {
                             variant="primary"
                             size="medium"
                             onClick={handleSave}
-                            disabled={saving}
+                            loading={saveAction.pending}
                         >
-                            {saving ? "저장 중" : "저장"}
+                            저장
                         </Button>
                     </div>
                 }
@@ -298,7 +308,7 @@ export function StoreForm() {
                                         checked={store?.open ?? false}
                                         onChange={handleOpenToggle}
                                         label="영업 상태"
-                                        disabled={!store || openPending}
+                                        disabled={!store || openAction.pending}
                                     />
                                 </div>
                                 <p className="text-caption text-text-tertiary">
@@ -358,19 +368,22 @@ export function StoreForm() {
                                     </span>
                                     <label
                                         htmlFor="store-image-input"
-                                        aria-disabled={!store || uploading}
-                                        className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-md bg-bg-muted px-4 text-label font-bold text-text-button-secondary aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                                        aria-disabled={
+                                            !store || photoAction.pending
+                                        }
+                                        className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md bg-bg-muted px-4 text-label font-bold text-text-button-secondary aria-disabled:pointer-events-none aria-disabled:opacity-50"
                                     >
-                                        {uploading
-                                            ? "업로드 중"
-                                            : "사진 바꾸기"}
+                                        {photoAction.pending && (
+                                            <Spinner size="sm" />
+                                        )}
+                                        사진 바꾸기
                                     </label>
                                     <input
                                         id="store-image-input"
                                         type="file"
                                         accept="image/jpeg,image/png,image/webp"
                                         className="sr-only"
-                                        disabled={!store || uploading}
+                                        disabled={!store || photoAction.pending}
                                         onChange={handlePhotoChange}
                                     />
                                 </div>
@@ -410,9 +423,9 @@ export function StoreForm() {
                     size="large"
                     className="w-full"
                     onClick={handleSave}
-                    disabled={saving}
+                    loading={saveAction.pending}
                 >
-                    {saving ? "저장 중" : "저장"}
+                    저장
                 </Button>
             </div>
         </>
