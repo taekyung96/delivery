@@ -80,6 +80,9 @@ public class SecurityConfig {
                         // 비밀번호 설정 링크(S6)는 로그인 전 상태라 둘 다 비로그인 허용 — POST도 CSRF는 그대로 검사한다
                         .requestMatchers(HttpMethod.GET, "/api/auth/password-setup/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/password-setup").permitAll()
+                        // 코드값(ADR 0005)·첨부파일 조회(ADR 0008)는 손님 화면에서도 비로그인으로 쓴다
+                        .requestMatchers(HttpMethod.GET, "/api/codes/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/files/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/owner/**").hasRole("OWNER")
                         .anyRequest().authenticated())

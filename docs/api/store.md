@@ -1,0 +1,37 @@
+# 가게·코드·첨부파일 API
+
+> 기준: 계획서 `.notes/2026-12-21-owner-store.md`, ADR [0005](../adr/0005-code-management.md)(코드값), [0008](../adr/0008-file-storage.md)(첨부파일). 공통 응답 형태·CSRF·쿠키는 [auth.md](auth.md) §1을 따른다.
+
+## 1. API 목록
+
+| 메서드·경로 | 권한 | 요청 | 응답 `data` |
+| --- | --- | --- | --- |
+| `GET /api/codes/{groupCode}` | 모두 | — | `[{ code, codeName }]` — 사용 중인 코드만, 정렬 순서대로 |
+| `GET /api/owner/store` | `OWNER` | — | `StoreDetail` 또는 `null`(아직 가게 없음) |
+| `PUT /api/owner/store` | `OWNER` | `{ storeName, categoryCode, minOrderAmount, deliveryFee }` | `StoreDetail` — 없으면 생성, 있으면 수정 |
+| `PATCH /api/owner/store/open` | `OWNER` | `{ open }` | `StoreDetail` |
+| `PUT /api/owner/store/image` | `OWNER` | multipart `file` | `StoreDetail` |
+| `GET /api/files/{attachFileId}` | 모두 | — | 이미지 바이트 (`Cache-Control: public, max-age=31536000, immutable`) |
+
+- `StoreDetail` = `{ storeId, storeName, categoryCode, minOrderAmount, deliveryFee, open, imageUrl }`. `imageUrl`은 `/api/files/{id}` 또는 `null`.
+- 가게는 로그인한 사장님 기준으로만 찾는다(경로에 storeId 없음). 사장님 1명당 가게 1개(`tb_store.owner_user_id` UK, V7).
+- 영업 상태와 사진은 저장 버튼과 별개로 즉시 반영된다.
+
+## 2. 검증
+
+| 항목 | 규칙 | 실패 |
+| --- | --- | --- |
+| 가게 이름 | 앞뒤 공백 제거 후 1~50자 | `INVALID_INPUT` |
+| 가게 분류 | `STORE_CATEGORY`의 사용 중인 코드 | `INVALID_INPUT` |
+| 최소 주문 금액 | 0 ~ 1,000,000원 | `INVALID_INPUT` |
+| 배달팁 | 0 ~ 100,000원 | `INVALID_INPUT` |
+| 가게 없이 영업 상태·사진 변경 | — | `STORE_NOT_FOUND` (404) |
+| 사진 형식 | 파일 **내용**으로 jpg·png·webp 판별 (확장자·Content-Type 무시) | `INVALID_FILE_TYPE` (400) |
+| 사진 크기 | 5MB 이하, 4,000만 화소 이하 | `FILE_TOO_LARGE` (413) |
+
+## 3. 사진 처리
+
+1. 형식·크기 확인 → 긴 변 1280px 이하로 줄이고(작으면 그대로) JPEG(품질 0.85)로 다시 저장한다. 이 과정에서 EXIF(촬영 위치 등)가 지워진다. 투명 배경(PNG)은 흰색으로 채운다.
+2. 저장 위치 `file.local-path` 아래 `{용도}/{yyyy}/{MM}/{UUID}.jpg` (가게 사진 용도 `store`). 원본 파일명은 암호화해 DB에 둔다.
+3. 교체하면 이전 파일은 `use_yn = 'N'`이 되어 바로 404가 된다. 실제 파일 삭제는 예약 작업 도입 때 만든다.
+4. DB 저장이 실패하면 방금 쓴 파일을 지운다.
