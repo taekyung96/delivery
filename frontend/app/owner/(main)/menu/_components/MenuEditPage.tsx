@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
-import { Spinner } from "@/components/common/Spinner";
+import { PageLoading } from "@/components/common/PageLoading";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
@@ -133,13 +133,7 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
     if (mode === "edit" && !menus && !loadError) {
         return (
             <PageBody>
-                <p
-                    role="status"
-                    className="flex items-center gap-2 text-body-sm text-text-secondary"
-                >
-                    <Spinner size="sm" />
-                    불러오는 중이에요
-                </p>
+                <PageLoading message="불러오는 중이에요" />
             </PageBody>
         );
     }
