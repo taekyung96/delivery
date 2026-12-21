@@ -206,7 +206,7 @@ export function PasswordChangeForm({
                     {submitting ? "바꾸는 중" : "비밀번호 바꾸기"}
                 </Button>
                 <div className="flex justify-center">
-                    <LogoutButton variant="text" loginPath={loginPath} />
+                    <LogoutButton variant="link" loginPath={loginPath} />
                 </div>
             </form>
         </AuthCard>

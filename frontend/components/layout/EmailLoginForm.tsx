@@ -93,7 +93,6 @@ export function EmailLoginForm({
                 }
                 if (e.code === "ACCOUNT_SUSPENDED") {
                     setSuspended(true);
-                    setPassword("");
                     return;
                 }
                 if (e.code === "LOGIN_FAILED") {
@@ -179,7 +178,7 @@ export function EmailLoginForm({
                         <button
                             type="button"
                             onClick={() => setShowForgotHelp((prev) => !prev)}
-                            className="inline-flex min-h-11 items-center justify-center self-center text-label text-text-secondary underline-offset-2 hover:underline"
+                            className="inline-flex min-h-11 items-center justify-center self-center text-label text-text-secondary underline"
                         >
                             비밀번호를 잊으셨나요?
                         </button>

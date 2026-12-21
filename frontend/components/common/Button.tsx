@@ -35,7 +35,7 @@ export function Button({
     return (
         <button
             type={type}
-            className={`inline-flex items-center justify-center px-5 font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 ${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]} ${className}`}
+            className={`inline-flex items-center justify-center px-5 font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:border-transparent disabled:bg-border-default disabled:text-text-placeholder ${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]} ${className}`}
             {...props}
         />
     );

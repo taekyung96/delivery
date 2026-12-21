@@ -4,12 +4,12 @@ import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import { logout } from "@/lib/api/auth";
 
-export type LogoutButtonVariant = "button" | "text";
+export type LogoutButtonVariant = "button" | "text" | "link";
 
 interface LogoutButtonProps {
     /** 로그아웃 후 이동할 로그인 화면 */
     loginPath: string;
-    /** "button"은 운영자 상단 바, "text"는 사장님 사이드바에서 쓴다. */
+    /** "button"은 운영자 상단 바, "text"는 사장님 사이드바, "link"(밑줄)는 비밀번호 변경 화면에서 쓴다. */
     variant?: LogoutButtonVariant;
 }
 
@@ -33,13 +33,13 @@ export function LogoutButton({
         window.location.replace(loginPath);
     }
 
-    if (variant === "text") {
+    if (variant === "text" || variant === "link") {
         return (
             <button
                 type="button"
                 onClick={handleLogout}
                 disabled={pending}
-                className="min-h-11 px-3 text-left text-label text-text-secondary disabled:opacity-50"
+                className={`min-h-11 px-3 text-left text-label text-text-secondary disabled:opacity-50 ${variant === "link" ? "underline" : ""}`}
             >
                 {pending ? "로그아웃 중" : "로그아웃"}
             </button>
