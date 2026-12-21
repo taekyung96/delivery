@@ -90,6 +90,7 @@ class StoreOwnerApiIntegrationTest {
             }
             jdbcTemplate.update("DELETE FROM tb_social_account WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_idempotency_key WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
         }
     }

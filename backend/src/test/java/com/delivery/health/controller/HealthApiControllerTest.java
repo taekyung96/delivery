@@ -7,6 +7,7 @@ import com.delivery.auth.oauth.OAuth2LoginSuccessHandler;
 import com.delivery.global.config.SecurityConfig;
 import com.delivery.user.service.UserService;
 import org.junit.jupiter.api.Test;
+import com.delivery.global.idempotency.IdempotencyKeyStore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -44,6 +45,10 @@ class HealthApiControllerTest {
     private OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
     @MockitoBean
     private OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
+
+    // 웹 슬라이스는 HandlerInterceptor(멱등 키, ADR 0021)도 올린다. /api/health에는 @Idempotent가 없어 동작은 쓰이지 않는다
+    @MockitoBean
+    private IdempotencyKeyStore idempotencyKeyStore;
 
     @Test
     void health_permitAll_returns200() throws Exception {

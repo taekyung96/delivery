@@ -1,6 +1,7 @@
 package com.delivery.menu.controller;
 
 import com.delivery.auth.jwt.AuthUser;
+import com.delivery.global.idempotency.Idempotent;
 import com.delivery.global.response.ApiResponse;
 import com.delivery.menu.service.MenuService;
 import com.delivery.menu.vo.MenuItemResponseVo;
@@ -38,6 +39,7 @@ public class MenuOwnerApiController {
         return ApiResponse.success(menuService.findMyMenus(owner.userId()));
     }
 
+    @Idempotent
     @PostMapping
     public ApiResponse<MenuItemResponseVo> createMenu(@AuthenticationPrincipal AuthUser owner,
                                                         @Valid @RequestBody MenuSaveRequestVo request) {

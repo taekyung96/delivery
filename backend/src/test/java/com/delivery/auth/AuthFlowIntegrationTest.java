@@ -80,6 +80,7 @@ class AuthFlowIntegrationTest {
             jdbcTemplate.update("DELETE FROM tb_user_login_history WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_refresh_token WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_idempotency_key WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
         }
     }
@@ -232,16 +233,16 @@ class AuthFlowIntegrationTest {
         String newOwnerEmail = "new-" + UUID.randomUUID() + "@test.com";
         String newOwner = "{\"email\":\"%s\",\"userName\":\"새 사장님\"}".formatted(newOwnerEmail);
 
-        mockMvc.perform(post("/api/admin/owners").with(csrf()).cookie(adminAccess)
+        mockMvc.perform(post("/api/admin/owners").with(csrf()).header("Idempotency-Key", UUID.randomUUID().toString()).cookie(adminAccess)
                         .contentType(MediaType.APPLICATION_JSON).content(newOwner))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.userName").value("새 사장님"));
         trackForCleanup(newOwnerEmail);
-        mockMvc.perform(post("/api/admin/owners").with(csrf()).cookie(adminAccess)
+        mockMvc.perform(post("/api/admin/owners").with(csrf()).header("Idempotency-Key", UUID.randomUUID().toString()).cookie(adminAccess)
                         .contentType(MediaType.APPLICATION_JSON).content(newOwner))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("DUPLICATE_EMAIL"));
-        mockMvc.perform(post("/api/admin/owners").with(csrf()).cookie(ownerAccess)
+        mockMvc.perform(post("/api/admin/owners").with(csrf()).header("Idempotency-Key", UUID.randomUUID().toString()).cookie(ownerAccess)
                         .contentType(MediaType.APPLICATION_JSON).content(newOwner))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
@@ -251,7 +252,7 @@ class AuthFlowIntegrationTest {
     void adminApi_anonymous_returns401() throws Exception {
         String newOwner = "{\"email\":\"new-%s@test.com\",\"userName\":\"새 사장님\"}".formatted(UUID.randomUUID());
 
-        mockMvc.perform(post("/api/admin/owners").with(csrf())
+        mockMvc.perform(post("/api/admin/owners").with(csrf()).header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON).content(newOwner))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));

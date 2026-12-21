@@ -102,6 +102,7 @@ class MenuOwnerApiIntegrationTest {
             for (Long groupId : groupIds) {
                 jdbcTemplate.update("DELETE FROM tb_attach_file_group WHERE attach_file_group_id = ?", groupId);
             }
+            jdbcTemplate.update("DELETE FROM tb_idempotency_key WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_social_account WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
@@ -160,7 +161,7 @@ class MenuOwnerApiIntegrationTest {
     private Long createMenu(Cookie access, String name) throws Exception {
         String body = """
                 {"menuName":"%s","menuDescription":"설명","menuPrice":9000}""".formatted(name);
-        MvcResult result = mockMvc.perform(post("/api/owner/menus").with(csrf()).cookie(access)
+        MvcResult result = mockMvc.perform(post("/api/owner/menus").with(csrf()).header("Idempotency-Key", UUID.randomUUID().toString()).cookie(access)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -181,7 +182,7 @@ class MenuOwnerApiIntegrationTest {
     void createMenu_noStore_returnsStoreNotFound() throws Exception {
         Cookie access = loginOwner(createOwner());
 
-        mockMvc.perform(post("/api/owner/menus").with(csrf()).cookie(access)
+        mockMvc.perform(post("/api/owner/menus").with(csrf()).header("Idempotency-Key", UUID.randomUUID().toString()).cookie(access)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"menuName":"후라이드","menuDescription":null,"menuPrice":15000}"""))
@@ -290,7 +291,7 @@ class MenuOwnerApiIntegrationTest {
     void createMenu_blankName_rejected() throws Exception {
         Cookie access = loginOwner(createOwnerWithStore());
 
-        mockMvc.perform(post("/api/owner/menus").with(csrf()).cookie(access)
+        mockMvc.perform(post("/api/owner/menus").with(csrf()).header("Idempotency-Key", UUID.randomUUID().toString()).cookie(access)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"menuName":"  ","menuDescription":null,"menuPrice":1000}"""))
@@ -303,7 +304,7 @@ class MenuOwnerApiIntegrationTest {
         Cookie access = loginOwner(createOwnerWithStore());
         String longDescription = "가".repeat(101);
 
-        mockMvc.perform(post("/api/owner/menus").with(csrf()).cookie(access)
+        mockMvc.perform(post("/api/owner/menus").with(csrf()).header("Idempotency-Key", UUID.randomUUID().toString()).cookie(access)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"menuName":"후라이드","menuDescription":"%s","menuPrice":1000}"""
@@ -316,7 +317,7 @@ class MenuOwnerApiIntegrationTest {
     void createMenu_priceOverRange_rejected() throws Exception {
         Cookie access = loginOwner(createOwnerWithStore());
 
-        mockMvc.perform(post("/api/owner/menus").with(csrf()).cookie(access)
+        mockMvc.perform(post("/api/owner/menus").with(csrf()).header("Idempotency-Key", UUID.randomUUID().toString()).cookie(access)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"menuName":"후라이드","menuDescription":null,"menuPrice":1000001}"""))

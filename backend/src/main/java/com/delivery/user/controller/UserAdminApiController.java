@@ -5,6 +5,7 @@ import com.delivery.auth.service.AuthService;
 import com.delivery.auth.service.LoginHistoryService;
 import com.delivery.auth.vo.LoginAttemptVo;
 import com.delivery.auth.vo.PasswordSetupTokenVo;
+import com.delivery.global.idempotency.Idempotent;
 import com.delivery.global.config.FrontendProperties;
 import com.delivery.global.response.ApiResponse;
 import com.delivery.global.util.MaskingUtils;
@@ -101,6 +102,7 @@ public class UserAdminApiController {
     }
 
     /** 사장님 계정을 비밀번호 없이 만들고 설정 링크를 메일로 보낸다 (D4·S6). */
+    @Idempotent
     @PostMapping("/owners")
     public ApiResponse<OwnerPasswordSetupLinkResponseVo> registerOwner(
             @Valid @RequestBody OwnerRegisterRequestVo request) {
@@ -112,6 +114,7 @@ public class UserAdminApiController {
      * 비밀번호 설정 링크를 다시 보낸다(사장님용 "비밀번호를 잊으셨나요?" 대체, D4). 이전 링크는 무효화된다.
      * 대상이 사장님이 아니면 FORBIDDEN, 없으면 NOT_FOUND, 정지된 계정이면 ACCOUNT_SUSPENDED.
      */
+    @Idempotent
     @PostMapping("/owners/{userId}/password-setup-link")
     public ApiResponse<OwnerPasswordSetupLinkResponseVo> reissuePasswordSetupLink(@PathVariable Long userId) {
         OwnerContactVo owner = userService.requireActiveOwnerContact(userId);
