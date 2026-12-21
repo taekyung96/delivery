@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Badge } from "@/components/common/Badge";
 import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
 import { PageLoading } from "@/components/common/PageLoading";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { PageBody } from "@/components/layout/PageBody";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCodes } from "@/hooks/useCodes";
@@ -192,259 +192,248 @@ export function OwnerDetailView({ userId }: { userId: number }) {
         : null;
 
     return (
-        <PageBody>
-            <div className="flex flex-col gap-4">
-                {/* 모바일은 위쪽 바가 뒤로가기·이름·배지를 대신 보여준다(useMobileTopBar) — 중복 표시 안 함 */}
-                {/* 뒤로가기와 제목 사이를 띄워 위계를 나눈다 (시안 2026-12-21 사용자 피드백) */}
-                <div className="hidden flex-col gap-3 md:flex">
-                    <Link
-                        href="/admin/owners"
-                        className="-ml-2 inline-flex min-h-9 items-center gap-1 self-start rounded-md pr-3 pl-1 text-label font-medium text-text-secondary hover:bg-bg-muted hover:text-text-primary"
-                    >
-                        <svg
-                            viewBox="0 0 24 24"
-                            aria-hidden="true"
-                            className="size-5"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        >
-                            <path d="M15 5l-7 7 7 7" />
-                        </svg>
-                        사장님 관리
-                    </Link>
-                    <h1 className="flex items-center gap-2 text-title-3 font-bold text-text-primary">
-                        {owner.userName}
-                        <Badge
-                            variant={
-                                OWNER_STATUS_BADGE_VARIANT[owner.ownerStatus]
-                            }
-                        >
-                            {OWNER_STATUS_LABEL[owner.ownerStatus]}
-                        </Badge>
-                    </h1>
-                </div>
-
-                <div className="flex flex-col gap-4 md:grid md:grid-cols-2 md:items-start">
-                    <div className="flex flex-col gap-4">
-                        <SectionCard title="계정 정보">
-                            <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 text-body-sm">
-                                <dt className="text-text-tertiary">이메일</dt>
-                                <dd className="text-text-primary">
-                                    {owner.userEmail}
-                                </dd>
-                                <dt className="text-text-tertiary">등록일</dt>
-                                <dd className="text-text-primary">
-                                    {formatFullDate(owner.createdAt)}
-                                </dd>
-                                <dt className="text-text-tertiary">
-                                    비밀번호 설정일
-                                </dt>
-                                <dd className="text-text-primary">
-                                    {owner.passwordChangedAt
-                                        ? formatFullDateTime(
-                                              owner.passwordChangedAt,
-                                          )
-                                        : "아직 설정하지 않았어요"}
-                                </dd>
-                                <dt className="text-text-tertiary">
-                                    마지막 로그인
-                                </dt>
-                                <dd className="text-text-primary">
-                                    {owner.lastLoginAt
-                                        ? formatFullDateTime(owner.lastLoginAt)
-                                        : "아직 로그인하지 않았어요"}
-                                </dd>
-                            </dl>
-                        </SectionCard>
-
-                        <SectionCard title="계정 관리">
-                            {owner.ownerStatus === "SUSPENDED" ? (
-                                <>
-                                    <p className="text-label text-text-secondary">
-                                        정지된 계정이에요. 해제하면 사장님이
-                                        다시 로그인할 수 있어요.
-                                    </p>
-                                    {activateError && (
-                                        <p
-                                            role="alert"
-                                            className="text-caption text-danger-text"
-                                        >
-                                            {activateError}
-                                        </p>
-                                    )}
-                                    <div className="flex flex-wrap gap-2">
-                                        <Button
-                                            variant="primary"
-                                            size="medium"
-                                            onClick={handleActivate}
-                                            loading={activateAction.pending}
-                                        >
-                                            정지 해제
-                                        </Button>
-                                    </div>
-                                </>
-                            ) : (
-                                <>
-                                    <p className="text-label text-text-secondary">
-                                        비밀번호를 잊은 사장님에게는 설정 링크를
-                                        다시 보내 주세요. 이전 링크는 바로 쓸 수
-                                        없게 돼요.
-                                    </p>
-                                    {resendMessage && (
-                                        <p
-                                            role="status"
-                                            className="text-caption text-success"
-                                        >
-                                            {resendMessage}
-                                        </p>
-                                    )}
-                                    {resendError && (
-                                        <p
-                                            role="alert"
-                                            className="text-caption text-danger-text"
-                                        >
-                                            {resendError}
-                                        </p>
-                                    )}
-                                    <div className="flex flex-wrap gap-2">
-                                        <Button
-                                            variant="secondary"
-                                            size="medium"
-                                            onClick={handleResend}
-                                            loading={resendAction.pending}
-                                        >
-                                            설정 링크 다시 보내기
-                                        </Button>
-                                        <Button
-                                            variant="dangerOutline"
-                                            size="medium"
-                                            onClick={() => setSuspendOpen(true)}
-                                        >
-                                            계정 정지
-                                        </Button>
-                                    </div>
-                                </>
-                            )}
-                        </SectionCard>
-                    </div>
-
-                    <div className="flex flex-col gap-4">
-                        <SectionCard title="가게">
-                            {owner.store ? (
-                                <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 text-body-sm">
-                                    <dt className="text-text-tertiary">
-                                        가게 이름
-                                    </dt>
-                                    <dd className="text-text-primary">
-                                        {owner.store.storeName}
-                                    </dd>
-                                    <dt className="text-text-tertiary">분류</dt>
-                                    <dd className="text-text-primary">
-                                        {categoryLabel}
-                                    </dd>
-                                    <dt className="text-text-tertiary">
-                                        영업 상태
-                                    </dt>
-                                    <dd>
-                                        <span
-                                            className={`inline-flex items-center gap-2 font-bold ${owner.store.open ? "text-success" : "text-text-tertiary"}`}
-                                        >
-                                            <span
-                                                className={`size-2 rounded-full ${owner.store.open ? "bg-success" : "bg-text-tertiary"}`}
-                                            />
-                                            {owner.store.open
-                                                ? "영업 중"
-                                                : "준비 중"}
-                                        </span>
-                                    </dd>
-                                    <dt className="text-text-tertiary">
-                                        주문 조건
-                                    </dt>
-                                    <dd className="text-text-primary">
-                                        최소{" "}
-                                        {formatPrice(
-                                            owner.store.minOrderAmount,
-                                        )}{" "}
-                                        · 배달팁{" "}
-                                        {formatPrice(owner.store.deliveryFee)}
-                                    </dd>
-                                </dl>
-                            ) : (
-                                <p className="text-body-sm text-text-secondary">
-                                    아직 가게를 등록하지 않았어요
-                                </p>
-                            )}
-                        </SectionCard>
-
-                        <SectionCard title="최근 로그인 기록">
-                            {owner.recentLogins.length === 0 ? (
-                                <p className="text-body-sm text-text-secondary">
-                                    아직 로그인한 적이 없어요
-                                </p>
-                            ) : (
-                                <div className="overflow-x-auto">
-                                    <table className="w-full border-collapse">
-                                        <thead>
-                                            <tr>
-                                                <th className="h-10 border-b border-border-default px-3 text-left text-caption font-medium text-text-tertiary">
-                                                    일시
-                                                </th>
-                                                <th className="h-10 border-b border-border-default px-3 text-left text-caption font-medium text-text-tertiary">
-                                                    결과
-                                                </th>
-                                                <th className="h-10 border-b border-border-default px-3 text-left text-caption font-medium text-text-tertiary">
-                                                    IP
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {owner.recentLogins.map(
-                                                (login, index) => (
-                                                    <tr
-                                                        key={`${login.loginAt}-${index}`}
-                                                    >
-                                                        <td className="h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label">
-                                                            {formatShortDateTime(
-                                                                login.loginAt,
-                                                            )}
-                                                        </td>
-                                                        <td
-                                                            className={`h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label font-bold ${login.success ? "text-success" : "text-danger-text"}`}
-                                                        >
-                                                            {login.success
-                                                                ? "성공"
-                                                                : loginFailureLabel(
-                                                                      login.failureReason,
-                                                                  )}
-                                                        </td>
-                                                        <td className="h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label text-text-secondary">
-                                                            {login.maskedIp}
-                                                        </td>
-                                                    </tr>
-                                                ),
-                                            )}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            )}
-                        </SectionCard>
-                    </div>
-                </div>
-            </div>
-
-            <OwnerSuspendDialog
-                open={suspendOpen}
-                onClose={() => setSuspendOpen(false)}
-                userId={userId}
-                userName={owner.userName}
-                onSuspended={() => {
-                    setSuspendOpen(false);
-                    load();
+        <>
+            {/* 태블릿·PC 머리 줄 — 뒤로가기 아이콘 + 이름·배지 (사장님 주문 상세 시안과 같은 모양). 모바일은 위쪽 바가 대신 보여준다 */}
+            <PageHeader
+                title={topBarTitle}
+                back={{
+                    href: "/admin/owners",
+                    label: "사장님 관리로 돌아가기",
                 }}
             />
-        </PageBody>
+            <PageBody>
+                <div className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-4 md:grid md:grid-cols-2 md:items-start">
+                        <div className="flex flex-col gap-4">
+                            <SectionCard title="계정 정보">
+                                <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 text-body-sm">
+                                    <dt className="text-text-tertiary">
+                                        이메일
+                                    </dt>
+                                    <dd className="text-text-primary">
+                                        {owner.userEmail}
+                                    </dd>
+                                    <dt className="text-text-tertiary">
+                                        등록일
+                                    </dt>
+                                    <dd className="text-text-primary">
+                                        {formatFullDate(owner.createdAt)}
+                                    </dd>
+                                    <dt className="text-text-tertiary">
+                                        비밀번호 설정일
+                                    </dt>
+                                    <dd className="text-text-primary">
+                                        {owner.passwordChangedAt
+                                            ? formatFullDateTime(
+                                                  owner.passwordChangedAt,
+                                              )
+                                            : "아직 설정하지 않았어요"}
+                                    </dd>
+                                    <dt className="text-text-tertiary">
+                                        마지막 로그인
+                                    </dt>
+                                    <dd className="text-text-primary">
+                                        {owner.lastLoginAt
+                                            ? formatFullDateTime(
+                                                  owner.lastLoginAt,
+                                              )
+                                            : "아직 로그인하지 않았어요"}
+                                    </dd>
+                                </dl>
+                            </SectionCard>
+
+                            <SectionCard title="계정 관리">
+                                {owner.ownerStatus === "SUSPENDED" ? (
+                                    <>
+                                        <p className="text-label text-text-secondary">
+                                            정지된 계정이에요. 해제하면 사장님이
+                                            다시 로그인할 수 있어요.
+                                        </p>
+                                        {activateError && (
+                                            <p
+                                                role="alert"
+                                                className="text-caption text-danger-text"
+                                            >
+                                                {activateError}
+                                            </p>
+                                        )}
+                                        <div className="flex flex-wrap gap-2">
+                                            <Button
+                                                variant="primary"
+                                                size="medium"
+                                                onClick={handleActivate}
+                                                loading={activateAction.pending}
+                                            >
+                                                정지 해제
+                                            </Button>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <>
+                                        <p className="text-label text-text-secondary">
+                                            비밀번호를 잊은 사장님에게는 설정
+                                            링크를 다시 보내 주세요. 이전 링크는
+                                            바로 쓸 수 없게 돼요.
+                                        </p>
+                                        {resendMessage && (
+                                            <p
+                                                role="status"
+                                                className="text-caption text-success"
+                                            >
+                                                {resendMessage}
+                                            </p>
+                                        )}
+                                        {resendError && (
+                                            <p
+                                                role="alert"
+                                                className="text-caption text-danger-text"
+                                            >
+                                                {resendError}
+                                            </p>
+                                        )}
+                                        <div className="flex flex-wrap gap-2">
+                                            <Button
+                                                variant="secondary"
+                                                size="medium"
+                                                onClick={handleResend}
+                                                loading={resendAction.pending}
+                                            >
+                                                설정 링크 다시 보내기
+                                            </Button>
+                                            <Button
+                                                variant="dangerOutline"
+                                                size="medium"
+                                                onClick={() =>
+                                                    setSuspendOpen(true)
+                                                }
+                                            >
+                                                계정 정지
+                                            </Button>
+                                        </div>
+                                    </>
+                                )}
+                            </SectionCard>
+                        </div>
+
+                        <div className="flex flex-col gap-4">
+                            <SectionCard title="가게">
+                                {owner.store ? (
+                                    <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 text-body-sm">
+                                        <dt className="text-text-tertiary">
+                                            가게 이름
+                                        </dt>
+                                        <dd className="text-text-primary">
+                                            {owner.store.storeName}
+                                        </dd>
+                                        <dt className="text-text-tertiary">
+                                            분류
+                                        </dt>
+                                        <dd className="text-text-primary">
+                                            {categoryLabel}
+                                        </dd>
+                                        <dt className="text-text-tertiary">
+                                            영업 상태
+                                        </dt>
+                                        <dd>
+                                            <span
+                                                className={`inline-flex items-center gap-2 font-bold ${owner.store.open ? "text-success" : "text-text-tertiary"}`}
+                                            >
+                                                <span
+                                                    className={`size-2 rounded-full ${owner.store.open ? "bg-success" : "bg-text-tertiary"}`}
+                                                />
+                                                {owner.store.open
+                                                    ? "영업 중"
+                                                    : "준비 중"}
+                                            </span>
+                                        </dd>
+                                        <dt className="text-text-tertiary">
+                                            주문 조건
+                                        </dt>
+                                        <dd className="text-text-primary">
+                                            최소{" "}
+                                            {formatPrice(
+                                                owner.store.minOrderAmount,
+                                            )}{" "}
+                                            · 배달팁{" "}
+                                            {formatPrice(
+                                                owner.store.deliveryFee,
+                                            )}
+                                        </dd>
+                                    </dl>
+                                ) : (
+                                    <p className="text-body-sm text-text-secondary">
+                                        아직 가게를 등록하지 않았어요
+                                    </p>
+                                )}
+                            </SectionCard>
+
+                            <SectionCard title="최근 로그인 기록">
+                                {owner.recentLogins.length === 0 ? (
+                                    <p className="text-body-sm text-text-secondary">
+                                        아직 로그인한 적이 없어요
+                                    </p>
+                                ) : (
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full border-collapse">
+                                            <thead>
+                                                <tr>
+                                                    <th className="h-10 border-b border-border-default px-3 text-left text-caption font-medium text-text-tertiary">
+                                                        일시
+                                                    </th>
+                                                    <th className="h-10 border-b border-border-default px-3 text-left text-caption font-medium text-text-tertiary">
+                                                        결과
+                                                    </th>
+                                                    <th className="h-10 border-b border-border-default px-3 text-left text-caption font-medium text-text-tertiary">
+                                                        IP
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {owner.recentLogins.map(
+                                                    (login, index) => (
+                                                        <tr
+                                                            key={`${login.loginAt}-${index}`}
+                                                        >
+                                                            <td className="h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label">
+                                                                {formatShortDateTime(
+                                                                    login.loginAt,
+                                                                )}
+                                                            </td>
+                                                            <td
+                                                                className={`h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label font-bold ${login.success ? "text-success" : "text-danger-text"}`}
+                                                            >
+                                                                {login.success
+                                                                    ? "성공"
+                                                                    : loginFailureLabel(
+                                                                          login.failureReason,
+                                                                      )}
+                                                            </td>
+                                                            <td className="h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label text-text-secondary">
+                                                                {login.maskedIp}
+                                                            </td>
+                                                        </tr>
+                                                    ),
+                                                )}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
+                            </SectionCard>
+                        </div>
+                    </div>
+                </div>
+
+                <OwnerSuspendDialog
+                    open={suspendOpen}
+                    onClose={() => setSuspendOpen(false)}
+                    userId={userId}
+                    userName={owner.userName}
+                    onSuspended={() => {
+                        setSuspendOpen(false);
+                        load();
+                    }}
+                />
+            </PageBody>
+        </>
     );
 }
