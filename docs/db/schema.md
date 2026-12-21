@@ -1,19 +1,24 @@
 # DB 스키마
 
-- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019). 위치 `backend/src/main/resources/db/migration/`
+- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019) + `V3`~`V6`(로그인 보안·메일, ADR 0020). 위치 `backend/src/main/resources/db/migration/`
 - 컬럼 상세는 DB 코멘트(`COMMENT ON`)가 원본이다. 이 문서는 전체 구조를 보는 용도다.
 - 스키마를 바꾸는 마이그레이션을 추가하면 이 문서의 표·ERD도 같이 고친다.
 - 이름 규칙은 `.claude/rules/db.md`와 ADR 0019를 따른다 (`tb_` 접두어, 풀네임 컬럼, `{테이블}_id` 기본키, `_yn` 여부, `_at` 일시).
 
-## 테이블 13개
+## 테이블 18개
 
 | 테이블                 | 역할                                  | 주요 제약                                                                                                          |
 | ---------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `tb_attach_file_group` | 첨부파일 묶음                         | —                                                                                                                  |
 | `tb_attach_file`       | 첨부파일 1건                          | FK → `tb_attach_file_group`, UK `stored_name`, `use_yn` CHECK                                                      |
-| `tb_user`              | 사용자 (역할 3종: 손님·사장님·운영자) | UK `user_email_hash` (NULL 여러 건 허용)                                                                           |
+| `tb_user`              | 사용자 (역할 3종: 손님·사장님·운영자) | UK `user_email_hash` (NULL 여러 건 허용), `user_status` CHECK(`ACTIVE`·`SUSPENDED`). 로그인 보안 컬럼은 아래 표 |
 | `tb_social_account`    | 간편 로그인 연결                      | FK → `tb_user`, UK (`provider`, `provider_user_id`)                                                                |
 | `tb_refresh_token`     | Refresh 토큰 해시                     | FK → `tb_user`, UK `token_hash`, `revoked_yn` CHECK                                                                |
+| `tb_user_login_history` | 로그인 시도 이력 (잠금 계산 기준)    | FK → `tb_user`(알 수 없는 이메일이면 NULL), `login_type`·`success_yn` CHECK. `updated_at` 없음(행을 고치지 않음)   |
+| `tb_password_setup_token` | 비밀번호 설정 링크 토큰 해시 (1시간, 1회용) | FK → `tb_user`, UK `token_hash`, `used_yn` CHECK                                                         |
+| `tb_user_password_history` | 지난 비밀번호 해시 (최근 3개 재사용 금지) | FK → `tb_user`. `updated_at` 없음                                                                          |
+| `tb_mail_template`     | 메일 제목·본문 템플릿                 | PK `template_code`(자연키), `use_yn` CHECK. 초기 행 `OWNER_PASSWORD_SETUP`                                         |
+| `tb_mail_send_history` | 메일 발송 결과                        | FK → `tb_mail_template`·`tb_user`, 받는 주소는 `recipient_email_enc`(암호화). 링크·토큰은 저장 안 함. `updated_at` 없음 |
 | `tb_code_group`        | 표시용 코드 그룹                      | `use_yn` CHECK                                                                                                     |
 | `tb_code`              | 표시용 코드 값                        | PK (`group_code`, `code`), FK → `tb_code_group`                                                                    |
 | `tb_store`             | 가게                                  | FK → `tb_user`(`owner_user_id`, 사장님), FK → `tb_attach_file_group`, 금액 ≥ 0, `open_yn`·`use_yn` CHECK           |
@@ -27,7 +32,7 @@
 
 - PK는 `bigserial`(자동 증가 정수), 이름은 `{테이블}_id`(`tb_store.store_id`). JPA는 `GenerationType.IDENTITY`로 매핑한다.
 - 모든 테이블에 `created_at`·`updated_at`(`timestamptz NOT NULL DEFAULT now()`). `updated_at` 갱신은 DB 트리거가 아니라 JPA(`@UpdateTimestamp`)가 맡는다.
-    - **예외:** `tb_shedlock`은 라이브러리가 컬럼을 정해 둔 테이블이라 공통 컬럼을 넣지 않는다.
+    - **예외:** `tb_shedlock`은 라이브러리가 컬럼을 정해 둔 테이블이라 공통 컬럼을 넣지 않는다. 쌓기만 하고 고치지 않는 이력 테이블(`tb_user_login_history`, `tb_user_password_history`, `tb_mail_send_history`)은 `created_at`만 둔다.
 - 동시 변경 가능성이 있는 `tb_order`·`tb_payment`에는 `version bigint NOT NULL DEFAULT 0`(JPA `@Version` 낙관적 락용)을 둔다.
 - FK는 모두 `ON DELETE` 기본값(NO ACTION). 연쇄 삭제는 쓰지 않는다. 삭제는 `use_yn`·상태값으로 처리한다. `tb_store`·`tb_menu`는 주문 이력이 참조하므로 행을 지우지 않고 `use_yn`을 `N`으로 바꿔 숨긴다.
 - 여부 컬럼은 모두 `_yn`(`char(1)`, `Y`/`N`, CHECK). Java는 `boolean` + Hibernate `YesNoConverter`로 매핑한다.
@@ -35,12 +40,31 @@
 - `tb_store.category_code`, `tb_order.cancel_reason_code`는 `tb_code`를 FK로 참조하지 않는다. `tb_code`의 PK가 (`group_code`, `code`) 두 컬럼이라 그룹을 함께 저장해야 하는데, 취소 사유는 `CANCEL_REASON`·`REJECT_REASON` 두 그룹을 오간다. `tb_order.canceled_by`(`CUSTOMER`|`OWNER`|`SYSTEM`)가 어느 그룹인지를 정한다 — `CUSTOMER`(손님 취소)는 `CANCEL_REASON`, `OWNER`(가게 거절)는 `REJECT_REASON`, `SYSTEM`(결제 대기 만료 등)은 사유 코드 없이 취소된다. 값 검증은 서비스에서 한다.
 - 개인정보 컬럼(`~_enc`)은 `text`, 검색용 해시(`~_hash`)는 `varchar(64)`. 코멘트에 "AES-256-GCM 암호화" / "검색용 HMAC-SHA256"을 적는다 (db.md).
 
+## 로그인 보안 (ADR 0020)
+
+| 위치 | 컬럼·값 | 뜻 |
+| ---- | ------- | -- |
+| `tb_user` | `last_login_at` | 마지막 로그인 성공 일시 |
+| `tb_user` | `password_changed_at` | 비밀번호를 마지막으로 정한 일시 — 90일 지나면 변경 강제 |
+| `tb_user` | `password_change_required_yn` | 다음 로그인 때 변경 필수 (운영자 초기 비밀번호) |
+| `tb_user` | `user_status` | `ACTIVE`·`SUSPENDED` (계정 정지) |
+| `tb_user` | `credentials_changed_at` | 비밀번호 변경·설정·정지 일시. 이보다 먼저 발급된 Access 토큰은 거부 |
+| `tb_user_login_history` | `failure_reason` | `BAD_CREDENTIALS` · `LOCK_STARTED`(5번째 실패, 잠금 기준점) · `LOCKED`(잠금 중 시도) · `SOCIAL_ERROR` · `PASSWORD_CHANGE_MISMATCH`(변경 API에 현재 비밀번호 틀림) |
+
+- 잠금 계산 인덱스: `idx_tb_user_login_history_user_email_hash_created_at`. 사용자별 조회: `idx_tb_user_login_history_user_id_created_at`.
+- 이력 보관 기간 정리(1년)는 예약 작업 도입 때 만든다.
+
 ## ERD
 
 ```mermaid
 erDiagram
     tb_user ||--o{ tb_social_account : "간편 로그인"
     tb_user ||--o{ tb_refresh_token : "로그인 유지"
+    tb_user |o--o{ tb_user_login_history : "로그인 시도"
+    tb_user ||--o{ tb_password_setup_token : "설정 링크"
+    tb_user ||--o{ tb_user_password_history : "지난 비밀번호"
+    tb_user ||--o{ tb_mail_send_history : "받는 사람"
+    tb_mail_template ||--o{ tb_mail_send_history : ""
     tb_user ||--o{ tb_store : "사장님(owner_user_id)"
     tb_user ||--o{ tb_order : "손님"
     tb_store ||--o{ tb_menu : ""
