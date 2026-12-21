@@ -33,12 +33,15 @@ public class ImageProcessor {
 
     private static final Set<String> ALLOWED_FORMATS = Set.of("jpeg", "png", "webp");
     private static final int MAX_LONG_SIDE = 1280;
+    /** 디코딩을 허용하는 최대 화소 수 (약 4000만 화소 — 휴대폰 사진 최대 크기 수준). */
+    private static final long MAX_PIXELS = 40_000_000L;
     private static final float JPEG_QUALITY = 0.85f;
     private static final String JPEG_CONTENT_TYPE = "image/jpeg";
 
     /**
      * @throws BusinessException INVALID_FILE_TYPE — 파일이 없거나, 내용으로 형식을 판별할 수 없거나,
      *                            jpg·png·webp가 아니거나, 이미지가 손상됐을 때
+     * @throws BusinessException FILE_TOO_LARGE — 화소 수가 MAX_PIXELS를 넘을 때 (디코딩 전에 거부)
      */
     public ProcessedImageVo process(MultipartFile file) {
         if (file == null || file.isEmpty()) {
@@ -58,6 +61,10 @@ public class ImageProcessor {
                 // 확장자·Content-Type이 아니라 리더가 실제로 판별한 형식으로 검사한다 (ADR 0008)
                 if (!ALLOWED_FORMATS.contains(reader.getFormatName().toLowerCase(Locale.ROOT))) {
                     throw new BusinessException(ErrorCode.INVALID_FILE_TYPE);
+                }
+                // 용량이 작아도 해상도가 극단적이면 디코딩 중 메모리가 바닥나므로, 헤더의 크기만 먼저 읽어 막는다
+                if ((long) reader.getWidth(0) * reader.getHeight(0) > MAX_PIXELS) {
+                    throw new BusinessException(ErrorCode.FILE_TOO_LARGE, "사진 해상도가 너무 커요. 4,000만 화소 이하로 올려 주세요");
                 }
                 BufferedImage original = reader.read(0);
                 // 알파(PNG 투명)를 먼저 흰 배경으로 지운 다음 리사이즈해야, 리사이즈 중에 검은 배경이

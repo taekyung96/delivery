@@ -67,6 +67,18 @@ class ImageProcessorTest {
     }
 
     @Test
+    void process_hugeResolution_rejectedBeforeDecoding() throws IOException {
+        // 1비트 이미지라 메모리는 작지만 헤더상 4,800만 화소 — 디코딩 전에 거부돼야 한다
+        BufferedImage huge = new BufferedImage(8000, 6000, BufferedImage.TYPE_BYTE_BINARY);
+        MockMultipartFile file = toMultipart(huge, "png", "huge.png", "image/png");
+
+        assertThatThrownBy(() -> imageProcessor.process(file))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.FILE_TOO_LARGE);
+    }
+
+    @Test
     void process_smallImage_notUpscaled() throws IOException {
         BufferedImage original = new BufferedImage(200, 100, BufferedImage.TYPE_INT_RGB);
         MockMultipartFile file = toMultipart(original, "png", "small.png", "image/png");
