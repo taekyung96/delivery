@@ -2,6 +2,8 @@ package com.delivery.user.service;
 
 import com.delivery.user.entity.SocialProvider;
 import com.delivery.user.vo.OwnerContactVo;
+import com.delivery.user.vo.OwnerDetailVo;
+import com.delivery.user.vo.OwnerListResponseVo;
 import com.delivery.user.vo.UserAuthStatusVo;
 import com.delivery.user.vo.UserCredentialVo;
 import com.delivery.user.vo.UserSummaryVo;
@@ -74,6 +76,18 @@ public interface UserService {
 
     /** 정지를 해제한다. 대상이 사장님이 아니면 FORBIDDEN, 없으면 NOT_FOUND. */
     void activate(Long targetUserId);
+
+    /**
+     * 사장님 목록 (검색·상태 필터·페이지, D1·D2·D5·D6).
+     *
+     * @param status ACTIVE·PENDING·SUSPENDED 중 하나, 전체면 null·빈 문자열. 그 외 값이면 INVALID_INPUT
+     * @param q      '@'가 있으면 이메일 정확 검색, 아니면 이름 부분 검색. 없으면 전체
+     * @param page   0부터 시작하는 페이지 번호
+     */
+    OwnerListResponseVo listOwners(String status, String q, int page);
+
+    /** 사장님 상세(user 영역)만 조회한다. 대상이 사장님이 아니거나 없으면 NOT_FOUND. */
+    OwnerDetailVo findOwnerDetail(Long userId);
 
     /**
      * 간편 로그인 손님을 가입시킨다. 이름이 비어 있으면 "손님", 50자를 넘으면 앞 50자로 자른다.

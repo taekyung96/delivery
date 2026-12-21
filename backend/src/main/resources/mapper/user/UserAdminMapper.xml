@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.delivery.user.mapper.UserAdminMapper">
+
+    <!-- 이메일 정확 검색(해시)·이름 부분 검색(ILIKE)은 목록·건수 조회가 함께 쓴다 (D2). -->
+    <sql id="ownerSearchFilter">
+        <if test="emailHash != null">
+            AND u.user_email_hash = #{emailHash}
+        </if>
+        <if test="nameLike != null">
+            AND u.user_name ILIKE #{nameLike} ESCAPE '\'
+        </if>
+    </sql>
+
+    <select id="findOwners" resultType="com.delivery.user.vo.OwnerListRowVo">
+        SELECT
+            u.user_id AS user_id,
+            u.user_name AS user_name,
+            u.user_email_enc AS user_email_enc,
+            s.store_name AS store_name,
+            u.user_status AS user_status,
+            (u.user_password IS NOT NULL) AS has_password,
+            u.last_login_at AS last_login_at,
+            u.created_at AS created_at
+        FROM tb_user u
+        LEFT JOIN tb_store s ON s.owner_user_id = u.user_id AND s.use_yn = 'Y'
+        WHERE u.user_role = 'OWNER'
+        <if test="status == 'ACTIVE'">
+            AND u.user_status = 'ACTIVE' AND u.user_password IS NOT NULL
+        </if>
+        <if test="status == 'PENDING'">
+            AND u.user_status = 'ACTIVE' AND u.user_password IS NULL
+        </if>
+        <if test="status == 'SUSPENDED'">
+            AND u.user_status = 'SUSPENDED'
+        </if>
+        <include refid="ownerSearchFilter"/>
+        ORDER BY u.created_at DESC, u.user_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countByStatus" resultType="com.delivery.user.vo.OwnerStatusCountsVo">
+        SELECT
+            COUNT(*) AS "all",
+            COALESCE(SUM(CASE WHEN u.user_status = 'ACTIVE' AND u.user_password IS NOT NULL THEN 1 ELSE 0 END), 0) AS active,
+            COALESCE(SUM(CASE WHEN u.user_status = 'ACTIVE' AND u.user_password IS NULL THEN 1 ELSE 0 END), 0) AS pending,
+            COALESCE(SUM(CASE WHEN u.user_status = 'SUSPENDED' THEN 1 ELSE 0 END), 0) AS suspended
+        FROM tb_user u
+        WHERE u.user_role = 'OWNER'
+        <include refid="ownerSearchFilter"/>
+    </select>
+
+</mapper>

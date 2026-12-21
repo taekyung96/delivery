@@ -1,9 +1,11 @@
 package com.delivery.auth.service;
 
 import com.delivery.auth.entity.LoginType;
+import com.delivery.auth.vo.LoginAttemptVo;
 import com.delivery.auth.vo.LoginClientInfo;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -38,6 +40,9 @@ public interface LoginHistoryService {
      */
     void recordFailure(Long userId, String userEmailHash, LoginType loginType, String failureReason,
                         LoginClientInfo clientInfo, OffsetDateTime at);
+
+    /** userId의 최근 로그인 시도 limit건(최신순) — 운영자 상세 화면(D4). IP는 원문 그대로 준다. */
+    List<LoginAttemptVo> findRecent(Long userId, int limit);
 
     /**
      * 잠금 계산 기준점 1건.

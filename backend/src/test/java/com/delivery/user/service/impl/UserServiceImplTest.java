@@ -5,6 +5,7 @@ import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.user.entity.UserEntity;
 import com.delivery.user.entity.SocialProvider;
+import com.delivery.user.mapper.UserAdminMapper;
 import com.delivery.user.repository.UserPasswordHistoryRepository;
 import com.delivery.user.repository.UserRepository;
 import com.delivery.user.repository.SocialAccountRepository;
@@ -45,11 +46,12 @@ class UserServiceImplTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final SocialAccountRepository socialAccountRepository = mock(SocialAccountRepository.class);
     private final UserPasswordHistoryRepository userPasswordHistoryRepository = mock(UserPasswordHistoryRepository.class);
+    private final UserAdminMapper userAdminMapper = mock(UserAdminMapper.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final CryptoProperties cryptoProperties = new CryptoProperties(randomBase64Key(), randomBase64Key());
     private final Clock clock = Clock.systemUTC();
     private final UserServiceImpl userService = new UserServiceImpl(
-            userRepository, socialAccountRepository, userPasswordHistoryRepository, passwordEncoder,
+            userRepository, socialAccountRepository, userPasswordHistoryRepository, userAdminMapper, passwordEncoder,
             cryptoProperties, clock);
 
     @Test
