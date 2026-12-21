@@ -5,6 +5,7 @@ import { Badge } from "@/components/common/Badge";
 import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
 import { PageLoading } from "@/components/common/PageLoading";
+import { useToast } from "@/components/common/Toast";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageBody } from "@/components/layout/PageBody";
@@ -58,17 +59,13 @@ function SectionCard({
  */
 export function OwnerDetailView({ userId }: { userId: number }) {
     const { codes } = useCodes("STORE_CATEGORY");
+    const { showToast } = useToast();
     const [owner, setOwner] = useState<OwnerDetail | null>(null);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
 
     const resendAction = useAsyncAction();
-    const [resendMessage, setResendMessage] = useState<string | null>(null);
-    const [resendError, setResendError] = useState<string | null>(null);
-
     const activateAction = useAsyncAction();
-    const [activateError, setActivateError] = useState<string | null>(null);
-
     const [suspendOpen, setSuspendOpen] = useState(false);
 
     /** 처음 불러온 뒤 다시 불러올 때(정지·정지 해제 후) 쓴다. 이벤트 핸들러에서만 호출한다. */
@@ -112,8 +109,6 @@ export function OwnerDetailView({ userId }: { userId: number }) {
     }, [userId]);
 
     async function handleResend() {
-        setResendError(null);
-        setResendMessage(null);
         try {
             const result = await resendAction.run(() =>
                 reissuePasswordSetupLink(userId),
@@ -121,18 +116,30 @@ export function OwnerDetailView({ userId }: { userId: number }) {
             if (!result) {
                 return;
             }
-            setResendMessage(
+            showToast(
                 result.mailSent
-                    ? "설정 링크를 다시 보냈어요."
-                    : "메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.",
+                    ? {
+                          variant: "success",
+                          message:
+                              "설정 링크를 다시 보냈어요. 이전 링크는 쓸 수 없어요",
+                      }
+                    : {
+                          variant: "error",
+                          message:
+                              "메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.",
+                          action: { label: "다시 시도", onClick: handleResend },
+                      },
             );
         } catch (err) {
-            setResendError(messageOf(err, "링크를 다시 보내지 못했어요"));
+            showToast({
+                variant: "error",
+                message: messageOf(err, "링크를 다시 보내지 못했어요"),
+                action: { label: "다시 시도", onClick: handleResend },
+            });
         }
     }
 
     async function handleActivate() {
-        setActivateError(null);
         try {
             const ok = await activateAction.run(async () => {
                 await activateOwner(userId);
@@ -142,8 +149,12 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                 return;
             }
             load();
+            showToast({ variant: "success", message: "정지를 해제했어요" });
         } catch (err) {
-            setActivateError(messageOf(err, "정지를 해제하지 못했어요"));
+            showToast({
+                variant: "error",
+                message: messageOf(err, "정지를 해제하지 못했어요"),
+            });
         }
     }
 
@@ -210,19 +221,19 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                     <dt className="text-text-tertiary">
                                         이메일
                                     </dt>
-                                    <dd className="text-text-primary">
+                                    <dd className="text-text-primary tabular-nums">
                                         {owner.userEmail}
                                     </dd>
                                     <dt className="text-text-tertiary">
                                         등록일
                                     </dt>
-                                    <dd className="text-text-primary">
+                                    <dd className="text-text-primary tabular-nums">
                                         {formatFullDate(owner.createdAt)}
                                     </dd>
                                     <dt className="text-text-tertiary">
                                         비밀번호 설정일
                                     </dt>
-                                    <dd className="text-text-primary">
+                                    <dd className="text-text-primary tabular-nums">
                                         {owner.passwordChangedAt
                                             ? formatFullDateTime(
                                                   owner.passwordChangedAt,
@@ -232,7 +243,7 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                     <dt className="text-text-tertiary">
                                         마지막 로그인
                                     </dt>
-                                    <dd className="text-text-primary">
+                                    <dd className="text-text-primary tabular-nums">
                                         {owner.lastLoginAt
                                             ? formatFullDateTime(
                                                   owner.lastLoginAt,
@@ -249,14 +260,6 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                             정지된 계정이에요. 해제하면 사장님이
                                             다시 로그인할 수 있어요.
                                         </p>
-                                        {activateError && (
-                                            <p
-                                                role="alert"
-                                                className="text-caption text-danger-text"
-                                            >
-                                                {activateError}
-                                            </p>
-                                        )}
                                         <div className="flex flex-wrap gap-2">
                                             <Button
                                                 variant="primary"
@@ -275,22 +278,6 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                             링크를 다시 보내 주세요. 이전 링크는
                                             바로 쓸 수 없게 돼요.
                                         </p>
-                                        {resendMessage && (
-                                            <p
-                                                role="status"
-                                                className="text-caption text-success"
-                                            >
-                                                {resendMessage}
-                                            </p>
-                                        )}
-                                        {resendError && (
-                                            <p
-                                                role="alert"
-                                                className="text-caption text-danger-text"
-                                            >
-                                                {resendError}
-                                            </p>
-                                        )}
                                         <div className="flex flex-wrap gap-2">
                                             <Button
                                                 variant="secondary"
@@ -322,13 +309,13 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                         <dt className="text-text-tertiary">
                                             가게 이름
                                         </dt>
-                                        <dd className="text-text-primary">
+                                        <dd className="text-text-primary tabular-nums">
                                             {owner.store.storeName}
                                         </dd>
                                         <dt className="text-text-tertiary">
                                             분류
                                         </dt>
-                                        <dd className="text-text-primary">
+                                        <dd className="text-text-primary tabular-nums">
                                             {categoryLabel}
                                         </dd>
                                         <dt className="text-text-tertiary">
@@ -349,7 +336,7 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                         <dt className="text-text-tertiary">
                                             주문 조건
                                         </dt>
-                                        <dd className="text-text-primary">
+                                        <dd className="text-text-primary tabular-nums">
                                             최소{" "}
                                             {formatPrice(
                                                 owner.store.minOrderAmount,
@@ -394,13 +381,13 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                                         <tr
                                                             key={`${login.loginAt}-${index}`}
                                                         >
-                                                            <td className="h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label">
+                                                            <td className="h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label tabular-nums">
                                                                 {formatShortDateTime(
                                                                     login.loginAt,
                                                                 )}
                                                             </td>
                                                             <td
-                                                                className={`h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label font-bold ${login.success ? "text-success" : "text-danger-text"}`}
+                                                                className={`h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label font-bold tabular-nums ${login.success ? "text-success" : "text-danger-text"}`}
                                                             >
                                                                 {login.success
                                                                     ? "성공"
@@ -408,7 +395,7 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                                                           login.failureReason,
                                                                       )}
                                                             </td>
-                                                            <td className="h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label text-text-secondary">
+                                                            <td className="h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label text-text-secondary tabular-nums">
                                                                 {login.maskedIp}
                                                             </td>
                                                         </tr>

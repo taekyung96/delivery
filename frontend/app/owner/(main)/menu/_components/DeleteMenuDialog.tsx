@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
+import { useToast } from "@/components/common/Toast";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { ApiError } from "@/lib/api/client";
 import { deleteMenu } from "@/lib/api/menu";
@@ -33,13 +33,12 @@ export function DeleteMenuDialog({
     onDeleted,
 }: DeleteMenuDialogProps) {
     const { run, pending } = useAsyncAction();
-    const [error, setError] = useState<string | null>(null);
+    const { showToast } = useToast();
 
     async function handleDelete() {
         if (!menu) {
             return;
         }
-        setError(null);
         try {
             const ok = await run(async () => {
                 await deleteMenu(menu.menuId);
@@ -49,8 +48,12 @@ export function DeleteMenuDialog({
                 return;
             }
             onDeleted(menu.menuId);
+            showToast({ variant: "success", message: "메뉴를 삭제했어요" });
         } catch (err) {
-            setError(messageOf(err, "삭제하지 못했어요"));
+            showToast({
+                variant: "error",
+                message: messageOf(err, "삭제하지 못했어요"),
+            });
         }
     }
 
@@ -69,15 +72,10 @@ export function DeleteMenuDialog({
                 삭제하면 손님 화면에서 바로 사라져요. 이미 들어온 주문 내역은
                 그대로 남아요. 잠시 팔지 않을 거라면 품절 처리를 써 주세요.
             </p>
-            {error && (
-                <p role="alert" className="text-caption text-danger-text">
-                    {error}
-                </p>
-            )}
             <div className="mt-1 flex gap-2">
                 <Button
                     variant="secondary"
-                    size="large"
+                    size="medium"
                     className="flex-1 md:flex-initial"
                     onClick={onClose}
                     disabled={pending}
@@ -86,7 +84,7 @@ export function DeleteMenuDialog({
                 </Button>
                 <Button
                     variant="danger"
-                    size="large"
+                    size="medium"
                     className="flex-1 md:flex-initial"
                     onClick={handleDelete}
                     loading={pending}
