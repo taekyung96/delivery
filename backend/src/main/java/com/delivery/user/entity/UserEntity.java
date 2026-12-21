@@ -14,6 +14,9 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.type.YesNoConverter;
+
+import java.time.OffsetDateTime;
 
 /**
  * 회원. 손님은 간편 로그인, 사장님·운영자는 이메일 + 비밀번호로 로그인한다.
@@ -46,6 +49,24 @@ public class UserEntity extends BaseTimeEntity {
     @Column(name = "user_role", nullable = false, length = 20)
     private UserRole userRole;
 
+    @Column(name = "last_login_at")
+    private OffsetDateTime lastLoginAt;
+
+    @Column(name = "password_changed_at")
+    private OffsetDateTime passwordChangedAt;
+
+    @Convert(converter = YesNoConverter.class)
+    @Column(name = "password_change_required_yn", nullable = false)
+    private boolean passwordChangeRequired;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "user_status", nullable = false, length = 20)
+    private UserStatus userStatus = UserStatus.ACTIVE;
+
+    /** Access 토큰 즉시 무효화 기준 시각 (A2). */
+    @Column(name = "credentials_changed_at")
+    private OffsetDateTime credentialsChangedAt;
+
     private UserEntity(String userEmail, String userEmailHash, String userPassword, String userName, UserRole userRole) {
         this.userEmail = userEmail;
         this.userEmailHash = userEmailHash;
@@ -73,5 +94,47 @@ public class UserEntity extends BaseTimeEntity {
      */
     public static UserEntity createSocialUser(String userName) {
         return new UserEntity(null, null, null, userName, UserRole.CUSTOMER);
+    }
+
+    /** 로그인 성공 시각을 기록한다 (S5). */
+    public void recordLogin(OffsetDateTime at) {
+        this.lastLoginAt = at;
+    }
+
+    /** 비밀번호를 바꾼다. 다음 로그인 필수 변경 표시를 해제하고 토큰 무효화 기준 시각을 갱신한다 (A2). */
+    public void changePassword(String encodedPassword, OffsetDateTime at) {
+        this.userPassword = encodedPassword;
+        this.passwordChangedAt = at;
+        this.credentialsChangedAt = at;
+        this.passwordChangeRequired = false;
+    }
+
+    /** 다음 로그인 때 비밀번호 변경을 강제한다 (S3, 운영자 초기 비밀번호). */
+    public void requirePasswordChange() {
+        this.passwordChangeRequired = true;
+    }
+
+    /** 계정을 정지한다. 토큰 무효화 기준 시각도 갱신해 이미 발급된 토큰을 즉시 무효화한다 (A1·A2). */
+    public void suspend(OffsetDateTime at) {
+        this.userStatus = UserStatus.SUSPENDED;
+        this.credentialsChangedAt = at;
+    }
+
+    /** 정지를 해제한다. */
+    public void activate() {
+        this.userStatus = UserStatus.ACTIVE;
+    }
+
+    public boolean isActive() {
+        return this.userStatus == UserStatus.ACTIVE;
+    }
+
+    /**
+     * 비밀번호는 그대로 두고 Access 토큰 무효화 기준 시각만 갱신한다. 로그인된 상태에서 비밀번호 변경 API로
+     * 현재 비밀번호를 대입하는 시도가 임계치를 넘었을 때, 비밀번호를 바꾸지 않고도 지금 들고 있는 토큰을
+     * 죽이기 위해 쓴다.
+     */
+    public void invalidateCredentials(OffsetDateTime at) {
+        this.credentialsChangedAt = at;
     }
 }

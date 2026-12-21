@@ -3,6 +3,7 @@ package com.delivery.auth.oauth;
 import com.delivery.auth.cookie.AuthCookieManager;
 import com.delivery.auth.service.AuthService;
 import com.delivery.auth.vo.AuthTokens;
+import com.delivery.auth.vo.LoginClientInfo;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -38,7 +39,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
             OAuth2AuthenticationToken token = (OAuth2AuthenticationToken) authentication;
             OAuthUserInfo userInfo = OAuthUserInfo.from(token.getAuthorizedClientRegistrationId(),
                     token.getPrincipal().getAttributes());
-            AuthTokens tokens = authService.loginSocial(userInfo);
+            AuthTokens tokens = authService.loginSocial(userInfo, LoginClientInfo.from(request));
             authCookieManager.addTokens(response, tokens);
             redirectStrategy.sendRedirect(request, response, SUCCESS_REDIRECT);
         } catch (Exception e) {

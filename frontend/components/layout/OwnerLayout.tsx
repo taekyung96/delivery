@@ -5,6 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { OwnerMobileDrawer } from "@/components/layout/OwnerMobileDrawer";
 import { OwnerMobileTopBar } from "@/components/layout/OwnerMobileTopBar";
 import { OwnerSidebarContent } from "@/components/layout/OwnerSidebarContent";
+import { usePasswordChangeGuard } from "@/hooks/usePasswordChangeGuard";
 import { useRoleGuard } from "@/hooks/useRoleGuard";
 import { LOGIN_PATH } from "@/lib/constants/authRoutes";
 import { ownerMenuTitleFor } from "@/lib/constants/ownerMenu";
@@ -17,6 +18,7 @@ import { ownerMenuTitleFor } from "@/lib/constants/ownerMenu";
  */
 export function OwnerLayout({ children }: { children: ReactNode }) {
     const { user } = useRoleGuard("OWNER", LOGIN_PATH.OWNER);
+    usePasswordChangeGuard(user);
     const pathname = usePathname();
     const [drawerOpen, setDrawerOpen] = useState(false);
     const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -28,7 +30,8 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
         setDrawerOpen(false);
     }
 
-    if (!user) {
+    // 비밀번호를 먼저 바꿔야 하는 계정은 usePasswordChangeGuard가 이동시키는 동안 (main) 화면을 그리지 않는다
+    if (!user || user.passwordChangeReason) {
         return (
             <p role="status" className="p-6 text-body-sm text-text-secondary">
                 로그인 상태를 확인하고 있어요

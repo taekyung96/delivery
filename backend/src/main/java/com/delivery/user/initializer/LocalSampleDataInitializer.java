@@ -3,7 +3,6 @@ package com.delivery.user.initializer;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.user.service.UserService;
-import com.delivery.user.vo.OwnerRegisterRequestVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -34,8 +33,9 @@ public class LocalSampleDataInitializer implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         try {
-            userService.registerOwner(
-                    new OwnerRegisterRequestVo(SAMPLE_OWNER_EMAIL, SAMPLE_OWNER_PASSWORD, SAMPLE_OWNER_USER_NAME));
+            // shortcut: owner-pass-1은 새 비밀번호 정책(S4·A4)을 어길 수 있다 — createOwnerWithPassword는
+            // 정책 검사를 건너뛰는 로컬 전용 내부 메서드라 그대로 둔다. 실제 등록(D4)은 메일 설정 링크를 쓴다
+            userService.createOwnerWithPassword(SAMPLE_OWNER_EMAIL, SAMPLE_OWNER_PASSWORD, SAMPLE_OWNER_USER_NAME);
             log.info("로컬 샘플 사장님 계정을 만들었어요");
         } catch (BusinessException e) {
             if (e.getErrorCode() == ErrorCode.DUPLICATE_EMAIL) {

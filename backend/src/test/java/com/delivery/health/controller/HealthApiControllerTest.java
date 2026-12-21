@@ -5,6 +5,7 @@ import com.delivery.auth.oauth.CookieOAuth2AuthorizationRequestRepository;
 import com.delivery.auth.oauth.OAuth2LoginFailureHandler;
 import com.delivery.auth.oauth.OAuth2LoginSuccessHandler;
 import com.delivery.global.config.SecurityConfig;
+import com.delivery.user.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -30,6 +31,8 @@ class HealthApiControllerTest {
     // SecurityConfig가 JWT 필터를 만들 때 필요하다. 토큰이 없는 요청이라 동작은 쓰이지 않는다
     @MockitoBean
     private JwtProvider jwtProvider;
+    @MockitoBean
+    private UserService userService;
 
     // SecurityConfig의 oauth2Login() 설정이 빈 등록 시점에 필요로 하는 의존성들.
     // 이 테스트는 /api/health만 확인하므로 동작은 쓰이지 않는다

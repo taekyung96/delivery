@@ -53,11 +53,10 @@ class UserServiceIntegrationTest {
     }
 
     @Test
-    void registerOwner_storesEncryptedEmailHashAndBcrypt() {
+    void createOwnerWithPassword_storesEncryptedEmailHashAndBcrypt() {
         String email = uniqueEmail();
 
-        OwnerRegisterResponseVo response = userService.registerOwner(
-                new OwnerRegisterRequestVo(email, "password123", "테스트 사장님"));
+        OwnerRegisterResponseVo response = userService.createOwnerWithPassword(email, "password123", "테스트 사장님");
 
         Map<String, Object> row = jdbcTemplate.queryForMap(
                 "SELECT user_email_enc, user_email_hash, user_password, user_role FROM tb_user WHERE user_id = ?",
@@ -70,22 +69,21 @@ class UserServiceIntegrationTest {
     }
 
     @Test
-    void registerOwner_sameEmailIgnoringCaseAndSpaces_rejected() {
+    void createOwnerWithPassword_sameEmailIgnoringCaseAndSpaces_rejected() {
         String email = uniqueEmail();
-        userService.registerOwner(new OwnerRegisterRequestVo(email, "password123", "사장님1"));
+        userService.createOwnerWithPassword(email, "password123", "사장님1");
 
-        assertThatThrownBy(() -> userService.registerOwner(
-                new OwnerRegisterRequestVo("  " + email.toUpperCase() + " ", "password123", "사장님2")))
+        assertThatThrownBy(() -> userService.createOwnerWithPassword(
+                "  " + email.toUpperCase() + " ", "password123", "사장님2"))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.DUPLICATE_EMAIL);
     }
 
     @Test
-    void registerOwner_thenReload_decryptsEmail() {
+    void createOwnerWithPassword_thenReload_decryptsEmail() {
         String email = uniqueEmail();
-        OwnerRegisterResponseVo response = userService.registerOwner(
-                new OwnerRegisterRequestVo(email, "password123", "사장님"));
+        OwnerRegisterResponseVo response = userService.createOwnerWithPassword(email, "password123", "사장님");
 
         // 영속성 컨텍스트를 비워 DB에서 다시 읽게 한다 — EncryptConverter의 복호화 경로를 확인
         entityManager.flush();
@@ -98,14 +96,38 @@ class UserServiceIntegrationTest {
     @Test
     void findCredentialByEmail_normalizesEmail() {
         String email = uniqueEmail();
-        OwnerRegisterResponseVo response = userService.registerOwner(
-                new OwnerRegisterRequestVo(email, "password123", "사장님"));
+        OwnerRegisterResponseVo response = userService.createOwnerWithPassword(email, "password123", "사장님");
 
         UserCredentialVo credential = userService.findCredentialByEmail(" " + email.toUpperCase()).orElseThrow();
 
         assertThat(credential.userId()).isEqualTo(response.userId());
         assertThat(credential.userRole()).isEqualTo(UserRole.OWNER);
         assertThat(passwordEncoder.matches("password123", credential.encodedPassword())).isTrue();
+    }
+
+    @Test
+    void registerOwner_createsWithoutPassword_cannotLoginUntilSetup() {
+        String email = uniqueEmail();
+
+        OwnerRegisterResponseVo response = userService.registerOwner(new OwnerRegisterRequestVo(email, "사장님"));
+
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT user_password, password_changed_at FROM tb_user WHERE user_id = ?", response.userId());
+        assertThat(row.get("user_password")).isNull();
+        assertThat(row.get("password_changed_at")).isNull();
+        // 비밀번호가 없으면 로그인 검증 정보 자체가 조회되지 않는다(LOGIN_FAILED로 이어짐)
+        assertThat(userService.findCredentialByEmail(email)).isEmpty();
+    }
+
+    @Test
+    void registerOwner_duplicateEmail_rejected() {
+        String email = uniqueEmail();
+        userService.registerOwner(new OwnerRegisterRequestVo(email, "사장님1"));
+
+        assertThatThrownBy(() -> userService.registerOwner(new OwnerRegisterRequestVo(email, "사장님2")))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.DUPLICATE_EMAIL);
     }
 
     @Test
@@ -127,7 +149,7 @@ class UserServiceIntegrationTest {
     @Test
     void createAdminIfAbsent_emailBelongsToOwner_doesNotChangeRole() {
         String email = uniqueEmail();
-        userService.registerOwner(new OwnerRegisterRequestVo(email, "password123", "사장님"));
+        userService.createOwnerWithPassword(email, "password123", "사장님");
 
         userService.createAdminIfAbsent(email, "adminpass123");
 

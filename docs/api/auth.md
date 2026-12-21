@@ -1,6 +1,6 @@
 # 인증 API
 
-> 기준 ADR: [0006](../adr/0006-login-jwt-social.md), [0016](../adr/0016-email-login-jwt-csrf.md). 사장님·운영자의 이메일 + 비밀번호 로그인, 손님 간편 로그인(ADR [0018](../adr/0018-social-login.md)), 토큰 재발급·로그아웃, 운영자의 사장님 계정 등록을 다룬다.
+> 기준 ADR: [0006](../adr/0006-login-jwt-social.md), [0016](../adr/0016-email-login-jwt-csrf.md), [0020](../adr/0020-login-security.md)(잠금·비밀번호 정책·설정 링크). 사장님·운영자의 이메일 + 비밀번호 로그인, 손님 간편 로그인(ADR [0018](../adr/0018-social-login.md)), 토큰 재발급·로그아웃, 운영자의 사장님 계정 등록을 다룬다.
 
 ## 1. 공통 사항
 
@@ -11,17 +11,26 @@
 
 ## 2. API 목록
 
-| 메서드·경로              | 권한    | 요청                            | 응답 `data`                    | 쿠키                                                             |
-| ------------------------ | ------- | ------------------------------- | ------------------------------ | ---------------------------------------------------------------- |
-| `GET /api/auth/csrf`     | 모두    | —                               | `null`                         | `XSRF-TOKEN` 설정                                                |
-| `POST /api/auth/login`   | 모두    | `{ email, password }`           | `{ userId, userName, userRole }` | `ACCESS_TOKEN`(`Path=/`), `REFRESH_TOKEN`(`Path=/api/auth`) 설정 |
-| `POST /api/auth/refresh` | 모두    | `REFRESH_TOKEN` 쿠키            | `{ userId, userName, userRole }` | 두 토큰 새로 설정(로테이션)                                      |
-| `POST /api/auth/logout`  | 모두    | `REFRESH_TOKEN` 쿠키(없어도 됨) | `null`                         | 두 토큰 삭제(값 비우고 `Max-Age=0`)                              |
-| `GET /api/auth/me`       | 로그인  | —                               | `{ userId, userName, userRole }` | —                                                                |
-| `POST /api/admin/owners` | `ADMIN` | `{ email, password, userName }` | `{ userId, userName }`         | —                                                                |
+| 메서드·경로 | 권한 | 요청 | 응답 `data` | 쿠키 |
+| --- | --- | --- | --- | --- |
+| `GET /api/auth/csrf` | 모두 | — | `null` | `XSRF-TOKEN` 설정 |
+| `POST /api/auth/login` | 모두 | `{ email, password }` | `AuthUser` | `ACCESS_TOKEN`(`Path=/`), `REFRESH_TOKEN`(`Path=/api/auth`) 설정 |
+| `POST /api/auth/refresh` | 모두 | `REFRESH_TOKEN` 쿠키 | `AuthUser` | 두 토큰 새로 설정(로테이션) |
+| `POST /api/auth/logout` | 모두 | `REFRESH_TOKEN` 쿠키(없어도 됨) | `null` | 두 토큰 삭제(값 비우고 `Max-Age=0`) |
+| `GET /api/auth/me` | 로그인 | — | `AuthUser` | — |
+| `POST /api/auth/password` | 로그인 | `{ currentPassword, newPassword }` | `AuthUser` | 두 토큰 새로 설정. 다른 기기의 토큰은 모두 폐기 |
+| `GET /api/auth/password-setup/{token}` | 모두 | — | `{ userName, expiresAt }` | — |
+| `POST /api/auth/password-setup` | 모두 | `{ token, newPassword }` | `{ userName }` | 없음 (로그인시키지 않음) |
+| `POST /api/admin/owners` | `ADMIN` | `{ email, userName }` | `{ userId, userName, mailSent, setupUrl? }` | — |
+| `POST /api/admin/owners/{userId}/password-setup-link` | `ADMIN` | — | `{ userId, userName, mailSent, setupUrl? }` | — |
+| `POST /api/admin/users/{userId}/suspend` | `ADMIN` | — | `null` | — (대상의 토큰 전부 폐기) |
+| `POST /api/admin/users/{userId}/activate` | `ADMIN` | — | `null` | — |
 
-- `role`은 `CUSTOMER`·`OWNER`·`ADMIN` 중 하나다.
-- `POST /api/auth/login`·`refresh`·`logout`은 비로그인 상태에서도 호출할 수 있게 `permitAll`이다(로그인 전이거나, 만료된 토큰으로도 로그아웃할 수 있어야 하기 때문).
+- `AuthUser` = `{ userId, userName, userRole, passwordChangeReason }`. `userRole`은 `CUSTOMER`·`OWNER`·`ADMIN` 중 하나, `passwordChangeReason`은 `EXPIRED`(바꾼 지 90일 경과)·`INITIAL`(운영자 초기 비밀번호)·`null`.
+- `passwordChangeReason`이 있으면 비밀번호를 바꾸기 전까지 아래 5개 외의 요청은 `PASSWORD_CHANGE_REQUIRED`(403)로 막힌다: `POST /api/auth/password`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/auth/csrf`, `POST /api/auth/refresh`. 화면은 이 오류를 받으면 비밀번호 변경 화면으로 보낸다.
+- `setupUrl`은 메일을 보내지 못했고 `app.mail.expose-setup-url-when-unsent=true`(local 프로파일만)일 때만 담긴다.
+- 정지·해제 대상은 사장님만이다. 운영자 자신이나 다른 역할이면 `FORBIDDEN`.
+- `POST /api/auth/login`·`refresh`·`logout`·`password-setup`은 비로그인 상태에서도 호출할 수 있게 `permitAll`이다(로그인 전이거나, 만료된 토큰으로도 로그아웃할 수 있어야 하기 때문).
 
 ## 3. 요청·응답 형태
 
@@ -32,26 +41,59 @@
 { "email": "owner1@test.com", "password": "owner-pass-1" }
 
 // 성공 응답 (쿠키 2개도 함께 설정됨)
-{ "success": true, "data": { "userId": 3, "userName": "테스트 사장님", "userRole": "OWNER" }, "error": null }
+{ "success": true, "data": { "userId": 3, "userName": "테스트 사장님", "userRole": "OWNER", "passwordChangeReason": null }, "error": null }
 
-// 실패 응답 — 이메일 없음·비밀번호 틀림 모두 같은 메시지 (가입 여부를 알 수 없게 함)
-{ "success": false, "data": null, "error": { "code": "LOGIN_FAILED", "message": "이메일 또는 비밀번호가 맞지 않아요" } }
+// 실패 응답 — 이메일 없음·비밀번호 틀림 모두 같은 메시지 (가입 여부를 알 수 없게 함). 3번째 실패부터 failureCount
+{ "success": false, "data": null, "error": { "code": "LOGIN_FAILED", "message": "이메일 또는 비밀번호가 맞지 않아요", "details": { "failureCount": 3 } } }
+
+// 5번째 실패 또는 잠금 중 — 맞는 비밀번호여도 거부
+{ "success": false, "data": null, "error": { "code": "LOGIN_LOCKED", "message": "로그인을 잠시 할 수 없어요", "details": { "lockedUntil": "2026-12-21T14:30:00+09:00" } } }
+
+// 비밀번호는 맞지만 정지된 계정 (틀리면 LOGIN_FAILED와 같음)
+{ "success": false, "data": null, "error": { "code": "ACCOUNT_SUSPENDED", "message": "이용이 정지된 계정이에요" } }
 ```
+
+- **잠금 규칙** (ADR 0020): 그 이메일의 마지막 성공 또는 잠금 시작 이후 실패가 5번이면 30분 잠근다. 없는 이메일도 똑같이 세고 잠근다. `details`는 값이 없으면 생략된다.
+
+### `POST /api/auth/password`
+
+```json
+// 요청
+{ "currentPassword": "old-Pass-1", "newPassword": "Newpass12!" }
+
+// 실패 — 현재 비밀번호 틀림 (30분 안에 5번이면 토큰을 모두 폐기해 다시 로그인해야 함)
+{ "success": false, "data": null, "error": { "code": "CURRENT_PASSWORD_MISMATCH", "message": "현재 비밀번호가 맞지 않아요" } }
+```
+
+- 새 비밀번호 규칙: 영문 대문자·소문자·숫자·특수문자 중 3종 이상 8자 이상 또는 2종 이상 10자 이상, 64자·72바이트 이하. 흔한 비밀번호(544개)·이메일 `@` 앞부분(4자 이상) 포함이면 `PASSWORD_POLICY_VIOLATION`, 현재와 같으면 `PASSWORD_SAME_AS_CURRENT`, 최근 3개와 같으면 `PASSWORD_REUSED`.
+- 성공하면 `credentials_changed_at`이 갱신돼, 이 시각 이전에 발급된 Access 토큰은 다른 기기에서 바로 거부된다.
+
+### `GET /api/auth/password-setup/{token}` · `POST /api/auth/password-setup`
+
+```json
+// GET 성공 — 화면에 이름과 링크 만료 시각을 보여 준다
+{ "success": true, "data": { "userName": "테스트 사장님", "expiresAt": "2026-12-21T15:30:00+09:00" }, "error": null }
+
+// 만료·사용됨·없는 토큰 모두 같은 응답
+{ "success": false, "data": null, "error": { "code": "INVALID_SETUP_TOKEN", "message": "링크가 만료됐거나 이미 사용됐어요" } }
+
+// POST 요청 — 규칙은 비밀번호 변경과 같다
+{ "token": "…", "newPassword": "Newpass12!" }
+```
+
+- 링크는 발급 후 1시간, 한 번만 쓸 수 있다. 새 링크를 발급하면 이전 링크는 무효가 된다. 토큰은 DB에 SHA-256 해시로만 저장한다.
 
 ### `POST /api/admin/owners`
 
 ```json
-// 요청 — password는 8~64자, 그리고 UTF-8 72바이트 이하(BCrypt 한도. 한글은 1자 = 3바이트라 24자까지)
-{ "email": "owner1@test.com", "password": "owner-pass-1", "userName": "테스트 사장님" }
+// 요청 — 비밀번호는 받지 않는다. 사장님이 메일의 설정 링크로 직접 정한다 (ADR 0020)
+{ "email": "owner@example.com", "userName": "테스트 사장님" }
 
-// 성공 응답
-{ "success": true, "data": { "userId": 3, "userName": "테스트 사장님" }, "error": null }
+// 성공 응답 — 메일 발송 실패면 mailSent=false (계정은 만들어짐, 재발송 API로 다시 보낸다)
+{ "success": true, "data": { "userId": 3, "userName": "테스트 사장님", "mailSent": true }, "error": null }
 
 // 실패 응답 — 같은 이메일(대소문자·앞뒤 공백 무시)이 이미 있으면
 { "success": false, "data": null, "error": { "code": "DUPLICATE_EMAIL", "message": "이미 등록된 이메일이에요" } }
-
-// 실패 응답 — 비밀번호가 72바이트를 넘으면
-{ "success": false, "data": null, "error": { "code": "INVALID_INPUT", "message": "비밀번호가 너무 길어요 (한글은 24자까지)" } }
 ```
 
 ## 4. 쿠키
@@ -71,11 +113,20 @@
 | ----------------------- | --------- | ------------------------------------------------------------------------------- |
 | `INVALID_INPUT`         | 400       | 요청 값 검증 실패 (`@Valid`)                                                    |
 | `UNAUTHORIZED`          | 401       | 로그인이 필요함 (토큰 없음·만료)                                                |
-| `LOGIN_FAILED`          | 401       | 이메일 또는 비밀번호가 틀림                                                     |
+| `LOGIN_FAILED`          | 401       | 이메일 또는 비밀번호가 틀림 (3번째부터 `details.failureCount`)                  |
+| `LOGIN_LOCKED`          | 423       | 5번 실패로 30분 잠김 (`details.lockedUntil`)                                    |
+| `ACCOUNT_SUSPENDED`     | 403       | 정지된 계정 (비밀번호가 맞을 때만)                                              |
+| `PASSWORD_CHANGE_REQUIRED` | 403    | 비밀번호를 바꾸기 전에는 쓸 수 없는 API                                         |
+| `PASSWORD_POLICY_VIOLATION` | 400   | 새 비밀번호가 조합 규칙·흔한 비밀번호·이메일 포함 검사에 걸림                   |
+| `PASSWORD_SAME_AS_CURRENT` | 400    | 새 비밀번호가 현재와 같음                                                       |
+| `PASSWORD_REUSED`       | 400       | 최근 3개 비밀번호와 같음                                                        |
+| `CURRENT_PASSWORD_MISMATCH` | 400   | 비밀번호 변경 시 현재 비밀번호가 틀림                                           |
+| `INVALID_SETUP_TOKEN`   | 400       | 설정 링크가 만료·사용됨·없음                                                    |
 | `INVALID_REFRESH_TOKEN` | 401       | Refresh 토큰이 없거나·만료·폐기됨 — 다시 로그인 필요                            |
 | `FORBIDDEN`             | 403       | 로그인은 했지만 역할 권한이 없음                                                |
 | `CSRF_INVALID`          | 403       | `X-XSRF-TOKEN` 헤더가 없거나 쿠키 값과 다름 (권한 문제가 아니라 토큰이 낡은 것) |
 | `DUPLICATE_EMAIL`       | 409       | 사장님 등록 시 같은 이메일이 이미 있음                                          |
+| `NOT_FOUND`             | 404       | 대상 없음 (없는 사용자, 매핑 없는 경로)                                         |
 
 - `FORBIDDEN`과 `CSRF_INVALID`를 구분하는 이유: 전자는 그 역할로는 애초에 접근할 수 없는 API이고, 후자는 접근 권한은 있지만 CSRF 토큰이 오래됐거나 빠진 경우다. 화면은 `CSRF_INVALID`를 받으면 `GET /api/auth/csrf`로 토큰을 새로 받아 요청을 한 번 재시도한다.
 
@@ -109,9 +160,9 @@ JSON API가 아니라 **브라우저 이동(302 리다이렉트)** 으로 진행
 
 ## 8. 사장님 계정 등록 (curl)
 
-로컬(`local` 프로파일)에서는 서버가 시작할 때 샘플 사장님 계정(`owner1@test.com` / `owner-pass-1`)이 자동으로 만들어진다(`app.seed.local-sample.enabled`, ADR 0017). 아래 curl은 **그 외에 추가로** 사장님 계정을 등록할 때 쓴다.
+로컬(`local` 프로파일)에서는 서버가 시작할 때 샘플 사장님 계정(`owner1@test.com` / `owner-pass-1`, 규칙 검사 없이 직접 넣음)이 자동으로 만들어진다(`app.seed.local-sample.enabled`, ADR 0017). 아래 curl은 **그 외에 추가로** 사장님 계정을 등록할 때 쓴다.
 
-운영자 화면은 아직 없다(ADR 0016). 아래 스크립트로 운영자 계정에 로그인한 뒤 사장님 계정을 등록한다. 백엔드(`8080`)가 떠 있어야 한다.
+운영자 화면은 아직 없다(ADR 0016). 아래 스크립트로 운영자 계정에 로그인한 뒤 사장님 계정을 등록하면 설정 링크 메일이 간다. 백엔드(`8080`)가 떠 있어야 한다. 운영자가 첫 로그인이면(`passwordChangeReason: "INITIAL"`) 화면 `/admin/login`에서 비밀번호부터 바꾼다.
 
 ```bash
 # 백엔드(8080)가 떠 있을 때. 운영자 계정으로 로그인한 뒤 사장님을 등록한다
@@ -121,14 +172,16 @@ xsrf() { awk '$6=="XSRF-TOKEN"{print $7}' "$JAR"; }
 
 curl -s -c "$JAR" -b "$JAR" "$API/api/auth/csrf" > /dev/null
 read -p "운영자 이메일: " ADMIN_EMAIL; read -s -p "운영자 비밀번호: " ADMIN_PASSWORD; echo
+read -p "사장님 이메일: " OWNER_EMAIL; read -p "사장님 이름: " OWNER_NAME
 curl -s -c "$JAR" -b "$JAR" -H "X-XSRF-TOKEN: $(xsrf)" -H "Content-Type: application/json" \
     -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" "$API/api/auth/login"; echo
 
 curl -s -c "$JAR" -b "$JAR" -H "X-XSRF-TOKEN: $(xsrf)" -H "Content-Type: application/json" \
-    -d '{"email":"owner1@test.com","password":"owner-pass-1","userName":"테스트 사장님"}' \
+    -d "{\"email\":\"$OWNER_EMAIL\",\"userName\":\"$OWNER_NAME\"}" \
     "$API/api/admin/owners"; echo
 rm -f "$JAR"
 ```
 
 - `$JAR`(쿠키 저장 파일)로 CSRF·로그인 쿠키를 요청 사이에 이어간다. `xsrf()`는 그 파일에서 `XSRF-TOKEN` 값만 뽑는다.
 - 운영자 이메일·비밀번호는 화면 입력(`read`)으로 받아 스크립트나 셸 기록에 평문으로 남지 않게 한다.
+- 링크를 다시 보내려면 같은 방식으로 로그인한 뒤 `POST $API/api/admin/owners/{userId}/password-setup-link`를 호출한다.

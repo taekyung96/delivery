@@ -22,6 +22,8 @@ import java.util.Optional;
 public class JwtProvider {
 
     private static final String ROLE_CLAIM = "role";
+    /** 비밀번호 변경이 필요한 상태로 발급됐는지 표시하는 클레임 (D3). */
+    private static final String PASSWORD_CHANGE_REQUIRED_CLAIM = "pwd_change";
 
     private final SecretKey key;
     private final Duration accessTokenTtl;
@@ -33,12 +35,17 @@ public class JwtProvider {
         this.clock = clock;
     }
 
-    /** subject = 회원 ID, role 클레임 = 역할. */
-    public String createAccessToken(Long userId, UserRole userRole) {
+    /**
+     * subject = 회원 ID, role 클레임 = 역할, pwd_change 클레임 = 비밀번호 변경 필요 여부 (D3).
+     *
+     * @param passwordChangeRequired 로그인 직후 비밀번호 변경이 필요한 상태(INITIAL·EXPIRED)인지
+     */
+    public String createAccessToken(Long userId, UserRole userRole, boolean passwordChangeRequired) {
         Instant now = clock.instant();
         return Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim(ROLE_CLAIM, userRole.name())
+                .claim(PASSWORD_CHANGE_REQUIRED_CLAIM, passwordChangeRequired)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(accessTokenTtl)))
                 .signWith(key)
@@ -60,7 +67,11 @@ public class JwtProvider {
             if (subject == null || role == null) {
                 return Optional.empty();
             }
-            return Optional.of(new AuthUser(Long.valueOf(subject), UserRole.valueOf(role)));
+            boolean passwordChangeRequired = Boolean.TRUE.equals(claims.get(PASSWORD_CHANGE_REQUIRED_CLAIM, Boolean.class));
+            // jjwt는 iat을 초 단위(NumericDate)로 다뤄 Date에도 초 정밀도만 남는다 — Access 토큰 즉시 무효화(A2) 비교가 이를 전제한다
+            Instant issuedAt = claims.getIssuedAt() != null ? claims.getIssuedAt().toInstant() : clock.instant();
+            return Optional.of(new AuthUser(Long.valueOf(subject), UserRole.valueOf(role), passwordChangeRequired,
+                    issuedAt));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }

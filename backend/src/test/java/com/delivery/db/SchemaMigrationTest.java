@@ -44,6 +44,8 @@ class SchemaMigrationTest {
         assertThat(tables).containsExactlyInAnyOrder(
                 "tb_attach_file_group", "tb_attach_file",
                 "tb_user", "tb_social_account", "tb_refresh_token",
+                "tb_user_login_history", "tb_password_setup_token", "tb_user_password_history",
+                "tb_mail_template", "tb_mail_send_history",
                 "tb_code_group", "tb_code",
                 "tb_store", "tb_menu",
                 "tb_order", "tb_order_item", "tb_payment",
@@ -168,5 +170,41 @@ class SchemaMigrationTest {
                 """, ownerId))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("tb_store_open_yn_ck");
+    }
+
+    /** login_type에는 EMAIL·KAKAO·NAVER·GOOGLE 외의 값을 넣을 수 없어야 한다 (V3). */
+    @Test
+    @Transactional
+    void loginHistory_invalidLoginType_rejected() {
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO tb_user_login_history (login_type, success_yn, client_ip)
+                VALUES ('FACEBOOK', 'Y', '127.0.0.1')
+                """))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("tb_user_login_history_login_type_ck");
+    }
+
+    /** tb_user.password_change_required_yn도 다른 _yn 컬럼처럼 Y·N만 허용해야 한다 (V3). */
+    @Test
+    @Transactional
+    void user_invalidPasswordChangeRequiredYn_rejected() {
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO tb_user (user_name, user_role, password_change_required_yn)
+                VALUES ('테스트', 'OWNER', 'X')
+                """))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("tb_user_password_change_required_yn_ck");
+    }
+
+    /** tb_user.user_status는 ACTIVE·SUSPENDED만 허용해야 한다 (V4, A1). */
+    @Test
+    @Transactional
+    void user_invalidUserStatus_rejected() {
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO tb_user (user_name, user_role, user_status)
+                VALUES ('테스트', 'OWNER', 'DELETED')
+                """))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("tb_user_user_status_ck");
     }
 }

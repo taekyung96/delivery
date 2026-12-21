@@ -4,12 +4,19 @@
 export type UserRole = "CUSTOMER" | "OWNER" | "ADMIN";
 
 /**
+ * 로그인 직후 비밀번호 변경이 필요한 사유. backend PasswordChangeReason과 짝을 이룬다 (S2·S3).
+ * EXPIRED: 바꾼 지 90일 경과, INITIAL: 운영자가 만들어 준 초기 비밀번호로 첫 로그인.
+ */
+export type PasswordChangeReason = "EXPIRED" | "INITIAL";
+
+/**
  * 로그인한 사용자 정보. backend AuthUserResponseVo와 짝을 이룬다.
  */
 export interface AuthUser {
     userId: number;
     userName: string;
     userRole: UserRole;
+    passwordChangeReason: PasswordChangeReason | null;
 }
 
 /**
@@ -18,4 +25,35 @@ export interface AuthUser {
 export interface LoginRequest {
     email: string;
     password: string;
+}
+
+/**
+ * 로그인한 회원의 비밀번호 변경 요청. backend AuthPasswordChangeRequestVo와 짝을 이룬다.
+ */
+export interface PasswordChangeRequest {
+    currentPassword: string;
+    newPassword: string;
+}
+
+/**
+ * 비밀번호 설정 링크 확인 응답. backend AuthPasswordSetupInfoResponseVo와 짝을 이룬다.
+ */
+export interface PasswordSetupInfo {
+    userName: string;
+    expiresAt: string;
+}
+
+/**
+ * 비밀번호 설정 요청. backend AuthPasswordSetupRequestVo와 짝을 이룬다.
+ */
+export interface PasswordSetupRequest {
+    token: string;
+    newPassword: string;
+}
+
+/**
+ * 비밀번호 설정 완료 응답. backend AuthPasswordSetupResponseVo와 짝을 이룬다. 로그인시키지 않아 토큰이 없다.
+ */
+export interface PasswordSetupResult {
+    userName: string;
 }

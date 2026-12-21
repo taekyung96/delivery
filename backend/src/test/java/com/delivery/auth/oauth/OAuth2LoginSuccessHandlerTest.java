@@ -46,8 +46,8 @@ class OAuth2LoginSuccessHandlerTest {
     @Test
     void onAuthenticationSuccess_setsTokenCookies_andRedirectsHome() throws Exception {
         AuthTokens tokens = new AuthTokens("access-token", "refresh-token",
-                new UserSummaryVo(1L, "닉네임", UserRole.CUSTOMER));
-        when(authService.loginSocial(any())).thenReturn(tokens);
+                new UserSummaryVo(1L, "닉네임", UserRole.CUSTOMER, null));
+        when(authService.loginSocial(any(), any())).thenReturn(tokens);
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -60,7 +60,7 @@ class OAuth2LoginSuccessHandlerTest {
 
     @Test
     void onAuthenticationSuccess_authServiceThrows_redirectsToLoginError() throws Exception {
-        when(authService.loginSocial(any())).thenThrow(new RuntimeException("실패"));
+        when(authService.loginSocial(any(), any())).thenThrow(new RuntimeException("실패"));
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
 

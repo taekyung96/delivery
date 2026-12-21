@@ -13,4 +13,6 @@ export interface ApiResponse<T> {
 export interface ApiErrorBody {
     code: string;
     message: string;
+    /** 실패 횟수(failureCount)·잠금 해제 시각(lockedUntil)처럼 코드별로 달라지는 부가 정보. 비어 있으면 생략된다. */
+    details?: Record<string, unknown>;
 }

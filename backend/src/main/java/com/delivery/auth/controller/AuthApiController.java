@@ -4,12 +4,18 @@ import com.delivery.auth.cookie.AuthCookieManager;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.auth.service.AuthService;
 import com.delivery.auth.vo.AuthLoginRequestVo;
+import com.delivery.auth.vo.AuthPasswordChangeRequestVo;
+import com.delivery.auth.vo.AuthPasswordSetupInfoResponseVo;
+import com.delivery.auth.vo.AuthPasswordSetupRequestVo;
+import com.delivery.auth.vo.AuthPasswordSetupResponseVo;
 import com.delivery.auth.vo.AuthUserResponseVo;
 import com.delivery.auth.vo.AuthTokens;
+import com.delivery.auth.vo.LoginClientInfo;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.response.ApiResponse;
 import com.delivery.user.service.UserService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +23,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -44,8 +51,8 @@ public class AuthApiController {
 
     @PostMapping("/login")
     public ApiResponse<AuthUserResponseVo> login(@Valid @RequestBody AuthLoginRequestVo request,
-                                                 HttpServletResponse response) {
-        AuthTokens tokens = authService.login(request);
+                                                 HttpServletRequest httpRequest, HttpServletResponse response) {
+        AuthTokens tokens = authService.login(request, LoginClientInfo.from(httpRequest));
         authCookieManager.addTokens(response, tokens);
         return ApiResponse.success(AuthUserResponseVo.from(tokens.user()));
     }
@@ -72,5 +79,28 @@ public class AuthApiController {
     public ApiResponse<AuthUserResponseVo> me(@AuthenticationPrincipal AuthUser authUser) {
         return ApiResponse.success(AuthUserResponseVo.from(userService.findSummary(authUser.userId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED))));
+    }
+
+    @PostMapping("/password")
+    public ApiResponse<AuthUserResponseVo> changePassword(@AuthenticationPrincipal AuthUser authUser,
+                                                           @Valid @RequestBody AuthPasswordChangeRequestVo request,
+                                                           HttpServletRequest httpRequest, HttpServletResponse response) {
+        AuthTokens tokens = authService.changePassword(authUser.userId(), request.currentPassword(),
+                request.newPassword(), LoginClientInfo.from(httpRequest));
+        authCookieManager.addTokens(response, tokens);
+        return ApiResponse.success(AuthUserResponseVo.from(tokens.user()));
+    }
+
+    /** 비밀번호 설정 링크 확인(S6). 모르거나 만료·사용된 링크는 모두 INVALID_SETUP_TOKEN. */
+    @GetMapping("/password-setup/{token}")
+    public ApiResponse<AuthPasswordSetupInfoResponseVo> passwordSetupInfo(@PathVariable String token) {
+        return ApiResponse.success(authService.getPasswordSetupInfo(token));
+    }
+
+    /** 비밀번호 설정(S6). 로그인시키지 않고 로그인 화면으로 보낸다. */
+    @PostMapping("/password-setup")
+    public ApiResponse<AuthPasswordSetupResponseVo> passwordSetup(
+            @Valid @RequestBody AuthPasswordSetupRequestVo request) {
+        return ApiResponse.success(authService.completePasswordSetup(request.token(), request.newPassword()));
     }
 }

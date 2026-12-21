@@ -4,18 +4,25 @@
  * 서버 컴포넌트가 Spring을 직접 호출할 때 쓸, 요청 쿠키를 그대로 넘기는 함수는 별도로 추가한다(아직 없음).
  */
 import type { ApiResponse } from "@/types/api";
-import { loginPathFor } from "@/lib/constants/authRoutes";
+import { loginPathFor, passwordPathFor } from "@/lib/constants/authRoutes";
 
 /**
  * 백엔드가 내려준 에러를 감싸는 예외. code로 분기 처리할 수 있다.
  */
 export class ApiError extends Error {
     code: string;
+    /** 실패 횟수(failureCount)·잠금 해제 시각(lockedUntil)처럼 코드별로 달라지는 부가 정보. */
+    details?: Record<string, unknown>;
 
-    constructor(code: string, message: string) {
+    constructor(
+        code: string,
+        message: string,
+        details?: Record<string, unknown>,
+    ) {
         super(message);
         this.name = "ApiError";
         this.code = code;
+        this.details = details;
     }
 }
 
@@ -135,9 +142,16 @@ async function parse<T>(response: Response): Promise<T> {
         throw networkError();
     }
     if (!body.success) {
+        const code = body.error?.code ?? "UNKNOWN";
+        // 비밀번호를 먼저 바꿔야 하는 계정이 다른 API를 부르면(D3) 화면 이동만으로는 막을 수 없는 경우까지
+        // 여기서 한 번에 막는다 — 어떤 apiFetch 호출이든 이 코드를 받으면 비밀번호 화면으로 보낸다.
+        if (code === "PASSWORD_CHANGE_REQUIRED") {
+            redirectToPasswordChange();
+        }
         throw new ApiError(
-            body.error?.code ?? "UNKNOWN",
+            code,
             body.error?.message ?? "요청에 실패했어요",
+            body.error?.details,
         );
     }
     return body.data as T;
@@ -149,6 +163,17 @@ function redirectToLogin(): void {
         return;
     }
     const target = loginPathFor(window.location.pathname);
+    if (target !== window.location.pathname) {
+        window.location.assign(target);
+    }
+}
+
+/** 현재 화면에 맞는 비밀번호 변경 화면으로 보낸다. 이미 그 화면이면 이동하지 않는다. */
+function redirectToPasswordChange(): void {
+    if (typeof window === "undefined") {
+        return;
+    }
+    const target = passwordPathFor(window.location.pathname);
     if (target !== window.location.pathname) {
         window.location.assign(target);
     }

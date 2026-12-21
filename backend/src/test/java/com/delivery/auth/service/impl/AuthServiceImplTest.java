@@ -3,11 +3,16 @@ package com.delivery.auth.service.impl;
 import com.delivery.auth.jwt.JwtProperties;
 import com.delivery.auth.jwt.JwtProvider;
 import com.delivery.auth.oauth.OAuthUserInfo;
+import com.delivery.auth.repository.PasswordSetupTokenRepository;
 import com.delivery.auth.repository.RefreshTokenRepository;
+import com.delivery.auth.service.LoginHistoryService;
 import com.delivery.auth.vo.AuthTokens;
+import com.delivery.auth.vo.LoginClientInfo;
 import com.delivery.user.entity.UserRole;
 import com.delivery.user.entity.SocialProvider;
+import com.delivery.user.entity.UserStatus;
 import com.delivery.user.service.UserService;
+import com.delivery.user.vo.UserAuthStatusVo;
 import com.delivery.user.vo.UserSummaryVo;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -32,22 +37,28 @@ import static org.mockito.Mockito.when;
 class AuthServiceImplTest {
 
     private static final OAuthUserInfo KAKAO_INFO = new OAuthUserInfo(SocialProvider.KAKAO, "kakao-1", "닉네임");
+    private static final LoginClientInfo CLIENT_INFO = new LoginClientInfo("127.0.0.1", "test-agent");
 
     private final UserService userService = mock(UserService.class);
     private final RefreshTokenRepository refreshTokenRepository = mock(RefreshTokenRepository.class);
+    private final PasswordSetupTokenRepository passwordSetupTokenRepository = mock(PasswordSetupTokenRepository.class);
     private final JwtProvider jwtProvider = mock(JwtProvider.class);
     private final JwtProperties jwtProperties = mock(JwtProperties.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-16T00:00:00Z"), ZoneOffset.UTC);
+    private final LoginHistoryService loginHistoryService = mock(LoginHistoryService.class);
     private final AuthServiceImpl authService = new AuthServiceImpl(
-            userService, refreshTokenRepository, jwtProvider, jwtProperties, passwordEncoder, clock);
+            userService, refreshTokenRepository, passwordSetupTokenRepository, jwtProvider, jwtProperties,
+            passwordEncoder, clock, loginHistoryService);
 
-    /** issueTokens가 참조하는 회원 요약·JWT 발급·Refresh TTL을 세팅한다. */
+    /** issueTokens가 참조하는 회원 요약·JWT 발급·Refresh TTL을 세팅한다. loginSocial은 계정 상태도 먼저 본다 (A1). */
     private void stubIssueTokens(Long userId) {
         when(userService.findSummary(userId))
-                .thenReturn(Optional.of(new UserSummaryVo(userId, "닉네임", UserRole.CUSTOMER)));
+                .thenReturn(Optional.of(new UserSummaryVo(userId, "닉네임", UserRole.CUSTOMER, null)));
+        when(userService.findAuthStatus(userId))
+                .thenReturn(Optional.of(new UserAuthStatusVo(null, UserStatus.ACTIVE)));
         when(jwtProperties.refreshTokenTtl()).thenReturn(Duration.ofDays(14));
-        when(jwtProvider.createAccessToken(userId, UserRole.CUSTOMER)).thenReturn("access-token");
+        when(jwtProvider.createAccessToken(userId, UserRole.CUSTOMER, false)).thenReturn("access-token");
     }
 
     @Test
@@ -55,7 +66,7 @@ class AuthServiceImplTest {
         when(userService.findUserIdBySocial(SocialProvider.KAKAO, "kakao-1")).thenReturn(Optional.of(1L));
         stubIssueTokens(1L);
 
-        AuthTokens tokens = authService.loginSocial(KAKAO_INFO);
+        AuthTokens tokens = authService.loginSocial(KAKAO_INFO, CLIENT_INFO);
 
         assertThat(tokens.accessToken()).isEqualTo("access-token");
         verify(userService, never()).registerSocialCustomer(any(), any(), any());
@@ -67,7 +78,7 @@ class AuthServiceImplTest {
         when(userService.registerSocialCustomer(SocialProvider.KAKAO, "kakao-1", "닉네임")).thenReturn(2L);
         stubIssueTokens(2L);
 
-        AuthTokens tokens = authService.loginSocial(KAKAO_INFO);
+        AuthTokens tokens = authService.loginSocial(KAKAO_INFO, CLIENT_INFO);
 
         assertThat(tokens.accessToken()).isEqualTo("access-token");
         verify(userService).registerSocialCustomer(SocialProvider.KAKAO, "kakao-1", "닉네임");
@@ -83,7 +94,7 @@ class AuthServiceImplTest {
                 .thenThrow(new DataIntegrityViolationException("tb_social_account_provider_provider_user_id_uk"));
         stubIssueTokens(3L);
 
-        AuthTokens tokens = authService.loginSocial(KAKAO_INFO);
+        AuthTokens tokens = authService.loginSocial(KAKAO_INFO, CLIENT_INFO);
 
         assertThat(tokens.accessToken()).isEqualTo("access-token");
     }

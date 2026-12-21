@@ -2,7 +2,6 @@ package com.delivery.auth;
 
 import com.delivery.global.util.CryptoUtils;
 import com.delivery.user.service.UserService;
-import com.delivery.user.vo.OwnerRegisterRequestVo;
 import com.delivery.user.vo.OwnerRegisterResponseVo;
 import com.delivery.support.TestTags;
 import jakarta.servlet.http.Cookie;
@@ -57,8 +56,7 @@ class RefreshTokenConcurrencyIntegrationTest {
     /** 사장님 계정을 하나 등록하고 userId를 기억해 둔다(정리용). */
     private String registerOwner() {
         String email = "concurrency-" + UUID.randomUUID() + "@test.com";
-        OwnerRegisterResponseVo response = userService.registerOwner(
-                new OwnerRegisterRequestVo(email, PASSWORD, "동시성 테스트 사장님"));
+        OwnerRegisterResponseVo response = userService.createOwnerWithPassword(email, PASSWORD, "동시성 테스트 사장님");
         userId = response.userId();
         return email;
     }
@@ -66,6 +64,9 @@ class RefreshTokenConcurrencyIntegrationTest {
     @AfterEach
     void cleanUp() {
         if (userId != null) {
+            // 로그인마다 tb_user_login_history에 이력이 남아(REQUIRES_NEW로 커밋) FK가 걸리므로 먼저 지운다
+            jdbcTemplate.update("DELETE FROM tb_user_login_history WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_refresh_token WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
         }

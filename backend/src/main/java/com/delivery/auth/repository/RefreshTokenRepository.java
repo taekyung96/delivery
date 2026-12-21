@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
 import java.util.Optional;
@@ -22,7 +23,12 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntity
             + "where r.id = :id and r.revoked = false")
     int revokeIfActive(@Param("id") Long id, @Param("now") OffsetDateTime now);
 
-    /** 회원의 유효한 Refresh 토큰을 모두 폐기한다 (재사용 감지 시). */
+    /**
+     * 회원의 유효한 Refresh 토큰을 모두 폐기한다 (재사용 감지 시). 활성 트랜잭션이 없는 호출부(비밀번호
+     * 변경 API 대입 차단 등, 바깥 트랜잭션의 롤백과 무관하게 커밋돼야 하는 경로)에서도 바로 쓸 수 있도록
+     * 메서드 자체에 @Transactional을 둔다 — 이미 트랜잭션이 있으면 그대로 참여한다.
+     */
+    @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update RefreshTokenEntity r set r.revoked = true, r.updatedAt = :now "
             + "where r.userId = :userId and r.revoked = false")

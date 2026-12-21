@@ -1,17 +1,29 @@
 package com.delivery.auth.service.impl;
 
+import com.delivery.auth.entity.LoginType;
+import com.delivery.auth.entity.PasswordSetupTokenEntity;
 import com.delivery.auth.entity.RefreshTokenEntity;
+import com.delivery.auth.entity.UserLoginHistoryEntity;
 import com.delivery.auth.jwt.JwtProperties;
 import com.delivery.auth.jwt.JwtProvider;
 import com.delivery.auth.oauth.OAuthUserInfo;
+import com.delivery.auth.repository.PasswordSetupTokenRepository;
 import com.delivery.auth.repository.RefreshTokenRepository;
 import com.delivery.auth.service.AuthService;
+import com.delivery.auth.service.LoginHistoryService;
+import com.delivery.auth.service.LoginHistoryService.LoginResetPoint;
 import com.delivery.auth.vo.AuthLoginRequestVo;
+import com.delivery.auth.vo.AuthPasswordSetupInfoResponseVo;
+import com.delivery.auth.vo.AuthPasswordSetupResponseVo;
 import com.delivery.auth.vo.AuthTokens;
+import com.delivery.auth.vo.LoginClientInfo;
+import com.delivery.auth.vo.PasswordSetupTokenVo;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.util.CryptoUtils;
+import com.delivery.user.entity.UserStatus;
 import com.delivery.user.service.UserService;
+import com.delivery.user.vo.UserAuthStatusVo;
 import com.delivery.user.vo.UserCredentialVo;
 import com.delivery.user.vo.UserSummaryVo;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,16 +36,20 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Base64;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * 이메일 로그인·재발급·로그아웃 구현 (ADR 0006, 0016).
+ * 이메일 로그인·간편 로그인·재발급·로그아웃 구현 (ADR 0006, 0016, 로그인 보안 계획 S1·S5·D1·D2·D6).
  */
 @Service
 public class AuthServiceImpl implements AuthService {
 
     private static final int REFRESH_TOKEN_BYTES = 32;
+    private static final int SETUP_TOKEN_BYTES = 32;
+    /** 설정 링크 유효 시간 (S6, 2026-12-16 추가 결정 — 1시간). */
+    private static final Duration SETUP_TOKEN_TTL = Duration.ofHours(1);
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     /**
      * 같은 Refresh 토큰이 이미 교체된 직후(유예 시간 안)에 다시 오면 다른 탭의 정상 재발급으로 보고
@@ -41,48 +57,126 @@ public class AuthServiceImpl implements AuthService {
      * 여러 탭이 같은 Refresh 토큰으로 동시에 재발급을 시도할 수 있기 때문이다.
      */
     private static final Duration REUSE_GRACE = Duration.ofSeconds(10);
+    /** 이 횟수부터 "N번 틀렸어요" 안내를 응답에 싣는다 (D2). */
+    private static final int FAILURE_COUNT_NOTICE_THRESHOLD = 3;
+    /** 이 연속 실패 수에 도달하면 잠근다 (S1). */
+    private static final int FAILURE_THRESHOLD = 5;
+    private static final Duration LOCK_DURATION = Duration.ofMinutes(30);
+    /**
+     * 비밀번호 변경 API(POST /api/auth/password)에서 현재 비밀번호를 이 횟수만큼 틀리면(보안 리뷰 — 탈취한
+     * 세션 쿠키로 로그인 잠금을 우회해 현재 비밀번호를 대입하는 공격 차단) 토큰을 즉시 무효화한다.
+     */
+    private static final int PASSWORD_CHANGE_MISMATCH_THRESHOLD = 5;
+    private static final Duration PASSWORD_CHANGE_MISMATCH_WINDOW = Duration.ofMinutes(30);
 
     private final UserService userService;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordSetupTokenRepository passwordSetupTokenRepository;
     private final JwtProvider jwtProvider;
     private final JwtProperties jwtProperties;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final LoginHistoryService loginHistoryService;
     /** 없는 이메일로 로그인할 때 비교에 쓰는 해시. 실제 계정 비교와 걸리는 시간을 맞추기 위한 값이다. */
     private final String dummyPasswordHash;
 
     public AuthServiceImpl(UserService userService, RefreshTokenRepository refreshTokenRepository,
-                           JwtProvider jwtProvider, JwtProperties jwtProperties,
-                           PasswordEncoder passwordEncoder, Clock clock) {
+                           PasswordSetupTokenRepository passwordSetupTokenRepository, JwtProvider jwtProvider,
+                           JwtProperties jwtProperties, PasswordEncoder passwordEncoder, Clock clock,
+                           LoginHistoryService loginHistoryService) {
         this.userService = userService;
         this.refreshTokenRepository = refreshTokenRepository;
+        this.passwordSetupTokenRepository = passwordSetupTokenRepository;
         this.jwtProvider = jwtProvider;
         this.jwtProperties = jwtProperties;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
+        this.loginHistoryService = loginHistoryService;
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     // 비밀번호 비교(BCrypt) 중에는 DB 커넥션을 쥐고 있지 않도록 트랜잭션을 걸지 않는다.
-    // findCredentialByEmail·issueTokens 안의 조회·저장은 각자 자기 트랜잭션에서 실행된다.
+    // findCredentialByEmail·issueTokens·loginHistoryService의 기록은 각자 자기 트랜잭션에서 실행된다.
     @Override
-    public AuthTokens login(AuthLoginRequestVo request) {
+    public AuthTokens login(AuthLoginRequestVo request, LoginClientInfo clientInfo) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        String userEmailHash = userService.hashEmail(request.email());
         Optional<UserCredentialVo> credential = userService.findCredentialByEmail(request.email());
+        Long userId = credential.map(UserCredentialVo::userId).orElse(null);
+
+        // 잠금 계산(S1, D1, 보안 리뷰 반영): "기준점"은 이 이메일 해시의 가장 최근 성공 또는 LOCK_STARTED
+        // 행이다. 기준점 이후의 BAD_CREDENTIALS 수만 세므로 창(최근 N건) 밖으로 실패가 밀려날 일이 없고,
+        // 잠금 중 시도(LOCKED 행)는 기준점도 되지 않고 수에도 안 들어가 아무리 많이 시도해도(홍수 공격)
+        // 해제 시각이 늘어나거나 계산이 흐트러지지 않는다. 기준점이 LOCK_STARTED면 그 시각 + 30분까지
+        // 잠금이고, 그 시각이 지나면 성공 없이도 다음 실패부터 다시 0부터 세어 5번 틀리면 또 잠긴다.
+        Optional<LoginResetPoint> resetPoint = loginHistoryService.findResetPoint(userEmailHash);
+        OffsetDateTime activeLockedUntil = resetPoint
+                .filter(LoginResetPoint::lockStarted)
+                .map(point -> point.at().plus(LOCK_DURATION))
+                .filter(now::isBefore)
+                .orElse(null);
+        if (activeLockedUntil != null) {
+            // 잠금 중에도 맞는 비밀번호를 거부해야 하므로 실제 비교 없이, 응답 시간만 맞추려고 더미 해시와 비교한다
+            passwordEncoder.matches(request.password(), dummyPasswordHash);
+            loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL,
+                    UserLoginHistoryEntity.FAILURE_REASON_LOCKED, clientInfo, now);
+            throw lockedException(activeLockedUntil);
+        }
+
         // 없는 이메일도 BCrypt 비교를 한 번 해서, 응답 시간 차이로 가입 여부를 알 수 없게 한다
         String encodedPassword = credential.map(UserCredentialVo::encodedPassword).orElse(dummyPasswordHash);
         boolean matches = passwordEncoder.matches(request.password(), encodedPassword);
         if (credential.isEmpty() || !matches) {
-            throw new BusinessException(ErrorCode.LOGIN_FAILED);
+            long failuresSinceReset = loginHistoryService.countBadCredentialsSince(
+                    userEmailHash, resetPoint.map(LoginResetPoint::at));
+            int failureCount = (int) failuresSinceReset + 1;
+            if (failureCount >= FAILURE_THRESHOLD) {
+                // 이번 실패가 5번째 — 이 행 자체가 다음 잠금 계산의 새 기준점이 된다
+                loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL,
+                        UserLoginHistoryEntity.FAILURE_REASON_LOCK_STARTED, clientInfo, now);
+                throw lockedException(now.plus(LOCK_DURATION));
+            }
+            loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL,
+                    UserLoginHistoryEntity.FAILURE_REASON_BAD_CREDENTIALS, clientInfo, now);
+            throw failedException(failureCount);
         }
-        return issueTokens(credential.get().userId());
+
+        // 비밀번호가 맞을 때만 계정 상태를 본다 — 틀린 비밀번호는 정지 여부와 무관하게 일반 실패로 처리해
+        // 계정이 정지됐다는 사실 자체를 숨긴다 (A1, 시안 O1-3)
+        if (credential.get().userStatus() == UserStatus.SUSPENDED) {
+            throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
+        }
+
+        loginHistoryService.recordSuccess(userId, userEmailHash, LoginType.EMAIL, clientInfo, now);
+        userService.updateLastLoginAt(userId, now);
+        return issueTokens(userId);
     }
 
-    // findUserIdBySocial·registerSocialCustomer·issueTokens 안의 조회·저장은 각자 자기 트랜잭션에서
-    // 실행된다. 로그인과 같은 이유로 이 메서드 자체는 트랜잭션을 걸지 않는다.
+    private BusinessException lockedException(OffsetDateTime lockedUntil) {
+        return new BusinessException(ErrorCode.LOGIN_LOCKED, Map.of("lockedUntil", lockedUntil));
+    }
+
+    private BusinessException failedException(int consecutiveFailures) {
+        if (consecutiveFailures >= FAILURE_COUNT_NOTICE_THRESHOLD) {
+            return new BusinessException(ErrorCode.LOGIN_FAILED, Map.of("failureCount", consecutiveFailures));
+        }
+        return new BusinessException(ErrorCode.LOGIN_FAILED);
+    }
+
+    // findUserIdBySocial·registerSocialCustomer·issueTokens·loginHistoryService의 기록은 각자 자기
+    // 트랜잭션에서 실행된다. 로그인과 같은 이유로 이 메서드 자체는 트랜잭션을 걸지 않는다.
     @Override
-    public AuthTokens loginSocial(OAuthUserInfo info) {
+    public AuthTokens loginSocial(OAuthUserInfo info, LoginClientInfo clientInfo) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
         Long userId = userService.findUserIdBySocial(info.provider(), info.providerUserId())
                 .orElseGet(() -> registerSocialUser(info));
+        // 정지된 손님은 로그인시키지 않는다 (A1) — 호출하는 쪽(OAuth2LoginSuccessHandler)이 실패 리다이렉트로 처리한다
+        if (!userService.findAuthStatus(userId).map(UserAuthStatusVo::active).orElse(false)) {
+            throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
+        }
+        // 간편 로그인은 비밀번호가 없어 잠금 대상이 아니다 — 성공 이력과 마지막 로그인 일시만 남긴다 (D6)
+        loginHistoryService.recordSuccess(userId, null, LoginType.valueOf(info.provider().name()), clientInfo, now);
+        userService.updateLastLoginAt(userId, now);
         return issueTokens(userId);
     }
 
@@ -121,6 +215,11 @@ public class AuthServiceImpl implements AuthService {
         if (saved.isExpired(now)) {
             throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
         }
+        // 정지된 회원은 재발급도 거부한다 (A2) — 정지 시 Refresh 토큰을 전부 폐기하므로 보통 위의 재사용 감지에서
+        // 이미 걸리지만, 방어적으로 한 번 더 본다
+        if (!userService.findAuthStatus(saved.getUserId()).map(UserAuthStatusVo::active).orElse(false)) {
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
+        }
         return issueTokens(saved.getUserId());
     }
 
@@ -132,6 +231,111 @@ public class AuthServiceImpl implements AuthService {
         }
         refreshTokenRepository.findByTokenHash(CryptoUtils.sha256Hex(refreshToken))
                 .ifPresent(token -> refreshTokenRepository.revokeIfActive(token.getRefreshTokenId(), OffsetDateTime.now(clock)));
+    }
+
+    // login()과 같은 이유로 이 메서드 자체는 트랜잭션을 걸지 않는다 — 현재 비밀번호 불일치 임계치 초과 시
+    // 토큰을 무효화한 "다음"에 예외를 던져야 하는데, 메서드 전체를 트랜잭션으로 묶으면 그 예외(RuntimeException)
+    // 때문에 바깥 트랜잭션이 롤백되면서 방금 한 무효화까지 함께 취소돼 버린다. changePasswordChecked·
+    // revokeAllByUserId·issueTokens는 각자 자기 트랜잭션(또는 리포지터리 메서드 자체 트랜잭션)에서 커밋된다.
+    @Override
+    public AuthTokens changePassword(Long userId, String currentPassword, String newPassword,
+                                      LoginClientInfo clientInfo) {
+        UserCredentialVo credential = userService.findCredentialById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        if (!passwordEncoder.matches(currentPassword, credential.encodedPassword())) {
+            rejectCurrentPasswordMismatch(userId, credential.userEmail(), clientInfo);
+        }
+        if (passwordEncoder.matches(newPassword, credential.encodedPassword())) {
+            throw new BusinessException(ErrorCode.PASSWORD_SAME_AS_CURRENT);
+        }
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        // 정책 검사(S4·A4)·재사용 금지(A3)·반영은 UserService와 공유한다 — 비밀번호 설정(Task3)도 같은 메서드를 쓴다
+        userService.changePasswordChecked(userId, newPassword, now);
+        // 이 요청의 세션을 포함해 기존에 발급된 모든 세션을 끊는다 — 곧바로 아래에서 새 토큰을 다시 내준다 (A2)
+        refreshTokenRepository.revokeAllByUserId(userId, now);
+        return issueTokens(userId);
+    }
+
+    /**
+     * 현재 비밀번호 불일치를 로그인 이력에 남긴다(로그인 잠금 D1과는 별개의 userId 기준 시간 창 계수).
+     * 탈취한 세션 쿠키로 이 API를 반복 호출해 로그인 잠금을 우회하며 현재 비밀번호를 대입해 보는 공격을
+     * 막기 위해, 최근 30분 안에 5번째 불일치면 비밀번호는 그대로 두고 토큰만 즉시 무효화한다 — 성공한
+     * 비밀번호 변경·로그인으로 리셋하지 않는 단순 시간 창이다. 항상 예외를 던진다.
+     */
+    private void rejectCurrentPasswordMismatch(Long userId, String userEmail, LoginClientInfo clientInfo) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        String userEmailHash = userService.hashEmail(userEmail);
+        loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL,
+                UserLoginHistoryEntity.FAILURE_REASON_PASSWORD_CHANGE_MISMATCH, clientInfo, now);
+        long mismatches = loginHistoryService.countFailuresSince(userId,
+                UserLoginHistoryEntity.FAILURE_REASON_PASSWORD_CHANGE_MISMATCH,
+                now.minus(PASSWORD_CHANGE_MISMATCH_WINDOW));
+        if (mismatches >= PASSWORD_CHANGE_MISMATCH_THRESHOLD) {
+            userService.invalidateCredentials(userId, now);
+            refreshTokenRepository.revokeAllByUserId(userId, now);
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        throw new BusinessException(ErrorCode.CURRENT_PASSWORD_MISMATCH);
+    }
+
+    @Override
+    @Transactional
+    public void revokeAllTokens(Long userId) {
+        refreshTokenRepository.revokeAllByUserId(userId, OffsetDateTime.now(clock));
+    }
+
+    @Override
+    @Transactional
+    public PasswordSetupTokenVo issuePasswordSetupToken(Long userId) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        // 새로 발급하기 전, 그 회원의 기존 미사용 토큰은 모두 사용 처리한다 (S6)
+        passwordSetupTokenRepository.invalidateActiveTokensForUser(userId, now);
+        String rawToken = generateSetupToken();
+        OffsetDateTime expiresAt = now.plus(SETUP_TOKEN_TTL);
+        passwordSetupTokenRepository.save(
+                PasswordSetupTokenEntity.issue(userId, CryptoUtils.sha256Hex(rawToken), expiresAt));
+        return new PasswordSetupTokenVo(rawToken, expiresAt);
+    }
+
+    @Override
+    public AuthPasswordSetupInfoResponseVo getPasswordSetupInfo(String rawToken) {
+        PasswordSetupTokenEntity token = validateSetupToken(rawToken, OffsetDateTime.now(clock));
+        String userName = userService.findSummary(token.getUserId())
+                .map(UserSummaryVo::userName)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_SETUP_TOKEN));
+        return new AuthPasswordSetupInfoResponseVo(userName, token.getExpiresAt());
+    }
+
+    @Override
+    @Transactional
+    public AuthPasswordSetupResponseVo completePasswordSetup(String rawToken, String newPassword) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        PasswordSetupTokenEntity token = validateSetupToken(rawToken, now);
+        String userName = userService.findSummary(token.getUserId())
+                .map(UserSummaryVo::userName)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_SETUP_TOKEN));
+        userService.changePasswordChecked(token.getUserId(), newPassword, now);
+        token.markUsed();
+        // 로그인시키지 않는다 — 혹시 모를 탈취·오발송에 대비해 그 회원의 모든 세션은 끊어 둔다
+        refreshTokenRepository.revokeAllByUserId(token.getUserId(), now);
+        return new AuthPasswordSetupResponseVo(userName);
+    }
+
+    /** 모르는 토큰·만료·사용됨을 모두 같은 오류(INVALID_SETUP_TOKEN)로 던진다 — 어느 쪽인지 알리지 않는다. */
+    private PasswordSetupTokenEntity validateSetupToken(String rawToken, OffsetDateTime now) {
+        PasswordSetupTokenEntity token = passwordSetupTokenRepository.findByTokenHash(CryptoUtils.sha256Hex(rawToken))
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_SETUP_TOKEN));
+        if (token.isUsed() || token.isExpired(now)) {
+            throw new BusinessException(ErrorCode.INVALID_SETUP_TOKEN);
+        }
+        return token;
+    }
+
+    /** 32바이트 무작위 값(base64url). Refresh 토큰과 같은 방식으로 DB 조회용 불투명 토큰을 만든다. */
+    private String generateSetupToken() {
+        byte[] bytes = new byte[SETUP_TOKEN_BYTES];
+        SECURE_RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private RefreshTokenEntity findByRawToken(String refreshToken) {
@@ -152,7 +356,10 @@ public class AuthServiceImpl implements AuthService {
         String refreshToken = generateRefreshToken();
         OffsetDateTime expiresAt = OffsetDateTime.now(clock).plus(jwtProperties.refreshTokenTtl());
         refreshTokenRepository.save(RefreshTokenEntity.issue(userId, CryptoUtils.sha256Hex(refreshToken), expiresAt));
-        return new AuthTokens(jwtProvider.createAccessToken(userId, user.userRole()), refreshToken, user);
+        // passwordChangeReason은 findSummary가 DB 값으로 매번 다시 계산하므로, 재발급 시에도 최신 상태가 반영된다 (D3)
+        boolean passwordChangeRequired = user.passwordChangeReason() != null;
+        String accessToken = jwtProvider.createAccessToken(userId, user.userRole(), passwordChangeRequired);
+        return new AuthTokens(accessToken, refreshToken, user);
     }
 
     /** 32바이트 무작위 값(base64url). JWT가 아니라 DB 조회용 불투명 토큰이다. */

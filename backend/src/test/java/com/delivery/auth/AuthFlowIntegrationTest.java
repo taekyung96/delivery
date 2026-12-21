@@ -1,9 +1,12 @@
 package com.delivery.auth;
 
 import com.delivery.user.service.UserService;
-import com.delivery.user.vo.OwnerRegisterRequestVo;
+import com.delivery.user.vo.OwnerRegisterResponseVo;
 import com.delivery.support.TestTags;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -11,14 +14,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Properties;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -27,11 +36,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * 로그인 → 내 정보 → 재발급(로테이션·재사용 감지) → 로그아웃, CSRF, 역할별 권한을 실제 DB로 확인한다.
+ * 로그인마다 tb_user_login_history가 REQUIRES_NEW로 즉시 커밋되고 그 user_id가 실제로 존재해야 하므로
+ * {@code @Transactional}을 붙이지 않는다 — 대신 테스트가 만든 회원·이력·토큰을 직접 지운다.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Tag(TestTags.INTEGRATION)
-@Transactional
 class AuthFlowIntegrationTest {
 
     private static final String PASSWORD = "password123";
@@ -42,12 +52,42 @@ class AuthFlowIntegrationTest {
     @Autowired
     private UserService userService;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    /** 이 클래스는 메일 발송이 목적이 아니라, 관리자 등록 테스트가 실제 SMTP를 타지 않게만 막는다 (Task3). */
+    @MockitoBean
+    private JavaMailSender mailSender;
+
     private String ownerEmail;
+    /** 테스트가 만든 회원 ID. @AfterEach에서 이력·토큰·회원 행을 지우는 데 쓴다. */
+    private final List<Long> createdUserIds = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
+        when(mailSender.createMimeMessage())
+                .thenAnswer(invocation -> new MimeMessage(Session.getInstance(new Properties())));
         ownerEmail = "owner-" + UUID.randomUUID() + "@test.com";
-        userService.registerOwner(new OwnerRegisterRequestVo(ownerEmail, PASSWORD, "테스트 사장님"));
+        OwnerRegisterResponseVo owner = userService.createOwnerWithPassword(ownerEmail, PASSWORD, "테스트 사장님");
+        createdUserIds.add(owner.userId());
+    }
+
+    @AfterEach
+    void cleanUp() {
+        for (Long userId : createdUserIds) {
+            jdbcTemplate.update("DELETE FROM tb_mail_send_history WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_password_setup_token WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_user_login_history WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_refresh_token WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
+        }
+    }
+
+    /** 이메일로 등록된 회원의 user_id를 조회해 정리 대상에 더한다. */
+    private void trackForCleanup(String email) {
+        createdUserIds.add(jdbcTemplate.queryForObject(
+                "SELECT user_id FROM tb_user WHERE user_email_hash = ?", Long.class, userService.hashEmail(email)));
     }
 
     private MvcResult login(String email, String password) throws Exception {
@@ -183,15 +223,20 @@ class AuthFlowIntegrationTest {
     void adminRegistersOwner_ownerForbidden_duplicateConflict() throws Exception {
         String adminEmail = "admin-" + UUID.randomUUID() + "@test.com";
         userService.createAdminIfAbsent(adminEmail, PASSWORD);
+        trackForCleanup(adminEmail);
+        // createAdminIfAbsent는 S3에 따라 항상 최초 변경 필수로 만든다 — 이 테스트는 그게 목적이 아니라서 꺼 둔다
+        jdbcTemplate.update("UPDATE tb_user SET password_change_required_yn = 'N' WHERE user_email_hash = ?",
+                userService.hashEmail(adminEmail));
         Cookie adminAccess = cookie(login(adminEmail, PASSWORD), "ACCESS_TOKEN");
         Cookie ownerAccess = cookie(login(ownerEmail, PASSWORD), "ACCESS_TOKEN");
-        String newOwner = "{\"email\":\"new-%s@test.com\",\"password\":\"password123\",\"userName\":\"새 사장님\"}"
-                .formatted(UUID.randomUUID());
+        String newOwnerEmail = "new-" + UUID.randomUUID() + "@test.com";
+        String newOwner = "{\"email\":\"%s\",\"userName\":\"새 사장님\"}".formatted(newOwnerEmail);
 
         mockMvc.perform(post("/api/admin/owners").with(csrf()).cookie(adminAccess)
                         .contentType(MediaType.APPLICATION_JSON).content(newOwner))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.userName").value("새 사장님"));
+        trackForCleanup(newOwnerEmail);
         mockMvc.perform(post("/api/admin/owners").with(csrf()).cookie(adminAccess)
                         .contentType(MediaType.APPLICATION_JSON).content(newOwner))
                 .andExpect(status().isConflict())
@@ -204,8 +249,7 @@ class AuthFlowIntegrationTest {
 
     @Test
     void adminApi_anonymous_returns401() throws Exception {
-        String newOwner = "{\"email\":\"new-%s@test.com\",\"password\":\"password123\",\"userName\":\"새 사장님\"}"
-                .formatted(UUID.randomUUID());
+        String newOwner = "{\"email\":\"new-%s@test.com\",\"userName\":\"새 사장님\"}".formatted(UUID.randomUUID());
 
         mockMvc.perform(post("/api/admin/owners").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content(newOwner))
