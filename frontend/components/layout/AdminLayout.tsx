@@ -6,6 +6,7 @@ import { AppMobileDrawer } from "@/components/layout/AppMobileDrawer";
 import { AppMobileTopBar } from "@/components/layout/AppMobileTopBar";
 import { AppSidebarContent } from "@/components/layout/AppSidebarContent";
 import { LogoutButton } from "@/components/layout/LogoutButton";
+import { MobileTopBarProvider } from "@/components/layout/MobileTopBarContext";
 import { usePasswordChangeGuard } from "@/hooks/usePasswordChangeGuard";
 import { useRoleGuard } from "@/hooks/useRoleGuard";
 import { ADMIN_MENU } from "@/lib/constants/adminMenu";
@@ -51,37 +52,41 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     );
 
     return (
-        <div className="flex min-h-screen flex-1 flex-col md:flex-row">
-            <AppMobileTopBar
-                title={menuTitleFor(ADMIN_MENU, pathname, "운영자")}
-                open={drawerOpen}
-                onMenuOpen={() => setDrawerOpen(true)}
-                menuButtonRef={menuButtonRef}
-                drawerId={DRAWER_ID}
-            />
-            <AppMobileDrawer
-                open={drawerOpen}
-                onClose={() => setDrawerOpen(false)}
-                menuButtonRef={menuButtonRef}
-                menu={ADMIN_MENU}
-                pathname={pathname}
-                subtitle="운영자"
-                bottomSlot={bottomSlot}
-                navLabel="운영자 메뉴"
-                drawerId={DRAWER_ID}
-                drawerLabel="운영자 메뉴"
-            />
-            {/* 폭: 태블릿 200px(시안), PC는 화면이 넓어 240px(1024~)·280px(1280~)로 넓힌다 (사장님과 동일) */}
-            <aside className="hidden w-50 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-subtle px-3 py-5 md:flex lg:w-60 xl:w-70">
-                <AppSidebarContent
+        <MobileTopBarProvider>
+            <div className="flex min-h-screen flex-1 flex-col md:flex-row">
+                <AppMobileTopBar
+                    title={menuTitleFor(ADMIN_MENU, pathname, "운영자")}
+                    open={drawerOpen}
+                    onMenuOpen={() => setDrawerOpen(true)}
+                    menuButtonRef={menuButtonRef}
+                    drawerId={DRAWER_ID}
+                />
+                <AppMobileDrawer
+                    open={drawerOpen}
+                    onClose={() => setDrawerOpen(false)}
+                    menuButtonRef={menuButtonRef}
                     menu={ADMIN_MENU}
                     pathname={pathname}
                     subtitle="운영자"
                     bottomSlot={bottomSlot}
                     navLabel="운영자 메뉴"
+                    drawerId={DRAWER_ID}
+                    drawerLabel="운영자 메뉴"
                 />
-            </aside>
-            <main className="flex min-w-0 flex-1 flex-col">{children}</main>
-        </div>
+                {/* 폭: 태블릿 200px(시안), PC는 화면이 넓어 240px(1024~)·280px(1280~)로 넓힌다 (사장님과 동일) */}
+                <aside className="hidden w-50 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-subtle px-3 py-5 md:flex lg:w-60 xl:w-70">
+                    <AppSidebarContent
+                        menu={ADMIN_MENU}
+                        pathname={pathname}
+                        subtitle="운영자"
+                        bottomSlot={bottomSlot}
+                        navLabel="운영자 메뉴"
+                    />
+                </aside>
+                <main className="flex min-w-0 flex-1 flex-col">
+                    {children}
+                </main>
+            </div>
+        </MobileTopBarProvider>
     );
 }

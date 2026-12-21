@@ -4,6 +4,7 @@ import { useEffect, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { Chip } from "@/components/common/Chip";
 import { FIELD_CLASS } from "@/components/common/TextField";
+import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { fetchOwners } from "@/lib/api/adminOwner";
@@ -117,24 +118,29 @@ export function OwnersPage() {
         </Button>
     );
 
+    // 모바일 위쪽 바 오른쪽에 "등록" 버튼을 둔다(시안 AdminMobileOwners) — 본문에는 따로 두지 않는다
+    useMobileTopBar({
+        action: (
+            <button
+                type="button"
+                onClick={() => setRegisterOpen(true)}
+                className="flex h-11 shrink-0 items-center justify-center rounded-md px-4 text-label font-bold text-primary"
+            >
+                등록
+            </button>
+        ),
+    });
+
     return (
         <>
             <PageHeader title="사장님 관리" actions={registerButton} />
             <PageBody>
                 <div className="flex flex-col gap-3">
-                    <Button
-                        variant="primary"
-                        size="large"
-                        className="w-full md:hidden"
-                        onClick={() => setRegisterOpen(true)}
-                    >
-                        사장님 등록
-                    </Button>
                     <div className="flex flex-col-reverse gap-3 md:flex-row md:items-center md:justify-between">
                         <div
                             role="radiogroup"
                             aria-label="상태"
-                            className="flex gap-2 overflow-x-auto"
+                            className="scrollbar-none flex gap-2 overflow-x-auto"
                         >
                             {STATUS_FILTERS.map((filter) => (
                                 <Chip

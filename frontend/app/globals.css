@@ -77,3 +77,12 @@ body {
     /* 한글 단어가 줄 끝에서 쪼개지지 않게 한다 */
     word-break: keep-all;
 }
+
+/* 가로로 넘치는 칩 목록처럼 스크롤은 되지만 스크롤바를 보이지 않게 할 때 쓴다 (운영자 상태 필터 칩 등). */
+.scrollbar-none {
+    scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+    display: none;
+}
