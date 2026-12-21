@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ChangeEvent, type ReactNode } from "react";
+import { useState, type ChangeEvent, type ReactNode } from "react";
 import { AmountField } from "@/components/common/AmountField";
 import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
@@ -10,18 +10,14 @@ import { PageLoading } from "@/components/common/PageLoading";
 import { Spinner } from "@/components/common/Spinner";
 import { Switch } from "@/components/common/Switch";
 import { TextField } from "@/components/common/TextField";
+import { useToast, useToastBottomOffset } from "@/components/common/Toast";
 import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { useOwnerStore } from "@/components/layout/OwnerStoreProvider";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCodes } from "@/hooks/useCodes";
 import { ApiError } from "@/lib/api/client";
-import {
-    changeStoreOpen,
-    fetchMyStore,
-    saveMyStore,
-    uploadStoreImage,
-} from "@/lib/api/store";
-import type { StoreDetail } from "@/types/store";
+import { saveMyStore, uploadStoreImage } from "@/lib/api/store";
 
 /** 서버 검증과 같은 범위 (D9). 클라이언트에서 먼저 걸러 불필요한 요청을 줄인다. */
 const MIN_ORDER_AMOUNT_MAX = 1_000_000;
@@ -101,10 +97,16 @@ function SectionCard({
  */
 export function StoreForm() {
     const { codes, loading: codesLoading } = useCodes("STORE_CATEGORY");
-
-    const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState<string | null>(null);
-    const [store, setStore] = useState<StoreDetail | null>(null);
+    const { showToast } = useToast();
+    // 이 화면의 모바일 저장 바가 화면 아래 고정돼 있어 토스트를 그 위로 띄운다 (F2 bottomOffset)
+    useToastBottomOffset(true);
+    const {
+        store,
+        loading,
+        error: loadError,
+        setStore,
+        setOpen,
+    } = useOwnerStore();
 
     const [storeName, setStoreName] = useState("");
     const [categoryCode, setCategoryCode] = useState("");
@@ -113,47 +115,20 @@ export function StoreForm() {
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
     const saveAction = useAsyncAction();
-    const [saveMessage, setSaveMessage] = useState<string | null>(null);
-    const [saveError, setSaveError] = useState<string | null>(null);
-
-    const openAction = useAsyncAction();
-    const [openError, setOpenError] = useState<string | null>(null);
 
     const photoAction = useAsyncAction();
     const [uploadError, setUploadError] = useState<string | null>(null);
 
-    // 처음 들어왔을 때 가게 정보를 불러와 입력값을 채운다. 가게가 없으면 빈 폼 그대로 둔다
-    useEffect(() => {
-        let active = true;
-        fetchMyStore()
-            .then((result) => {
-                if (!active) {
-                    return;
-                }
-                setStore(result);
-                if (result) {
-                    setStoreName(result.storeName);
-                    setCategoryCode(result.categoryCode);
-                    setMinOrderAmount(result.minOrderAmount);
-                    setDeliveryFee(result.deliveryFee);
-                }
-            })
-            .catch((err: unknown) => {
-                if (active) {
-                    setLoadError(
-                        messageOf(err, "가게 정보를 불러오지 못했어요"),
-                    );
-                }
-            })
-            .finally(() => {
-                if (active) {
-                    setLoading(false);
-                }
-            });
-        return () => {
-            active = false;
-        };
-    }, []);
+    // 가게 정보를 불러오면(OwnerStoreProvider) 입력값을 채운다. storeId가 바뀔 때만 다시 채워
+    // 영업 상태 전환 같은 다른 변경에는 입력 중인 값을 덮어쓰지 않는다
+    const [filledStoreId, setFilledStoreId] = useState<number | null>(null);
+    if (!loading && store && store.storeId !== filledStoreId) {
+        setFilledStoreId(store.storeId);
+        setStoreName(store.storeName);
+        setCategoryCode(store.categoryCode);
+        setMinOrderAmount(store.minOrderAmount);
+        setDeliveryFee(store.deliveryFee);
+    }
 
     async function handleSave() {
         const errors = validate(
@@ -163,8 +138,6 @@ export function StoreForm() {
             deliveryFee,
         );
         setFieldErrors(errors);
-        setSaveMessage(null);
-        setSaveError(null);
         if (Object.keys(errors).length > 0) {
             return;
         }
@@ -181,30 +154,18 @@ export function StoreForm() {
                 return;
             }
             setStore(result);
+            setFilledStoreId(result.storeId);
             setStoreName(result.storeName);
             setCategoryCode(result.categoryCode);
             setMinOrderAmount(result.minOrderAmount);
             setDeliveryFee(result.deliveryFee);
-            setSaveMessage("저장했어요");
+            showToast({ variant: "success", message: "저장했어요" });
         } catch (err) {
-            setSaveError(messageOf(err, "저장하지 못했어요"));
-        }
-    }
-
-    async function handleOpenToggle(nextOpen: boolean) {
-        if (!store) {
-            return;
-        }
-        setOpenError(null);
-        try {
-            const result = await openAction.run(() =>
-                changeStoreOpen(nextOpen),
-            );
-            if (result) {
-                setStore(result);
-            }
-        } catch (err) {
-            setOpenError(messageOf(err, "영업 상태를 바꾸지 못했어요"));
+            showToast({
+                variant: "error",
+                message: messageOf(err, "저장하지 못했어요"),
+                action: { label: "다시 시도", onClick: handleSave },
+            });
         }
     }
 
@@ -243,23 +204,12 @@ export function StoreForm() {
         );
     }
 
-    const saveStatus = saveError ? (
-        <span role="alert" className="text-caption text-danger-text">
-            {saveError}
-        </span>
-    ) : saveMessage ? (
-        <span role="status" className="text-caption text-success">
-            {saveMessage}
-        </span>
-    ) : null;
-
     return (
         <>
             <PageHeader
                 title="가게 관리"
                 actions={
                     <div className="flex items-center gap-3">
-                        {saveStatus}
                         <Button
                             variant="primary"
                             size="medium"
@@ -301,23 +251,15 @@ export function StoreForm() {
                                     </span>
                                     <Switch
                                         checked={store?.open ?? false}
-                                        onChange={handleOpenToggle}
+                                        onChange={setOpen}
                                         label="영업 상태"
-                                        disabled={!store || openAction.pending}
+                                        disabled={!store}
                                     />
                                 </div>
                                 <p className="text-caption text-text-tertiary">
                                     끄면 손님 화면에 &quot;준비 중&quot;으로
                                     보이고 새 주문을 받지 않아요
                                 </p>
-                                {openError && (
-                                    <p
-                                        role="alert"
-                                        className="text-caption text-danger-text"
-                                    >
-                                        {openError}
-                                    </p>
-                                )}
                             </SectionCard>
                             <SectionCard title="기본 정보">
                                 <TextField
@@ -412,7 +354,6 @@ export function StoreForm() {
                 </div>
             </PageBody>
             <div className="sticky bottom-0 flex flex-col gap-2 border-t border-border-default bg-white px-4 pt-3 pb-6 md:hidden">
-                {saveStatus}
                 <Button
                     variant="primary"
                     size="large"
