@@ -1,27 +1,43 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+    useEffect,
+    useId,
+    useLayoutEffect,
+    useRef,
+    type ReactNode,
+} from "react";
 
 interface DialogProps {
     open: boolean;
     onClose: () => void;
     title: string;
     children: ReactNode;
+    /** 요청 처리 중처럼 닫으면 안 될 때 true — Esc·배경 클릭으로 닫히지 않는다(닫기 버튼은 호출하는 쪽에서 막는다). */
+    closeDisabled?: boolean;
 }
 
 /**
  * 대화상자(디자인 시스템 컴포넌트, D8). 768px 이상은 가운데 대화상자, 미만은 아래에서 올라오는
  * 바텀시트로 같은 내용을 보여준다. 포커스를 가두고(Tab 순환), Esc로 닫히며, 닫히면 열기 전 포커스로 돌아간다.
  */
-export function Dialog({ open, onClose, title, children }: DialogProps) {
+export function Dialog({
+    open,
+    onClose,
+    title,
+    children,
+    closeDisabled = false,
+}: DialogProps) {
     const dialogRef = useRef<HTMLDivElement>(null);
     const titleId = useId();
     const previouslyFocused = useRef<HTMLElement | null>(null);
     // 부모가 렌더마다 새 onClose를 넘겨도 열림 처리(포커스 이동·스크롤 잠금)가 다시 돌지 않도록 최신 값만 기억한다
     const onCloseRef = useRef(onClose);
+    const closeDisabledRef = useRef(closeDisabled);
     useLayoutEffect(() => {
         onCloseRef.current = onClose;
-    }, [onClose]);
+        closeDisabledRef.current = closeDisabled;
+    }, [onClose, closeDisabled]);
 
     useEffect(() => {
         if (!open) {
@@ -37,7 +53,9 @@ export function Dialog({ open, onClose, title, children }: DialogProps) {
 
         function handleKeyDown(event: KeyboardEvent) {
             if (event.key === "Escape") {
-                onCloseRef.current();
+                if (!closeDisabledRef.current) {
+                    onCloseRef.current();
+                }
                 return;
             }
             if (event.key !== "Tab" || !dialogRef.current) {
@@ -79,7 +97,8 @@ export function Dialog({ open, onClose, title, children }: DialogProps) {
             <button
                 type="button"
                 aria-label="닫기 배경"
-                onClick={onClose}
+                onClick={closeDisabled ? undefined : onClose}
+                tabIndex={-1}
                 className="fixed inset-0 bg-overlay"
             />
             <div

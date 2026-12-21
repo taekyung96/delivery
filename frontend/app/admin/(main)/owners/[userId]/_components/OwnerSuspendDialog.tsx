@@ -49,6 +49,7 @@ export function OwnerSuspendDialog({
         <Dialog
             open={open}
             onClose={onClose}
+            closeDisabled={pending}
             title={`${userName} 사장님 계정을 정지할까요?`}
         >
             <p className="text-body-sm text-text-secondary">
