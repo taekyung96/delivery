@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Badge } from "@/components/common/Badge";
 import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
@@ -142,17 +142,22 @@ export function OwnerDetailView({ userId }: { userId: number }) {
 
     // 모바일 위쪽 바를 뒤로가기 화살표 + 이름·배지로 바꾼다(시안 AdminMobileOwnerDetail) — 로딩 중엔
     // 이름을 아직 몰라 제목을 비워 둔다. 훅은 조건 없이 매 렌더 호출해야 해서 이른 반환보다 앞에 둔다
-    useMobileTopBar({
-        backHref: "/admin/owners",
-        title: owner ? (
-            <>
-                {owner.userName}
-                <Badge variant={OWNER_STATUS_BADGE_VARIANT[owner.ownerStatus]}>
-                    {OWNER_STATUS_LABEL[owner.ownerStatus]}
-                </Badge>
-            </>
-        ) : undefined,
-    });
+    // 제목 JSX를 이름·상태가 바뀔 때만 새로 만든다 — 매 렌더 새 객체면 위쪽 바 갱신이 무한 반복된다
+    const ownerName = owner?.userName;
+    const ownerStatus = owner?.ownerStatus;
+    const topBarTitle = useMemo(
+        () =>
+            ownerName && ownerStatus ? (
+                <>
+                    {ownerName}
+                    <Badge variant={OWNER_STATUS_BADGE_VARIANT[ownerStatus]}>
+                        {OWNER_STATUS_LABEL[ownerStatus]}
+                    </Badge>
+                </>
+            ) : undefined,
+        [ownerName, ownerStatus],
+    );
+    useMobileTopBar({ backHref: "/admin/owners", title: topBarTitle });
 
     if (loading) {
         return (

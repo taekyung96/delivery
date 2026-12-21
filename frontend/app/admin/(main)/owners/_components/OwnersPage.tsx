@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { Chip } from "@/components/common/Chip";
 import { FIELD_CLASS } from "@/components/common/TextField";
@@ -119,8 +119,9 @@ export function OwnersPage() {
     );
 
     // 모바일 위쪽 바 오른쪽에 "등록" 버튼을 둔다(시안 AdminMobileOwners) — 본문에는 따로 두지 않는다
-    useMobileTopBar({
-        action: (
+    // 버튼 JSX를 한 번만 만든다 — 매 렌더 새 객체면 위쪽 바 갱신이 무한 반복된다
+    const registerAction = useMemo(
+        () => (
             <button
                 type="button"
                 onClick={() => setRegisterOpen(true)}
@@ -129,7 +130,9 @@ export function OwnersPage() {
                 등록
             </button>
         ),
-    });
+        [],
+    );
+    useMobileTopBar({ action: registerAction });
 
     return (
         <>

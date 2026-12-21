@@ -52,6 +52,7 @@ export function useMobileTopBarConfig(): MobileTopBarConfig | null {
 /**
  * 화면이 모바일 위쪽 바를 커스터마이즈할 때 쓴다(뒤로가기·제목·오른쪽 버튼). 화면을 떠나면
  * (언마운트) 자동으로 지워 다음 화면이 기본값으로 돌아가게 한다.
+ * `title`·`action`에 JSX를 넘길 때는 호출하는 쪽에서 `useMemo`로 고정해야 한다(매 렌더 새 객체면 무한 갱신).
  */
 export function useMobileTopBar(config: MobileTopBarConfig): void {
     const ctx = useContext(MobileTopBarContext);
@@ -60,7 +61,7 @@ export function useMobileTopBar(config: MobileTopBarConfig): void {
     useEffect(() => {
         setConfig?.(config);
         return () => setConfig?.(null);
-        // config는 호출하는 쪽에서 보통 매 렌더 새로 만드는 객체라 참조 비교 대신 내용으로 비교한다
+        // config 객체 자체가 아니라 각 값으로 비교한다 — 호출부가 객체 리터럴을 넘겨도 값이 같으면 다시 등록하지 않는다
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [setConfig, config.title, config.backHref, config.action]);
 }
