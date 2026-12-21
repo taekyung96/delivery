@@ -108,7 +108,7 @@ export function OwnerStatusQuickChange({
                 <Link
                     href="/owner/store"
                     onClick={onClose}
-                    className="self-start text-label text-text-secondary"
+                    className="flex min-h-11 items-center self-start text-label text-text-secondary underline"
                 >
                     가게 정보 수정하기
                 </Link>

@@ -25,7 +25,7 @@ export function OwnerStatusCard() {
                 </span>
                 <Link
                     href="/owner/store"
-                    className="min-h-11 text-caption text-text-secondary"
+                    className="flex min-h-11 items-center text-caption text-text-secondary underline"
                 >
                     등록
                 </Link>
@@ -46,7 +46,7 @@ export function OwnerStatusCard() {
             <button
                 type="button"
                 onClick={() => setQuickChangeOpen(true)}
-                className="flex min-h-11 items-center text-caption text-text-secondary"
+                className="flex min-h-11 items-center text-caption text-text-secondary underline"
             >
                 변경
             </button>

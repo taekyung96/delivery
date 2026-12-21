@@ -2,7 +2,6 @@
 
 import {
     createContext,
-    startTransition,
     useCallback,
     useContext,
     useEffect,
@@ -10,7 +9,7 @@ import {
     useState,
     type ReactNode,
 } from "react";
-import { useToast } from "@/components/common/Toast";
+import { useOptimisticToggle } from "@/hooks/useOptimisticToggle";
 import { ApiError } from "@/lib/api/client";
 import { changeStoreOpen, fetchMyStore } from "@/lib/api/store";
 import type { StoreDetail } from "@/types/store";
@@ -39,7 +38,7 @@ const OwnerStoreContext = createContext<OwnerStoreContextValue | null>(null);
  * 같은 값을 보게 한다(O1). 한쪽에서 영업 상태를 바꾸면 다른 쪽에도 바로 반영된다.
  */
 export function OwnerStoreProvider({ children }: { children: ReactNode }) {
-    const { showToast } = useToast();
+    const toggle = useOptimisticToggle();
     const [store, setStore] = useState<StoreDetail | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -91,19 +90,12 @@ export function OwnerStoreProvider({ children }: { children: ReactNode }) {
         if (!store) {
             return;
         }
-        // 누르는 즉시 바뀐 값을 보여주고(옵티미스틱), 실패하면 store가 그대로라 자동으로 원래 값으로 돌아간다
-        startTransition(async () => {
-            setOptimisticOpen(open);
-            try {
-                const result = await changeStoreOpen(open);
-                setStore(result);
-            } catch (err) {
-                showToast({
-                    variant: "error",
-                    message: messageOf(err, "영업 상태를 바꾸지 못했어요"),
-                });
-            }
-        });
+        toggle(
+            "store-open",
+            () => setOptimisticOpen(open),
+            async () => setStore(await changeStoreOpen(open)),
+            "영업 상태를 바꾸지 못했어요",
+        );
     }
 
     return (

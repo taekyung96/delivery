@@ -2,21 +2,17 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-    startTransition,
-    useEffect,
-    useMemo,
-    useOptimistic,
-    useState,
-} from "react";
+import { useEffect, useMemo, useOptimistic, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
 import { Skeleton, SkeletonGroup } from "@/components/common/Skeleton";
 import { useToast } from "@/components/common/Toast";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
+import { useOwnerStore } from "@/components/layout/OwnerStoreProvider";
 import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
+import { useOptimisticToggle } from "@/hooks/useOptimisticToggle";
 import { ApiError } from "@/lib/api/client";
 import {
     changeMenuSoldOut,
@@ -24,14 +20,30 @@ import {
     fetchMyMenus,
     updateMenu,
 } from "@/lib/api/menu";
-import { fetchMyStore } from "@/lib/api/store";
 import type { MenuItem, MenuSaveRequest } from "@/types/menu";
-import type { StoreDetail } from "@/types/store";
 import { DeleteMenuDialog } from "./DeleteMenuDialog";
 import { MenuEditForm } from "./MenuEditForm";
 import { MenuList } from "./MenuList";
 
 const FORM_ID = "owner-menu-panel-form";
+
+/** "메뉴 추가" 버튼의 + 아이콘 — 모바일 위쪽 바와 태블릿·PC 머리 줄 버튼이 같이 쓴다. */
+function PlusIcon({ size }: { size: number }) {
+    return (
+        <svg
+            width={size}
+            height={size}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            aria-hidden="true"
+        >
+            <path d="M12 5v14M5 12h14" />
+        </svg>
+    );
+}
 
 function messageOf(err: unknown, fallback: string): string {
     return err instanceof ApiError ? err.message : fallback;
@@ -50,10 +62,15 @@ export function MenuPageView() {
     const menuIdParam = searchParams.get("menuId");
     const { showToast } = useToast();
 
-    const [store, setStore] = useState<StoreDetail | null>(null);
+    // 가게 정보는 사장님 화면 공용 상태에서 받는다 (O1 — 화면마다 따로 조회하지 않는다)
+    const { store, loading: storeLoading, error: storeError } = useOwnerStore();
+    const storeId = store?.storeId;
     const [menus, setMenus] = useState<MenuItem[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState<string | null>(null);
+    const [menusLoading, setMenusLoading] = useState(true);
+    const [menusError, setMenusError] = useState<string | null>(null);
+    // 가게가 없으면 메뉴를 부르지 않으므로 메뉴 로딩은 기다리지 않는다 (D10)
+    const loading = storeLoading || (storeId != null && menusLoading);
+    const loadError = storeError ?? menusError;
     // 품절 스위치는 누르는 즉시 바뀐 값을 보여준다(옵티미스틱, F5). 실패하면 menus가 그대로라 자동으로 되돌아간다
     const [optimisticMenus, setOptimisticSoldOut] = useOptimistic(
         menus,
@@ -65,40 +82,34 @@ export function MenuPageView() {
             ),
     );
 
-    // 가게가 있어야 메뉴를 가져올 수 있다 — 가게를 먼저 확인하고, 있을 때만 메뉴 목록을 이어서 불러온다 (D10)
+    // 가게가 있어야 메뉴를 가져올 수 있다 — 가게가 확인되면 메뉴 목록을 불러온다 (D10)
     useEffect(() => {
+        if (storeId == null) {
+            return undefined;
+        }
         let active = true;
-        fetchMyStore()
-            .then((storeResult) => {
-                if (!active) {
-                    return undefined;
+        fetchMyMenus()
+            .then((result) => {
+                if (active) {
+                    setMenus(result);
                 }
-                setStore(storeResult);
-                if (!storeResult) {
-                    return undefined;
-                }
-                return fetchMyMenus().then((result) => {
-                    if (active) {
-                        setMenus(result);
-                    }
-                });
             })
             .catch((err: unknown) => {
                 if (active) {
-                    setLoadError(
+                    setMenusError(
                         messageOf(err, "메뉴 정보를 불러오지 못했어요"),
                     );
                 }
             })
             .finally(() => {
                 if (active) {
-                    setLoading(false);
+                    setMenusLoading(false);
                 }
             });
         return () => {
             active = false;
         };
-    }, []);
+    }, [storeId]);
 
     const selectedMenu =
         menuIdParam && menuIdParam !== "new"
@@ -110,22 +121,20 @@ export function MenuPageView() {
 
     const [deleteOpen, setDeleteOpen] = useState(false);
     const saveAction = useAsyncAction();
+    const toggle = useOptimisticToggle();
 
     function handleSoldOutChange(menu: MenuItem, soldOut: boolean) {
-        startTransition(async () => {
-            setOptimisticSoldOut({ menuId: menu.menuId, soldOut });
-            try {
+        toggle(
+            menu.menuId,
+            () => setOptimisticSoldOut({ menuId: menu.menuId, soldOut }),
+            async () => {
                 const result = await changeMenuSoldOut(menu.menuId, soldOut);
                 setMenus((prev) =>
                     prev.map((m) => (m.menuId === result.menuId ? result : m)),
                 );
-            } catch (err) {
-                showToast({
-                    variant: "error",
-                    message: messageOf(err, "품절 상태를 바꾸지 못했어요"),
-                });
-            }
-        });
+            },
+            "품절 상태를 바꾸지 못했어요",
+        );
     }
 
     async function handleFormSubmit(request: MenuSaveRequest) {
@@ -171,18 +180,7 @@ export function MenuPageView() {
                     onClick={() => router.push("/owner/menu/new")}
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-primary"
                 >
-                    <svg
-                        width="24"
-                        height="24"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.4"
-                        strokeLinecap="round"
-                        aria-hidden="true"
-                    >
-                        <path d="M12 5v14M5 12h14" />
-                    </svg>
+                    <PlusIcon size={24} />
                 </button>
             ) : undefined,
         [store, router],
@@ -230,6 +228,7 @@ export function MenuPageView() {
                                 router.push("/owner/menu?menuId=new")
                             }
                         >
+                            <PlusIcon size={20} />
                             메뉴 추가
                         </Button>
                     ) : undefined

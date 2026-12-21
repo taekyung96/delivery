@@ -1,7 +1,6 @@
 "use client";
 
 import {
-    startTransition,
     useOptimistic,
     useState,
     type ChangeEvent,
@@ -13,8 +12,8 @@ import { Spinner } from "@/components/common/Spinner";
 import { Switch } from "@/components/common/Switch";
 import { TextAreaField } from "@/components/common/TextAreaField";
 import { TextField } from "@/components/common/TextField";
-import { useToast } from "@/components/common/Toast";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
+import { useOptimisticToggle } from "@/hooks/useOptimisticToggle";
 import { ApiError } from "@/lib/api/client";
 import { changeMenuSoldOut, uploadMenuImage } from "@/lib/api/menu";
 import type { MenuItem, MenuSaveRequest } from "@/types/menu";
@@ -82,7 +81,6 @@ export function MenuEditForm({
     onSubmit,
     onMenuChanged,
 }: MenuEditFormProps) {
-    const { showToast } = useToast();
     const [menuName, setMenuName] = useState(menu?.menuName ?? "");
     const [menuDescription, setMenuDescription] = useState(
         menu?.menuDescription ?? "",
@@ -93,6 +91,7 @@ export function MenuEditForm({
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
     const photoAction = useAsyncAction();
+    const toggle = useOptimisticToggle();
     const [photoError, setPhotoError] = useState<string | null>(null);
     // 품절 스위치는 누르는 즉시 바뀐 값을 보여준다(옵티미스틱, F5). 실패하면 menu가 그대로라 자동으로 되돌아간다
     const [optimisticMenu, setOptimisticSoldOut] = useOptimistic(
@@ -144,18 +143,13 @@ export function MenuEditForm({
             return;
         }
         const menuId = menu.menuId;
-        startTransition(async () => {
-            setOptimisticSoldOut(nextSoldOut);
-            try {
-                const result = await changeMenuSoldOut(menuId, nextSoldOut);
-                onMenuChanged(result);
-            } catch (err) {
-                showToast({
-                    variant: "error",
-                    message: messageOf(err, "품절 상태를 바꾸지 못했어요"),
-                });
-            }
-        });
+        toggle(
+            menuId,
+            () => setOptimisticSoldOut(nextSoldOut),
+            async () =>
+                onMenuChanged(await changeMenuSoldOut(menuId, nextSoldOut)),
+            "품절 상태를 바꾸지 못했어요",
+        );
     }
 
     const photoInputId = `${formId}-photo`;
