@@ -2,13 +2,17 @@
 
 import { usePathname } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
-import { OwnerMobileDrawer } from "@/components/layout/OwnerMobileDrawer";
-import { OwnerMobileTopBar } from "@/components/layout/OwnerMobileTopBar";
-import { OwnerSidebarContent } from "@/components/layout/OwnerSidebarContent";
+import { AppMobileDrawer } from "@/components/layout/AppMobileDrawer";
+import { AppMobileTopBar } from "@/components/layout/AppMobileTopBar";
+import { AppSidebarContent } from "@/components/layout/AppSidebarContent";
+import { LogoutButton } from "@/components/layout/LogoutButton";
 import { usePasswordChangeGuard } from "@/hooks/usePasswordChangeGuard";
 import { useRoleGuard } from "@/hooks/useRoleGuard";
 import { LOGIN_PATH } from "@/lib/constants/authRoutes";
-import { ownerMenuTitleFor } from "@/lib/constants/ownerMenu";
+import { OWNER_MENU } from "@/lib/constants/ownerMenu";
+import { menuTitleFor } from "@/lib/utils/menu";
+
+const DRAWER_ID = "owner-mobile-drawer";
 
 /**
  * 사장님 화면 공통 레이아웃.
@@ -39,28 +43,40 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
         );
     }
 
+    const subtitle = `사장님 · ${user.userName}`;
+    const bottomSlot = (
+        <LogoutButton variant="text" loginPath={LOGIN_PATH.OWNER} />
+    );
+
     return (
         <div className="flex min-h-screen flex-1 flex-col md:flex-row">
-            <OwnerMobileTopBar
-                title={ownerMenuTitleFor(pathname)}
+            <AppMobileTopBar
+                title={menuTitleFor(OWNER_MENU, pathname, "사장님")}
                 open={drawerOpen}
                 onMenuOpen={() => setDrawerOpen(true)}
                 menuButtonRef={menuButtonRef}
+                drawerId={DRAWER_ID}
             />
-            <OwnerMobileDrawer
+            <AppMobileDrawer
                 open={drawerOpen}
                 onClose={() => setDrawerOpen(false)}
                 menuButtonRef={menuButtonRef}
-                userName={user.userName}
+                menu={OWNER_MENU}
                 pathname={pathname}
-                loginPath={LOGIN_PATH.OWNER}
+                subtitle={subtitle}
+                bottomSlot={bottomSlot}
+                navLabel="사장님 메뉴"
+                drawerId={DRAWER_ID}
+                drawerLabel="사장님 메뉴"
             />
             {/* 폭: 태블릿 200px(시안), PC는 화면이 넓어 240px(1024~)·280px(1280~)로 넓힌다 (docs/design/screens.md) */}
             <aside className="hidden w-50 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-subtle px-3 py-5 md:flex lg:w-60 xl:w-70">
-                <OwnerSidebarContent
-                    userName={user.userName}
+                <AppSidebarContent
+                    menu={OWNER_MENU}
                     pathname={pathname}
-                    loginPath={LOGIN_PATH.OWNER}
+                    subtitle={subtitle}
+                    bottomSlot={bottomSlot}
+                    navLabel="사장님 메뉴"
                 />
             </aside>
             <main className="flex min-w-0 flex-1 flex-col">{children}</main>

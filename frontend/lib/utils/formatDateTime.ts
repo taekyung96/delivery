@@ -8,3 +8,40 @@ export function formatHourMinute(isoDateTime: string): string {
     const minutes = date.getMinutes().toString().padStart(2, "0");
     return `${hours}:${minutes}`;
 }
+
+/** 두 자리로 맞춰 자른다(월·일·시·분 공용). */
+function pad2(value: number): string {
+    return value.toString().padStart(2, "0");
+}
+
+/**
+ * ISO 날짜·시각 문자열을 "yyyy-MM-dd" 형태로 바꾼다. 운영자 사장님 상세의 등록일 등에 쓴다.
+ */
+export function formatFullDate(isoDateTime: string): string {
+    const date = new Date(isoDateTime);
+    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+/**
+ * ISO 날짜·시각 문자열을 "yyyy-MM-dd HH:mm" 형태로 바꾼다. 운영자 사장님 상세의 비밀번호 설정일·
+ * 마지막 로그인 등 연도까지 보여줄 때 쓴다.
+ */
+export function formatFullDateTime(isoDateTime: string): string {
+    return `${formatFullDate(isoDateTime)} ${formatHourMinute(isoDateTime)}`;
+}
+
+/**
+ * ISO 날짜·시각 문자열을 "MM-dd" 형태(연도 생략)로 바꾼다. 운영자 사장님 목록의 등록일 등에 쓴다.
+ */
+export function formatShortDate(isoDateTime: string): string {
+    const date = new Date(isoDateTime);
+    return `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+/**
+ * ISO 날짜·시각 문자열을 "MM-dd HH:mm" 형태(연도 생략)로 바꾼다. 운영자 사장님 목록의 마지막 로그인,
+ * 상세의 최근 로그인 기록 등에 쓴다.
+ */
+export function formatShortDateTime(isoDateTime: string): string {
+    return `${formatShortDate(isoDateTime)} ${formatHourMinute(isoDateTime)}`;
+}

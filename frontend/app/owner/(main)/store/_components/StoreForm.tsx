@@ -8,8 +8,8 @@ import { PictureFrame } from "@/components/common/PictureFrame";
 import { SelectField } from "@/components/common/SelectField";
 import { Switch } from "@/components/common/Switch";
 import { TextField } from "@/components/common/TextField";
-import { OwnerPageBody } from "@/components/layout/OwnerPageBody";
-import { OwnerPageHeader } from "@/components/layout/OwnerPageHeader";
+import { PageBody } from "@/components/layout/PageBody";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { useCodes } from "@/hooks/useCodes";
 import { ApiError } from "@/lib/api/client";
 import {
@@ -225,15 +225,15 @@ export function StoreForm() {
     if (loading) {
         return (
             <>
-                <OwnerPageHeader title="가게 관리" />
-                <OwnerPageBody>
+                <PageHeader title="가게 관리" />
+                <PageBody>
                     <p
                         role="status"
                         className="text-body-sm text-text-secondary"
                     >
                         불러오는 중이에요
                     </p>
-                </OwnerPageBody>
+                </PageBody>
             </>
         );
     }
@@ -250,7 +250,7 @@ export function StoreForm() {
 
     return (
         <>
-            <OwnerPageHeader
+            <PageHeader
                 title="가게 관리"
                 actions={
                     <div className="flex items-center gap-3">
@@ -266,7 +266,7 @@ export function StoreForm() {
                     </div>
                 }
             />
-            <OwnerPageBody>
+            <PageBody>
                 <div className="flex flex-col gap-3 md:gap-4">
                     {loadError && (
                         <NoticeBox
@@ -402,7 +402,7 @@ export function StoreForm() {
                         </div>
                     </div>
                 </div>
-            </OwnerPageBody>
+            </PageBody>
             <div className="sticky bottom-0 flex flex-col gap-2 border-t border-border-default bg-white px-4 pt-3 pb-6 md:hidden">
                 {saveStatus}
                 <Button
