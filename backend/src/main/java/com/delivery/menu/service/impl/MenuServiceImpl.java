@@ -77,7 +77,7 @@ public class MenuServiceImpl implements MenuService {
 
     @Override
     public MenuItemResponseVo changeImage(Long ownerUserId, Long menuId, MultipartFile file) {
-        // 가게 설명과 같은 이유로 이미지 검증·저장(FileService)은 DB 트랜잭션 밖에서 한다
+        // 가게 사진과 같은 이유로 이미지 검증·저장(FileService)은 DB 트랜잭션 밖에서 한다
         MenuEntity menu = requireMenu(ownerUserId, menuId);
         Long groupId = fileService.replaceImage(menu.getImageAttachFileGroupId(), IMAGE_PURPOSE, file);
         if (menu.getImageAttachFileGroupId() == null) {
