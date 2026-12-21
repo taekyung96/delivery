@@ -7,6 +7,11 @@ spring:
         open-in-view: false
     flyway:
         locations: classpath:db/migration
+    servlet:
+        multipart:
+            # 가게·메뉴 사진 업로드 한도 (D5). max-request-size는 폼의 다른 필드까지 고려해 조금 더 둔다
+            max-file-size: 5MB
+            max-request-size: 6MB
     mail:
         host: smtp.gmail.com
         port: 587

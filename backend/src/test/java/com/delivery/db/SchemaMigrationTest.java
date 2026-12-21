@@ -207,4 +207,23 @@ class SchemaMigrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("tb_user_user_status_ck");
     }
+
+    /** 사장님 1명당 가게 1개 (V7, D2) — 같은 owner_user_id로 2번째 가게를 만들 수 없어야 한다. */
+    @Test
+    @Transactional
+    void store_duplicateOwner_rejectedByUniqueConstraint() {
+        Long ownerId = jdbcTemplate.queryForObject(
+                "INSERT INTO tb_user (user_name, user_role) VALUES ('사장님', 'OWNER') RETURNING user_id", Long.class);
+        jdbcTemplate.update("""
+                INSERT INTO tb_store (owner_user_id, store_name, category_code)
+                VALUES (?, '1번 가게', 'KOREAN')
+                """, ownerId);
+
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                INSERT INTO tb_store (owner_user_id, store_name, category_code)
+                VALUES (?, '2번 가게', 'CHICKEN')
+                """, ownerId))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("tb_store_owner_user_id_uk");
+    }
 }
