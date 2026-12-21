@@ -1,5 +1,9 @@
 import { useId, type InputHTMLAttributes } from "react";
 
+/** TextField·SelectField·AmountField가 함께 쓰는 입력창 모양(높이 52px, 테두리·모서리). */
+export const FIELD_CLASS =
+    "h-13 rounded-md border bg-white px-4 text-body text-text-primary placeholder:text-text-placeholder focus:border-primary";
+
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
     label: string;
     /** 입력값 오류 문구. 있으면 테두리를 danger로 바꾸고 aria로 연결한다. */
@@ -32,7 +36,7 @@ export function TextField({
                 id={inputId}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : undefined}
-                className={`h-13 rounded-md border bg-white px-4 text-body text-text-primary placeholder:text-text-placeholder focus:border-primary ${error ? "border-danger" : "border-border-default"} ${className}`}
+                className={`${FIELD_CLASS} ${error ? "border-danger" : "border-border-default"} ${className}`}
                 {...props}
             />
             {error && (
