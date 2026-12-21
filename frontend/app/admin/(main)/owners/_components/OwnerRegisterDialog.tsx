@@ -95,6 +95,7 @@ export function OwnerRegisterDialog({
         <Dialog
             open={open}
             onClose={handleClose}
+            closeDisabled={submitting}
             title={view === "form" ? "사장님 등록" : "사장님을 등록했어요"}
         >
             {view === "form" && (
@@ -128,6 +129,7 @@ export function OwnerRegisterDialog({
                             size="large"
                             className="flex-1 md:flex-initial"
                             onClick={handleClose}
+                            disabled={submitting}
                         >
                             취소
                         </Button>
@@ -185,6 +187,7 @@ export function OwnerRegisterDialog({
                                 size="large"
                                 className="flex-1 md:flex-initial"
                                 onClick={handleClose}
+                                disabled={submitting}
                             >
                                 확인
                             </Button>
@@ -195,6 +198,7 @@ export function OwnerRegisterDialog({
                                     size="large"
                                     className="flex-1 md:flex-initial"
                                     onClick={handleClose}
+                                    disabled={submitting}
                                 >
                                     닫기
                                 </Button>
