@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 
 interface DialogProps {
     open: boolean;
@@ -17,6 +17,11 @@ export function Dialog({ open, onClose, title, children }: DialogProps) {
     const dialogRef = useRef<HTMLDivElement>(null);
     const titleId = useId();
     const previouslyFocused = useRef<HTMLElement | null>(null);
+    // 부모가 렌더마다 새 onClose를 넘겨도 열림 처리(포커스 이동·스크롤 잠금)가 다시 돌지 않도록 최신 값만 기억한다
+    const onCloseRef = useRef(onClose);
+    useLayoutEffect(() => {
+        onCloseRef.current = onClose;
+    }, [onClose]);
 
     useEffect(() => {
         if (!open) {
@@ -32,7 +37,7 @@ export function Dialog({ open, onClose, title, children }: DialogProps) {
 
         function handleKeyDown(event: KeyboardEvent) {
             if (event.key === "Escape") {
-                onClose();
+                onCloseRef.current();
                 return;
             }
             if (event.key !== "Tab" || !dialogRef.current) {
@@ -63,7 +68,7 @@ export function Dialog({ open, onClose, title, children }: DialogProps) {
             document.removeEventListener("keydown", handleKeyDown);
             previouslyFocusedEl?.focus();
         };
-    }, [open, onClose]);
+    }, [open]);
 
     if (!open) {
         return null;
