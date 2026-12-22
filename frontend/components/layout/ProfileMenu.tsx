@@ -1,13 +1,16 @@
 "use client";
 
 import {
+    useContext,
     useEffect,
     useRef,
     useState,
     type KeyboardEvent,
     type ReactNode,
 } from "react";
+import { RailTooltip } from "@/components/common/RailTooltip";
 import { LogoutButton } from "@/components/layout/LogoutButton";
+import { SidebarCollapsedContext } from "@/hooks/useSidebarCollapse";
 
 interface ProfileMenuProps {
     userName: string;
@@ -15,6 +18,8 @@ interface ProfileMenuProps {
     status: ReactNode;
     /** 로그아웃 후 이동할 로그인 화면 */
     loginPath: string;
+    /** 가게 영업 여부. 접힌 메뉴에서 상태 점으로 보여준다. 가게가 없으면 비운다. */
+    storeOpen?: boolean;
     /** 메뉴에서 로그아웃 위에 놓을 내용. close는 메뉴를 닫는 함수다. */
     children?: (close: () => void) => ReactNode;
 }
@@ -27,8 +32,10 @@ export function ProfileMenu({
     userName,
     status,
     loginPath,
+    storeOpen,
     children,
 }: ProfileMenuProps) {
+    const collapsed = useContext(SidebarCollapsedContext);
     const [open, setOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
@@ -94,35 +101,51 @@ export function ProfileMenu({
                 type="button"
                 aria-haspopup="dialog"
                 aria-expanded={open}
+                aria-label={
+                    collapsed
+                        ? `${userName} 계정 메뉴${storeOpen === undefined ? "" : `, ${storeOpen ? "영업 중" : "준비 중"}`}`
+                        : undefined
+                }
                 onClick={() => setOpen((prev) => !prev)}
-                className={`flex min-h-14 w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left hover:bg-bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${open ? "bg-bg-muted" : ""}`}
+                className={`group relative flex min-h-14 items-center rounded-md py-1.5 text-left ${collapsed ? "w-12 justify-center" : "w-full gap-2.5 px-2.5"} hover:bg-bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${open ? "bg-bg-muted" : ""}`}
             >
                 <span
                     aria-hidden="true"
-                    className={`flex size-9 shrink-0 items-center justify-center rounded-full text-body-sm font-bold text-primary ${open ? "bg-white" : "bg-primary-subtle"}`}
+                    className={`relative flex size-9 shrink-0 items-center justify-center rounded-full text-body-sm font-bold text-primary ${open ? "bg-white" : "bg-primary-subtle"}`}
                 >
                     {userName.trim().charAt(0)}
+                    {collapsed && storeOpen !== undefined && (
+                        <span
+                            className={`absolute -right-px -bottom-px size-3 rounded-full border-2 border-white ${storeOpen ? "bg-primary" : "bg-text-tertiary"}`}
+                        />
+                    )}
                 </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                    <strong className="truncate text-body-sm font-bold text-text-primary">
-                        {userName}
-                    </strong>
-                    <span className="text-caption text-text-tertiary">
-                        {status}
-                    </span>
-                </span>
-                <svg
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-text-tertiary"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                >
-                    <path d="M8 9l4-4 4 4M8 15l4 4 4-4" />
-                </svg>
+                {collapsed ? (
+                    !open && <RailTooltip label={userName} />
+                ) : (
+                    <>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                            <strong className="truncate text-body-sm font-bold text-text-primary">
+                                {userName}
+                            </strong>
+                            <span className="text-caption text-text-tertiary">
+                                {status}
+                            </span>
+                        </span>
+                        <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-text-tertiary"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <path d="M8 9l4-4 4 4M8 15l4 4 4-4" />
+                        </svg>
+                    </>
+                )}
             </button>
         </div>
     );

@@ -5,7 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { PageLoading } from "@/components/common/PageLoading";
 import { AppMobileDrawer } from "@/components/layout/AppMobileDrawer";
 import { AppMobileTopBar } from "@/components/layout/AppMobileTopBar";
-import { AppSidebarContent } from "@/components/layout/AppSidebarContent";
+import { AppSidebar } from "@/components/layout/AppSidebar";
 import { MobileTopBarProvider } from "@/components/layout/MobileTopBarContext";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { usePasswordChangeGuard } from "@/hooks/usePasswordChangeGuard";
@@ -39,7 +39,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         return <PageLoading message="로그인 상태를 확인하고 있어요" />;
     }
 
-    // 로고 아래 부제 없이, 메뉴 아래 프로필 메뉴에 이름·역할·로그아웃을 둔다 (시안 AdminProfileMenu, 2026-12-22)
+    // 메뉴 아래 프로필 메뉴에 이름·역할·로그아웃을 둔다 (시안 AdminProfileMenu, 2026-12-22)
     const bottomSlot = (
         <ProfileMenu
             userName={user.userName}
@@ -64,22 +64,17 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                     menuButtonRef={menuButtonRef}
                     menu={ADMIN_MENU}
                     pathname={pathname}
-                    logoSize="title"
                     bottomSlot={bottomSlot}
                     navLabel="운영자 메뉴"
                     drawerId={DRAWER_ID}
                     drawerLabel="운영자 메뉴"
                 />
-                {/* 폭: 태블릿 200px(시안), PC는 화면이 넓어 240px(1024~)·280px(1280~)로 넓힌다 (사장님과 동일) */}
-                <aside className="sticky top-0 z-20 hidden h-screen w-50 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-subtle px-3 py-5 md:flex lg:w-60 xl:w-70">
-                    <AppSidebarContent
-                        menu={ADMIN_MENU}
-                        pathname={pathname}
-                        logoSize="title"
-                        bottomSlot={bottomSlot}
-                        navLabel="운영자 메뉴"
-                    />
-                </aside>
+                <AppSidebar
+                    menu={ADMIN_MENU}
+                    pathname={pathname}
+                    bottomSlot={bottomSlot}
+                    navLabel="운영자 메뉴"
+                />
                 <main className="flex min-w-0 flex-1 flex-col">{children}</main>
             </div>
         </MobileTopBarProvider>

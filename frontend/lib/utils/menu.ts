@@ -9,6 +9,8 @@ export interface AppMenuItem {
     label: string;
     href: string;
     icon: AppMenuIcon;
+    /** 묶음 이름. 같은 묶음의 항목은 배열에서 이어서 둔다. */
+    group: string;
     /** true면 pathname이 href와 정확히 같을 때만 active — 하위 경로를 가진 다른 메뉴와 겹치지 않게 한다. */
     exact?: boolean;
     /** href 대신 이 경로로 시작하면 active — 여러 하위 화면을 가진 메뉴에 쓴다. */

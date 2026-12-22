@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import type { LogoSize } from "@/components/common/Logo";
-import { AppSidebarContent } from "@/components/layout/AppSidebarContent";
+import {
+    AppSidebarContent,
+    SIDEBAR_TONE,
+} from "@/components/layout/AppSidebarContent";
 import type { AppMenuItem } from "@/lib/utils/menu";
 
 interface AppMobileDrawerProps {
@@ -14,9 +16,8 @@ interface AppMobileDrawerProps {
     /** 메뉴 옆 건수 — `AppSidebarContent`와 같다. */
     badges?: Record<string, number>;
     pathname: string;
-    subtitle?: string;
-    /** 로고 크기 — `AppSidebarContent`와 같다. */
-    logoSize?: LogoSize;
+    /** 내 가게 카드 — `AppSidebarContent`와 같다. */
+    storeCard?: ReactNode;
     bottomSlot: ReactNode;
     navLabel: string;
     /** 서랍 dialog의 id(`AppMobileTopBar`의 aria-controls와 맞춘다)와 aria-label. */
@@ -36,8 +37,7 @@ export function AppMobileDrawer({
     menu,
     badges,
     pathname,
-    subtitle,
-    logoSize,
+    storeCard,
     bottomSlot,
     navLabel,
     drawerId,
@@ -88,14 +88,13 @@ export function AppMobileDrawer({
                 role="dialog"
                 aria-modal="true"
                 aria-label={drawerLabel}
-                className="fixed inset-y-0 left-0 z-50 flex w-70 flex-col gap-1 bg-bg-subtle px-3 pt-3 pb-5"
+                className={`fixed inset-y-0 left-0 z-50 flex w-70 flex-col overflow-y-auto ${SIDEBAR_TONE.surface}`}
             >
                 <AppSidebarContent
                     menu={menu}
                     badges={badges}
                     pathname={pathname}
-                    subtitle={subtitle}
-                    logoSize={logoSize}
+                    storeCard={storeCard}
                     bottomSlot={bottomSlot}
                     navLabel={navLabel}
                     onNavigate={onClose}

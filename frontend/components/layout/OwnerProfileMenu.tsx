@@ -31,6 +31,7 @@ export function OwnerProfileMenu({ userName }: { userName: string }) {
                 store ? <StoreOpenStatus open={store.open} /> : "가게 등록 전"
             }
             loginPath={LOGIN_PATH.OWNER}
+            storeOpen={store?.open}
         >
             {(close) =>
                 store ? (
