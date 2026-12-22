@@ -23,7 +23,9 @@ public enum AuditAction {
     NOTICE_DELETE("공지 삭제", Group.NOTICE),
     NOTICE_FILE_ADD("공지 첨부 추가", Group.NOTICE),
     NOTICE_FILE_REMOVE("공지 첨부 빼기", Group.NOTICE),
-    SETTING_CHANGE("설정 변경", Group.SETTING);
+    SETTING_CHANGE("설정 변경", Group.SETTING),
+    CODE_CREATE("코드 추가", Group.SETTING),
+    CODE_UPDATE("코드 수정", Group.SETTING);
 
     /** 화면의 필터 묶음. */
     public enum Group {

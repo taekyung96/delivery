@@ -48,6 +48,12 @@ export const ADMIN_MENU: AppMenuItem[] = [
         icon: "audit",
     },
     {
+        label: "공통 코드",
+        group: "기록·설정",
+        href: "/admin/codes",
+        icon: "code",
+    },
+    {
         label: "시스템 설정",
         group: "기록·설정",
         href: "/admin/settings",

@@ -1,11 +1,11 @@
 import type { MenuCategory, MenuItem, MenuOrderGroup } from "@/types/menu";
 
 /** 끌어서 순서를 바꾸는 묶음. key가 null이면 "분류 없음"(또는 묶음이 하나뿐인 목록). */
-export interface SortGroup {
+export interface SortGroup<T = number> {
     key: number | null;
     /** 비어 있으면 제목을 그리지 않는다. */
     name: string;
-    ids: number[];
+    ids: T[];
 }
 
 /**

@@ -13,7 +13,7 @@ import {
     renameMenuCategory,
 } from "@/lib/api/menu";
 import type { MenuCategory, MenuItem } from "@/types/menu";
-import { DragSortList } from "./DragSortList";
+import { DragSortList } from "@/components/common/DragSortList";
 
 const NAME_MAX_LENGTH = 20;
 const NAME_ERROR = "카테고리 이름은 1~20자로 입력해 주세요";

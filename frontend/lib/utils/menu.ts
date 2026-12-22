@@ -10,6 +10,7 @@ export type AppMenuIcon =
     | "audit"
     | "notice"
     | "settings"
+    | "code"
     | "home"
     | "chart"
     | "card";

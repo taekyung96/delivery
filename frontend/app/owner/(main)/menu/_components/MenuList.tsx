@@ -7,7 +7,7 @@ import { Switch } from "@/components/common/Switch";
 import { formatPrice } from "@/lib/utils/formatPrice";
 import type { SortGroup } from "@/lib/utils/menuOrder";
 import type { MenuItem } from "@/types/menu";
-import { DragSortList } from "./DragSortList";
+import { DragSortList } from "@/components/common/DragSortList";
 
 interface MenuListProps {
     groups: SortGroup[];

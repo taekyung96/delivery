@@ -12,7 +12,7 @@ import {
     tempOptionId,
 } from "@/lib/utils/menuOption";
 import type { MenuOptionGroupDraft } from "@/types/menu";
-import { DragSortList } from "./DragSortList";
+import { DragSortList } from "@/components/common/DragSortList";
 import { SegmentedControl } from "@/components/common/SegmentedControl";
 import { PlusIcon } from "@/components/common/PlusIcon";
 

@@ -21,7 +21,7 @@ public class CodeServiceImpl implements CodeService {
 
     @Override
     public List<CodeResponseVo> findCodes(String groupCode) {
-        return codeRepository.findActiveByGroupCode(groupCode).stream()
+        return codeRepository.findByGroupCodeOrderBySortOrderAscCodeAsc(groupCode).stream()
                 .map(CodeResponseVo::from)
                 .toList();
     }

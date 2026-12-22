@@ -6,7 +6,7 @@
 
 | 메서드·경로 | 권한 | 요청 | 응답 `data` |
 | --- | --- | --- | --- |
-| `GET /api/codes/{groupCode}` | 모두 | — | `[{ code, codeName }]` — 사용 중인 코드만, 정렬 순서대로 |
+| `GET /api/codes/{groupCode}` | 모두 | — | `[{ code, codeName, use }]` — 사용 안 함 포함, 정렬 순서대로. 고르는 화면은 `use`로 거른다 |
 | `GET /api/owner/store` | `OWNER` | — | `StoreDetail` 또는 `null`(아직 가게 없음) |
 | `PUT /api/owner/store` | `OWNER` | `{ storeName, categoryCodes, minOrderAmount, deliveryFee }` | `StoreDetail` — 없으면 생성, 있으면 수정 |
 | `PATCH /api/owner/store/open` | `OWNER` | `{ open }` | `StoreDetail` |
@@ -22,7 +22,7 @@
 | 항목 | 규칙 | 실패 |
 | --- | --- | --- |
 | 가게 이름 | 앞뒤 공백 제거 후 1~50자 | `INVALID_INPUT` |
-| 가게 분류 | 1~3개, 모두 `STORE_CATEGORY`의 사용 중인 코드 (ADR 0024) | `INVALID_INPUT` |
+| 가게 분류 | 1~3개, `STORE_CATEGORY`의 코드 (ADR 0024). 새로 더하는 분류는 사용 중이어야 하고, 이미 가진 분류는 사용 안 함이어도 저장된다 | `INVALID_INPUT` |
 | 최소 주문 금액 | 0 ~ 1,000,000원 | `INVALID_INPUT` |
 | 배달팁 | 0 ~ 100,000원 | `INVALID_INPUT` |
 | 가게 없이 영업 상태·사진 변경 | — | `STORE_NOT_FOUND` (404) |

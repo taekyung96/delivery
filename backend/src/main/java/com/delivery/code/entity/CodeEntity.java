@@ -17,7 +17,7 @@ import java.util.Objects;
 
 /**
  * 표시용 코드 값 — 그룹 안의 코드 1건 (ADR 0005). 로직이 걸린 상태값은 Java enum으로 관리하고,
- * 이 테이블은 화면 표시만 하는 값(가게 분류 등)을 담는다. 운영자 화면이 없어 이번 작업은 조회만 한다.
+ * 이 테이블은 화면 표시만 하는 값(가게 분류 등)을 담는다. 삭제하지 않고 사용 안 함으로 바꾼다 (ADR 0036).
  */
 @Entity
 @Table(name = "tb_code")
@@ -43,6 +43,28 @@ public class CodeEntity extends BaseTimeEntity {
     @Convert(converter = YesNoConverter.class)
     @Column(name = "use_yn", nullable = false)
     private boolean use;
+
+    public static CodeEntity create(String groupCode, String code, String codeName, int sortOrder) {
+        CodeEntity entity = new CodeEntity();
+        entity.groupCode = groupCode;
+        entity.code = code;
+        entity.codeName = codeName;
+        entity.sortOrder = sortOrder;
+        entity.use = true;
+        return entity;
+    }
+
+    public void rename(String codeName) {
+        this.codeName = codeName;
+    }
+
+    public void changeUse(boolean use) {
+        this.use = use;
+    }
+
+    public void changeSortOrder(int sortOrder) {
+        this.sortOrder = sortOrder;
+    }
 
     /**
      * 복합키(group_code, code).

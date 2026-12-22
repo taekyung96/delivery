@@ -1,6 +1,7 @@
 package com.delivery.store.service.impl;
 
 import com.delivery.code.service.CodeService;
+import com.delivery.code.vo.CodeResponseVo;
 import com.delivery.file.service.FileService;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
@@ -16,7 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 사장님 가게 조회·저장·영업 상태·대표 사진 구현.
@@ -45,10 +48,10 @@ public class StoreServiceImpl implements StoreService {
     @Transactional
     public StoreDetailResponseVo saveMyStore(Long ownerUserId, StoreSaveRequestVo request) {
         String storeName = validateStoreName(request.storeName());
-        validateCategories(request.categoryCodes());
 
         StoreEntity store;
         Optional<StoreEntity> existing = storeRepository.findWithLockByOwnerUserId(ownerUserId);
+        validateCategories(request.categoryCodes(), existing.map(StoreEntity::getCategoryCodes).orElse(Set.of()));
         if (existing.isPresent()) {
             store = existing.get();
             store.updateInfo(storeName, request.categoryCodes(), request.minOrderAmount(), request.deliveryFee());
@@ -115,9 +118,12 @@ public class StoreServiceImpl implements StoreService {
         return trimmed;
     }
 
-    /** 고른 가게 분류가 모두 STORE_CATEGORY의 사용 중인 코드인지 확인한다 (D8). */
-    private void validateCategories(Set<String> categoryCodes) {
-        if (!categoryCodes.stream().allMatch(code -> codeService.isActiveCode(STORE_CATEGORY_GROUP, code))) {
+    /** 고른 분류가 STORE_CATEGORY에 있고, 새로 더한 것은 사용 중인지 확인한다. 이미 가진 분류는 꺼져 있어도 둔다. */
+    private void validateCategories(Set<String> categoryCodes, Set<String> currentCodes) {
+        Map<String, Boolean> useByCode = codeService.findCodes(STORE_CATEGORY_GROUP).stream()
+                .collect(Collectors.toMap(CodeResponseVo::code, CodeResponseVo::use));
+        if (!categoryCodes.stream().allMatch(code -> useByCode.containsKey(code)
+                && (useByCode.get(code) || currentCodes.contains(code)))) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "가게 분류를 다시 선택해 주세요");
         }
     }

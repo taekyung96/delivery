@@ -142,7 +142,7 @@ export function StoreForm() {
             deliveryFee !== (store?.deliveryFee ?? null),
     );
 
-    // 사용이 중지된 분류는 칩으로 보이지 않으므로 고른 목록에서 뺀다
+    // 코드 목록에 없는 분류는 고른 목록에서 뺀다
     const categoryCodes =
         codes.length === 0
             ? pickedCodes

@@ -28,13 +28,13 @@ interface Slot {
 /** 줄 사이 간격(gap-2)의 절반. */
 const HALF_GAP = 4;
 
-const rowId = (id: number) => `row-${id}`;
+const rowId = (id: UniqueIdentifier) => `row-${id}`;
 const emptyId = (key: number | null) => `empty-${key}`;
 
 /** 화면에 있는 줄·빈 상자의 위치로 놓을 수 있는 자리를 위에서부터 만든다. */
-function slotsOf(
-    groups: SortGroup[],
-    activeId: number,
+function slotsOf<T extends UniqueIdentifier>(
+    groups: SortGroup<T>[],
+    activeId: T,
     rects: Map<UniqueIdentifier, ClientRect>,
 ): Slot[] {
     const center = (rect: ClientRect) => rect.top + rect.height / 2;
@@ -100,7 +100,7 @@ const HANDLE_CLASS =
     "-ml-2 flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm";
 
 interface DragRowProps {
-    id: number;
+    id: UniqueIdentifier;
     name: string;
     /** 이 줄 위·아래에 놓을 자리 선을 그린다. */
     line: "above" | "below" | null;
@@ -178,18 +178,20 @@ function EmptyBox({
     );
 }
 
-interface DragSortListProps {
-    groups: SortGroup[];
+interface DragSortListProps<T extends UniqueIdentifier> {
+    groups: SortGroup<T>[];
+    /** 줄 사이를 띄우지 않고 구분선을 긋는다. */
+    divided?: boolean;
     /** 스크린리더 안내와 손잡이 이름에 쓰는 항목 이름. */
-    nameOf: (id: number) => string;
+    nameOf: (id: T) => string;
     /** 한 줄의 모양. 끄는 카드도 이 모양이다. */
-    renderRow: (id: number, handle: ReactNode) => ReactNode;
+    renderRow: (id: T, handle: ReactNode) => ReactNode;
     /** 묶음의 제목 등 바깥 모양. 없으면 목록만 그린다. */
-    renderGroup?: (group: SortGroup, list: ReactNode) => ReactNode;
+    renderGroup?: (group: SortGroup<T>, list: ReactNode) => ReactNode;
     /** 빈 묶음의 점선 상자에 넣을 문구. */
     emptyText?: string;
     /** 다른 자리에 놓았을 때만 부른다. */
-    onMove: (id: number, toKey: number | null, index: number) => void;
+    onMove: (id: T, toKey: number | null, index: number) => void;
     /** 끄는 중인지 알린다(대화상자가 Esc로 닫히지 않게 할 때 쓴다). */
     onDraggingChange?: (dragging: boolean) => void;
 }
@@ -198,7 +200,7 @@ interface DragSortListProps {
  * 손잡이를 끌거나 키보드(Space·위·아래·Esc)로 순서를 바꾸는 목록. 끄는 동안 다른 줄은 움직이지 않고
  * 놓을 자리에 파란 선을 보여준다. 묶음이 여러 개면 묶음 사이로도 옮긴다.
  */
-export function DragSortList({
+export function DragSortList<T extends UniqueIdentifier>({
     groups,
     nameOf,
     renderRow,
@@ -206,9 +208,10 @@ export function DragSortList({
     emptyText,
     onMove,
     onDraggingChange,
-}: DragSortListProps) {
+    divided = false,
+}: DragSortListProps<T>) {
     const contextId = useId();
-    const [activeId, setActiveId] = useState<number | null>(null);
+    const [activeId, setActiveId] = useState<T | null>(null);
     const [target, setTarget] = useState<Slot | null>(null);
     // 스크린리더 안내는 다시 그려지기 전에 읽으므로 ref로도 들고 있는다
     const targetRef = useRef<Slot | null>(null);
@@ -226,7 +229,7 @@ export function DragSortList({
             return undefined;
         }
         event.preventDefault();
-        const slots = slotsOf(groups, Number(active.id), droppableRects);
+        const slots = slotsOf(groups, active.id as T, droppableRects);
         const next = slots[nearestIndex(slots, collisionRect) + step];
         if (!next) {
             return currentCoordinates;
@@ -243,7 +246,7 @@ export function DragSortList({
         collisionRect,
         droppableRects,
     }) => {
-        const slots = slotsOf(groups, Number(active.id), droppableRects);
+        const slots = slotsOf(groups, active.id as T, droppableRects);
         const slot = slots[nearestIndex(slots, collisionRect)];
         return slot
             ? [{ id: `${slot.key}:${slot.index}`, data: { slot } }]
@@ -283,7 +286,7 @@ export function DragSortList({
     const activeGroup = groups.find(
         (g) => activeId !== null && g.ids.includes(activeId),
     );
-    const activeIndex = activeGroup?.ids.indexOf(activeId as number);
+    const activeIndex = activeGroup?.ids.indexOf(activeId as T);
     // 원래 자리에 놓는 경우에는 선을 그리지 않는다
     const moved =
         target !== null &&
@@ -296,7 +299,7 @@ export function DragSortList({
             collisionDetection={collisionDetection}
             onDragStart={({ active }) => {
                 targetRef.current = null;
-                setActiveId(Number(active.id));
+                setActiveId(active.id as T);
                 onDraggingChange?.(true);
             }}
             onDragMove={({ collisions }) =>
@@ -305,7 +308,7 @@ export function DragSortList({
             onDragEnd={({ active }) => {
                 const slot = targetRef.current;
                 if (slot && moved) {
-                    onMove(Number(active.id), slot.key, slot.index);
+                    onMove(active.id as T, slot.key, slot.index);
                 }
                 finish();
             }}
@@ -317,15 +320,15 @@ export function DragSortList({
                 },
                 announcements: {
                     onDragStart: ({ active }) => {
-                        const name = nameOf(Number(active.id));
+                        const name = nameOf(active.id as T);
                         return `${name}${objectParticle(name)} 잡았어요.`;
                     },
                     onDragMove: () => placeText(),
                     onDragOver: () => placeText(),
                     onDragEnd: ({ active }) =>
-                        `${nameOf(Number(active.id))}, ${placeText() || "원래 자리"}에 놓았어요.`,
+                        `${nameOf(active.id as T)}, ${placeText() || "원래 자리"}에 놓았어요.`,
                     onDragCancel: ({ active }) =>
-                        `옮기기를 취소했어요. ${nameOf(Number(active.id))}, 원래 자리로 돌아갔어요.`,
+                        `옮기기를 취소했어요. ${nameOf(active.id as T)}, 원래 자리로 돌아갔어요.`,
                 },
             }}
         >
@@ -338,7 +341,9 @@ export function DragSortList({
                             {emptyText}
                         </EmptyBox>
                     ) : (
-                        <ul className="flex flex-col gap-2">
+                        <ul
+                            className={`flex flex-col ${divided ? "divide-y divide-bg-muted" : "gap-2"}`}
+                        >
                             {group.ids.map((id) => {
                                 const index = others.indexOf(id);
                                 const line =

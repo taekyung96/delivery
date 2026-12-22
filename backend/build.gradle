@@ -75,4 +75,7 @@ tasks.register("integrationTest", Test) {
     useJUnitPlatform {
         includeTags "integration"
     }
+    // 테스트 설정마다 스프링 컨텍스트가 따로 남는다. 각자 DB 연결을 10개씩 붙잡으면 PostgreSQL 접속 한도를 넘는다
+    systemProperty "spring.datasource.hikari.minimum-idle", "1"
+    systemProperty "spring.datasource.hikari.idle-timeout", "10000"
 }

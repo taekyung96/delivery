@@ -140,6 +140,27 @@
 - `orderedAt`은 결제 시각, 없으면 주문 생성 시각이다.
 - 로그인 이력의 이메일·IP는 서버에서 가려서 내려준다. 가입하지 않은 이메일은 주소를 저장하지 않아 `null`이다. 운영자가 조회한 사실은 기록하지 않는다.
 
+## 공통 코드 (ADR [0036](../adr/0036-common-code-admin.md))
+
+관리 대상은 `STORE_CATEGORY`·`REJECT_REASON`·`CANCEL_REASON`뿐이다. 다른 묶음은 `NOT_FOUND`(404). 항목 조회는 `GET /api/codes/{groupCode}`를 쓴다. 삭제와 묶음 추가는 없다.
+
+| 메서드·경로 | 요청 | 응답 |
+| --- | --- | --- |
+| `GET /api/admin/codes` | — | `[{ groupCode, groupName, count }]`. `count`는 사용 안 함 포함 |
+| `POST /api/admin/codes/{groupCode}` | `{ code, codeName }`, `Idempotency-Key` 필수 | 추가한 항목 `{ code, codeName, use }`. 맨 뒤에 사용 상태로 넣는다 |
+| `PATCH /api/admin/codes/{groupCode}/{code}` | `{ codeName?, use? }` | 바뀐 항목 |
+| `PUT /api/admin/codes/{groupCode}/order` | `{ codes: [] }` (전체) | 새 순서의 항목 목록 |
+
+| 규칙 | 실패 |
+| --- | --- |
+| 코드 값 `^[A-Z][A-Z0-9_]{0,29}$`, 추가할 때만 정한다 | `INVALID_INPUT` |
+| 코드 값은 묶음 안에서 하나 | `CODE_DUPLICATED` (409) |
+| 이름은 앞뒤 공백을 지우고 1~50자 | `INVALID_INPUT` |
+| 사용 중인 마지막 항목은 끌 수 없다 | `CODE_LAST_ACTIVE` (409) |
+| 순서 목록이 지금 항목과 같아야 한다 | `CODE_LIST_CHANGED` (409) |
+
+작업 기록은 `CODE_CREATE`·`CODE_UPDATE`(묶음 `SETTING`). 바뀐 것이 없으면 남기지 않는다.
+
 ## 시스템 설정과 작업 기록 (ADR [0031](../adr/0031-system-setting-audit-log.md))
 
 모두 `ADMIN` 전용이다.
