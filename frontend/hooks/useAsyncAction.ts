@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 interface UseAsyncActionResult {
     /** 실행 중이면 재호출을 무시(undefined 반환)한다. 오류는 호출부로 그대로 던진다. */
@@ -12,7 +12,7 @@ interface UseAsyncActionResult {
 /**
  * 데이터를 바꾸는 요청(등록·수정·삭제 등)의 중복 실행을 막는 공용 훅 (ADR 0021).
  * ref 가드로 실행 중 재호출을 동기적으로 막아 화면이 다시 그려지기 전의 두 번째 클릭도 무시한다.
- * 언마운트된 뒤에는 상태를 갱신하지 않는다.
+ * 화면이 숨겨진(Activity) 사이 요청이 끝나도 pending을 푼다.
  *
  * @example
  * const { run, pending } = useAsyncAction();
@@ -30,14 +30,6 @@ interface UseAsyncActionResult {
 export function useAsyncAction(): UseAsyncActionResult {
     const [pending, setPending] = useState(false);
     const runningRef = useRef(false);
-    const mountedRef = useRef(true);
-
-    useEffect(() => {
-        mountedRef.current = true;
-        return () => {
-            mountedRef.current = false;
-        };
-    }, []);
 
     const run = useCallback(
         async <T>(fn: () => Promise<T>): Promise<T | undefined> => {
@@ -45,16 +37,12 @@ export function useAsyncAction(): UseAsyncActionResult {
                 return undefined;
             }
             runningRef.current = true;
-            if (mountedRef.current) {
-                setPending(true);
-            }
+            setPending(true);
             try {
                 return await fn();
             } finally {
                 runningRef.current = false;
-                if (mountedRef.current) {
-                    setPending(false);
-                }
+                setPending(false);
             }
         },
         [],

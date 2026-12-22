@@ -4,6 +4,30 @@ const BELL_ON =
 const BELL_OFF =
     "M8.7 3A6 6 0 0 1 18 8c0 2.7.4 4.6 1 6M17 17H3s3-2 3-9c0-.6.1-1.2.3-1.7M10.3 21a1.94 1.94 0 0 0 3.4 0M3 3l18 18";
 
+/** 종 아이콘. 알림음 표시와 꺼짐 안내 띠가 함께 쓴다. */
+export function BellIcon({
+    off,
+    className,
+}: {
+    off: boolean;
+    className: string;
+}) {
+    return (
+        <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            className={className}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+        >
+            <path d={off ? BELL_OFF : BELL_ON} />
+        </svg>
+    );
+}
+
 interface SoundToggleProps {
     enabled: boolean;
     onToggle: () => void;
@@ -25,18 +49,7 @@ export function SoundToggle({ enabled, onToggle }: SoundToggleProps) {
                         : "bg-warning-surface text-warning-text"
                 }`}
             >
-                <svg
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                    className="size-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                >
-                    <path d={enabled ? BELL_ON : BELL_OFF} />
-                </svg>
+                <BellIcon off={!enabled} className="size-4" />
                 알림음 {enabled ? "켜짐" : "꺼짐"}
             </span>
         </button>

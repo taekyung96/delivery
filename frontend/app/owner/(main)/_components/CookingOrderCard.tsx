@@ -60,11 +60,18 @@ export function CookingOrderCard({
             <span className="text-subheading font-bold tabular-nums">
                 {formatPrice(order.totalAmount)}
             </span>
-            <div className="mt-1 grid grid-cols-2 gap-2">
-                <Button variant="secondary" size="medium" onClick={onOpen}>
+            <div className="mt-1 flex gap-2">
+                <Button
+                    variant="secondary"
+                    size="medium"
+                    className="flex-1"
+                    onClick={onOpen}
+                >
                     상세
                 </Button>
-                <OrderActionButtons order={order} actions={actions} />
+                <div className="flex-1">
+                    <OrderActionButtons order={order} actions={actions} />
+                </div>
             </div>
         </article>
     );

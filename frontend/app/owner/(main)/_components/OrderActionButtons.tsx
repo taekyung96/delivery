@@ -34,7 +34,7 @@ export function OrderActionButtons({
         return (
             <Button
                 size={size}
-                className="w-full"
+                className="w-full whitespace-nowrap"
                 loading={actions.completingId === order.orderId}
                 disabled={actions.completingId !== null}
                 onClick={() => actions.complete(order)}

@@ -78,7 +78,7 @@ export function OrderColumn({
             {count > 0 ? (
                 children
             ) : (
-                <div className="flex min-h-60 flex-1 flex-col items-center justify-center gap-2 rounded-xl bg-bg-subtle px-4 py-6 text-center">
+                <div className="flex min-h-120 flex-1 flex-col items-center justify-center gap-2 rounded-xl bg-bg-subtle px-4 py-6 text-center">
                     <span className="mb-1 flex size-14 items-center justify-center rounded-full bg-bg-muted text-text-tertiary">
                         <svg
                             viewBox="0 0 24 24"

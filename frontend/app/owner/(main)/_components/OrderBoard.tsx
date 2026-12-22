@@ -36,7 +36,7 @@ import {
 } from "./OrderColumn";
 import { OrderDetailPanel } from "./OrderDetailPanel";
 import { OwnerOnboarding } from "./OwnerOnboarding";
-import { SoundToggle } from "./SoundToggle";
+import { BellIcon, SoundToggle } from "./SoundToggle";
 import { useOrderActions } from "./useOrderActions";
 import { useOrderDetail } from "./useOrderDetail";
 
@@ -382,6 +382,12 @@ export function OrderBoard() {
                             <NoticeBox
                                 variant="warn"
                                 role="status"
+                                icon={
+                                    <BellIcon
+                                        off
+                                        className="hidden size-5 shrink-0 text-warning-text md:block"
+                                    />
+                                }
                                 title="알림음이 꺼져 있어요"
                                 description="새 주문이 와도 소리가 나지 않아요"
                                 action={
@@ -391,10 +397,12 @@ export function OrderBoard() {
                                         onClick={sound.toggle}
                                         aria-label="알림음 켜기"
                                     >
-                                        <span className="hidden md:inline">
-                                            알림음{" "}
+                                        <span>
+                                            <span className="hidden md:inline">
+                                                알림음{" "}
+                                            </span>
+                                            켜기
                                         </span>
-                                        켜기
                                     </Button>
                                 }
                             />

@@ -58,7 +58,7 @@ export function OrderDetailPanel({
             ref={panelRef}
             tabIndex={-1}
             aria-labelledby="order-panel-title"
-            className="fixed inset-y-0 right-0 z-40 hidden w-100 flex-col border-l border-border-default bg-white shadow-xl md:flex"
+            className="fixed inset-y-0 right-0 z-40 hidden w-100 flex-col border-l border-border-default bg-white shadow-xl outline-none md:flex"
         >
             <div className="flex h-18 shrink-0 items-center gap-2 border-b border-bg-muted pr-3 pl-6">
                 <h2
