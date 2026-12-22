@@ -3,11 +3,11 @@
 import { usePathname } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { PageLoading } from "@/components/common/PageLoading";
-import { AccountCard } from "@/components/layout/AccountCard";
 import { AppMobileDrawer } from "@/components/layout/AppMobileDrawer";
 import { AppMobileTopBar } from "@/components/layout/AppMobileTopBar";
 import { AppSidebarContent } from "@/components/layout/AppSidebarContent";
 import { MobileTopBarProvider } from "@/components/layout/MobileTopBarContext";
+import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { usePasswordChangeGuard } from "@/hooks/usePasswordChangeGuard";
 import { useRoleGuard } from "@/hooks/useRoleGuard";
 import { ADMIN_MENU } from "@/lib/constants/adminMenu";
@@ -18,7 +18,7 @@ const DRAWER_ID = "admin-mobile-drawer";
 
 /**
  * 운영자 화면 공통 레이아웃. 사장님 화면과 같은 배치 — 태블릿·PC는 왼쪽 고정 사이드바, 모바일은
- * 위쪽 바 + 서랍(아rule). 로그인한 운영자만 볼 수 있다. 로그인 화면(/admin/login)은 이 레이아웃 밖에 있다.
+ * 위쪽 바 + 서랍(aRule). 로그인한 운영자만 볼 수 있다. 로그인 화면(/admin/login)은 이 레이아웃 밖에 있다.
  */
 export function AdminLayout({ children }: { children: ReactNode }) {
     const { user } = useRoleGuard("ADMIN", LOGIN_PATH.ADMIN);
@@ -39,11 +39,11 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         return <PageLoading message="로그인 상태를 확인하고 있어요" />;
     }
 
-    // 로고 아래 부제 없이, 메뉴 아래 계정 카드에 이름·역할·로그아웃을 보여준다 (시안 aRule·aState, 2026-12-21)
+    // 로고 아래 부제 없이, 메뉴 아래 프로필 메뉴에 이름·역할·로그아웃을 둔다 (시안 AdminProfileMenu, 2026-12-22)
     const bottomSlot = (
-        <AccountCard
+        <ProfileMenu
             userName={user.userName}
-            roleLabel="운영자 계정"
+            status="운영자 계정"
             loginPath={LOGIN_PATH.ADMIN}
         />
     );
@@ -71,7 +71,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                     drawerLabel="운영자 메뉴"
                 />
                 {/* 폭: 태블릿 200px(시안), PC는 화면이 넓어 240px(1024~)·280px(1280~)로 넓힌다 (사장님과 동일) */}
-                <aside className="hidden w-50 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-subtle px-3 py-5 md:flex lg:w-60 xl:w-70">
+                <aside className="sticky top-0 z-20 hidden h-screen w-50 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-subtle px-3 py-5 md:flex lg:w-60 xl:w-70">
                     <AppSidebarContent
                         menu={ADMIN_MENU}
                         pathname={pathname}

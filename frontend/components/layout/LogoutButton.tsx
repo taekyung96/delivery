@@ -5,12 +5,12 @@ import { Spinner } from "@/components/common/Spinner";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { logout } from "@/lib/api/auth";
 
-export type LogoutButtonVariant = "button" | "text" | "link" | "icon";
+export type LogoutButtonVariant = "button" | "link" | "menu";
 
 interface LogoutButtonProps {
     /** 로그아웃 후 이동할 로그인 화면 */
     loginPath: string;
-    /** "button"은 버튼형, "text"는 사장님 사이드바 카드("변경"과 같은 모양), "link"는 비밀번호 변경 화면, "icon"은 운영자 계정 카드(아이콘만, 이름은 aria-label)에서 쓴다. */
+    /** "button"은 버튼형, "link"(밑줄)는 비밀번호 변경 화면, "menu"는 프로필 메뉴의 한 줄(아이콘 + 글자)에서 쓴다. */
     variant?: LogoutButtonVariant;
 }
 
@@ -35,16 +35,14 @@ export function LogoutButton({
         window.location.replace(loginPath);
     }
 
-    if (variant === "icon") {
+    if (variant === "menu") {
         return (
             <button
                 type="button"
                 onClick={handleLogout}
                 disabled={pending}
                 aria-busy={pending || undefined}
-                aria-label="로그아웃"
-                title="로그아웃"
-                className="flex size-10 shrink-0 items-center justify-center rounded-md bg-bg-muted text-text-secondary hover:bg-border-default hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                className="flex min-h-12 items-center gap-2.5 rounded-md px-3 text-left text-body-sm font-medium text-text-button-secondary hover:bg-bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
             >
                 {pending ? (
                     <Spinner size="sm" />
@@ -59,21 +57,22 @@ export function LogoutButton({
                         strokeLinecap="round"
                         strokeLinejoin="round"
                     >
-                        <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" />
+                        <path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M15 16l4-4-4-4M19 12H9" />
                     </svg>
                 )}
+                로그아웃
             </button>
         );
     }
 
-    if (variant === "text" || variant === "link") {
+    if (variant === "link") {
         return (
             <button
                 type="button"
                 onClick={handleLogout}
                 disabled={pending}
                 aria-busy={pending || undefined}
-                className={`inline-flex min-h-11 shrink-0 items-center gap-2 text-text-secondary underline disabled:opacity-50 ${variant === "text" ? "text-caption" : "px-3 text-left text-label"}`}
+                className="inline-flex min-h-11 items-center gap-2 px-3 text-left text-label text-text-secondary underline disabled:opacity-50"
             >
                 {pending && <Spinner size="sm" />}
                 로그아웃
