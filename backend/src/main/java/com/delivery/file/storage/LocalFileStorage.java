@@ -23,9 +23,9 @@ public class LocalFileStorage implements FileStorage {
     @Override
     public void store(String dirPath, String fileName, byte[] content) {
         try {
-            Path dir = root().resolve(dirPath);
-            Files.createDirectories(dir);
-            Files.write(dir.resolve(fileName), content);
+            Path file = resolve(dirPath, fileName);
+            Files.createDirectories(file.getParent());
+            Files.write(file, content);
         } catch (IOException e) {
             throw new IllegalStateException("파일 저장에 실패했어요", e);
         }
@@ -34,7 +34,7 @@ public class LocalFileStorage implements FileStorage {
     @Override
     public byte[] read(String dirPath, String fileName) {
         try {
-            return Files.readAllBytes(root().resolve(dirPath).resolve(fileName));
+            return Files.readAllBytes(resolve(dirPath, fileName));
         } catch (IOException e) {
             throw new IllegalStateException("파일을 읽지 못했어요", e);
         }
@@ -43,14 +43,21 @@ public class LocalFileStorage implements FileStorage {
     @Override
     public void delete(String dirPath, String fileName) {
         try {
-            Files.deleteIfExists(root().resolve(dirPath).resolve(fileName));
+            Files.deleteIfExists(resolve(dirPath, fileName));
         } catch (IOException e) {
             // 고아 파일 정리 실패는 요청을 막지 않는다 — 예외 메시지에 경로가 섞이므로 예외 종류만 남긴다
             log.warn("고아 파일 삭제에 실패했어요: reason={}", e.getClass().getSimpleName());
         }
     }
 
-    private Path root() {
-        return Path.of(fileProperties.localPath());
+    /** 저장 루트 안의 파일 경로를 만든다. 루트 밖을 가리키면 거절한다. */
+    private Path resolve(String dirPath, String fileName) {
+        // 루트가 "."이면 normalize만으로는 빈 경로가 되므로 절대 경로로 바꿔 비교한다
+        Path root = Path.of(fileProperties.localPath()).toAbsolutePath().normalize();
+        Path file = root.resolve(dirPath).resolve(fileName).normalize();
+        if (!file.startsWith(root)) {
+            throw new IllegalArgumentException("저장 폴더 밖의 경로는 쓸 수 없어요");
+        }
+        return file;
     }
 }
