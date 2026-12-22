@@ -178,7 +178,7 @@ resources/mapper/{도메인}/{도메인}Mapper.xml   # 예: mapper/order/OrderMa
 ## 6. 주문 상태
 
 ```
-PAYMENT_PENDING → PAID → ACCEPTED → COOKING → COMPLETED
+PAYMENT_PENDING → PAID → COOKING(수락) → COMPLETED
        │            │
        ▼            ▼
     FAILED       CANCELED (거절·취소 시 환불)
