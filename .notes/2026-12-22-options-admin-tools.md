@@ -15,6 +15,8 @@
 | 4 | 운영자 2차 인증(처음에는 꺼짐) | V21 | 0033 |
 | 5 | 공지 첨부파일 + 읽음 표시 | V22 | 0034 |
 | 6 | 운영자 자동 로그아웃 + 비밀번호 90일 안내 | V23 | 0035 |
+| 7 | 공통 코드 관리 | V24 | 0036 |
+| 8 | 운영자 권한·메뉴 관리 | V25 | 0037 |
 
 파트마다 백엔드 → 프론트 → 문서 → 검증 순서로 끝낸 뒤 다음으로 간다. 앞 파트의 코드를 뒤 파트가 쓴다.
 
@@ -343,6 +345,102 @@ cd frontend && npm run lint && npm run build
 
 ---
 
+## 파트 7. 공통 코드 관리
+
+2026-12-22 사용자 요청. 시안은 `.playwright-mcp/mock-code/`: `AdminCodes`, `AdminCodeAdd`(1280), `AdminMobileCodes`, `AdminMobileCodeItems`(390). 규칙 메모 `aCodeRule`. 파트 6이 끝난 코드 위에서 만든다.
+
+### 규칙
+
+| # | 규칙 |
+| - | ---- |
+| C1 | 관리 대상은 화면에서 고르는 이름 목록뿐이다: `STORE_CATEGORY`, `REJECT_REASON`, `CANCEL_REASON`. 권한 목록과 주문·결제 상태는 넣지 않는다 |
+| C2 | 항목은 추가, 이름 변경, 순서 변경, 사용·사용 안 함만 한다. 삭제와 묶음 추가는 없다 |
+| C3 | 코드 값은 추가할 때만 정한다. `^[A-Z][A-Z0-9_]{0,29}$`, 묶음 안에서 중복이면 "이미 있는 코드 값이에요". 이름은 앞뒤 공백을 지우고 1~50자 |
+| C4 | 사용하지 않는 항목은 새로 고를 수 없다. **이미 고른 가게와 지난 주문에는 이름이 그대로 보인다** |
+| C5 | 묶음마다 사용 중인 항목이 하나는 남아야 한다. 동시에 꺼도 지켜야 하므로 묶음 행을 잠그고 센다 |
+| C6 | 추가와 이름은 저장을 눌러야, 순서와 사용 여부는 바로 바뀐다. 모두 작업 기록에 남긴다 |
+
+### 지금 코드에서 C4가 깨지는 곳 (먼저 실패하는 테스트로 확인)
+
+- `CancelReasonLabels.find`가 사용 중인 코드만 찾아서, 사유를 끄면 지난 주문의 사유가 null이 된다.
+- `GET /api/codes/{groupCode}`가 사용 중인 코드만 주고 운영자 화면 세 곳(`StoresPage`, `StoreAdminDetailView`, `OwnerDetailView`)이 이것으로 분류 이름을 찾는다. 끈 분류의 이름이 사라진다.
+- `StoreServiceImpl.validateCategories`가 고른 분류 전부를 검사해서, 끈 분류를 가진 가게는 다른 정보를 고쳐도 저장되지 않는다. **새로 더한 분류만** 사용 중인지 검사하고 이미 가진 분류는 통과시킨다.
+
+### V24
+
+- `tb_code`, `tb_code_group`에 컬럼을 더하지 않는다. `tb_admin_audit`의 작업 종류에 CHECK가 있으면 새 종류를 더하고, 없으면 V24를 만들지 않고 파트 8이 V24를 쓴다.
+
+### 백엔드 (`code` 도메인)
+
+- `CodeResponseVo`에 `use`를 더하고 `GET /api/codes/{groupCode}`는 끈 항목까지 준다. 고르는 화면이 `use`로 거른다. 새로 고를 수 있는지는 서버의 `isActiveCode`가 계속 막는다.
+- `CodeAdminApiController` `/api/admin/codes`: `GET`(묶음과 항목 수), `POST /{groupCode}`(`@Idempotent`), `PATCH /{groupCode}/{code}`(이름·사용 여부), `PUT /{groupCode}/order`(전체 순서. 빠지거나 모르는 코드가 있으면 거절. 메뉴 분류 순서와 같은 방식, ADR 0027).
+- 작업 기록: `CODE_CREATE`, `CODE_UPDATE`(이름·사용 여부·순서). 묶음은 `SETTING`. 상세에는 바뀐 이름을 "전 → 후"로 적는다.
+- `CodeEntity`의 "운영자 화면이 없어 조회만 한다" 주석을 고친다.
+- ADR 0036: 권한과 상태값을 공통 코드에 넣지 않는 이유, 삭제 대신 사용 안 함을 쓰는 이유. ADR 0005와의 관계를 적는다.
+
+테스트: C4 세 곳, C3 형식·중복, C5(두 요청이 마지막 두 항목을 동시에 끄기), 순서 목록이 어긋난 요청, 사장님·비로그인 차단, 작업 기록.
+
+### 프론트
+
+- `/admin/codes`(PC·태블릿은 왼쪽 묶음 + 오른쪽 항목, 묶음은 `?group=`), 모바일은 `/admin/codes/{groupCode}`. 메뉴는 "작업 기록" 아래 "공통 코드".
+- 순서는 `DragSortList`, 사용 여부는 `useOptimisticToggle`, 추가·이름 변경은 `Dialog` + `useAsyncAction`.
+- `useCodes`를 쓰는 고르는 화면(`StoreForm`, `RejectDialog`)은 사용 중인 항목만 보인다. `StoreForm`은 이미 고른 항목이 꺼져 있으면 고른 상태로 보여 주되 해제하면 다시 고를 수 없다.
+
+---
+
+## 파트 8. 운영자 권한 · 메뉴 관리
+
+2026-12-22 사용자 요청. 시안은 `.playwright-mcp/mock-code/`: `AdminStaff`, `AdminStaffRegister`, `AdminStaffDetail`, `AdminRoles`, `AdminRoleDeleteBlocked`, `AdminMenus`, `AdminMenuRename`, `AdminNoPermission`(1280), `AdminMobileStaff`, `AdminMobileStaffDetail`, `AdminMobileRoles`, `AdminMobileRoleEdit`, `AdminMobileMenus`(390). 규칙 메모 `aRoleRule`. `mock-role/`은 "공통 코드"가 들어가기 전 그림이므로 보지 않는다.
+
+### 규칙
+
+| # | 규칙 |
+| - | ---- |
+| M1 | 운영자는 권한을 하나 가진다. 권한은 쓸 수 있는 메뉴의 묶음이다. 보기·수정은 나누지 않는다 |
+| M2 | 마스터는 모든 메뉴를 쓴다. 이름·메뉴를 고치거나 지울 수 없다. 지금 있는 운영자는 모두 마스터가 된다 |
+| M3 | 운영자·권한과 시스템 설정은 마스터만 쓴다. 다른 권한에 줄 수 없고 숨길 수도 없다 |
+| M4 | **서버가 막는다.** 메뉴를 숨기는 것은 보기 좋게 하는 것일 뿐이다. 권한을 바꾸면 다시 로그인하지 않아도 다음 요청부터 적용된다 |
+| M5 | 이용 중인 마스터가 한 명은 남아야 한다. 자기 계정의 권한 변경·정지는 할 수 없다 |
+| M6 | 쓰는 운영자가 있는 권한은 지울 수 없다. 권한 이름은 1~20자, 중복 불가, 메뉴를 하나 이상 고른다 |
+| M7 | 메뉴는 이름(1~20자), 순서, 사용 여부만 바꾼다. 메뉴 추가는 화면을 개발할 때 마이그레이션으로 한다. 숨긴 메뉴는 마스터도 못 쓴다 |
+| M8 | 2차 인증을 켜면 권한과 관계없이 **모든 운영자**에게 적용된다. 사장님·손님은 대상이 아니다. 켜고 끄기는 마스터만 한다 |
+| M9 | 운영자 등록은 사장님처럼 비밀번호 설정 링크를 메일로 보낸다. 목록의 이메일은 가린다 |
+
+### V25
+
+- `tb_admin_menu_group`(코드, 이름, 순서), `tb_admin_menu`(`menu_code` PK, 묶음, 이름, 순서, `use_yn`, `master_only_yn`), `tb_admin_role`(이름 UK, `master_yn`), `tb_admin_role_menu`(권한·메뉴 복합 PK, FK). 모두 `COMMENT ON`.
+- `tb_user.admin_role_id` FK + 인덱스. 기존 `ADMIN`을 마스터로 채운 뒤 CHECK `(user_role = 'ADMIN') = (admin_role_id IS NOT NULL)`.
+- 처음 값: 지금 메뉴 9개(공통 코드 포함)와 운영자·권한, 권한은 마스터와 "일반 운영자"(시안의 메뉴 6개). "정산 담당"은 시안의 예시라 넣지 않는다.
+- 메일 템플릿 `ADMIN_PASSWORD_SETUP` 추가.
+- **서버를 옛 jar로 되돌리면** `ADMIN_EMAIL`로 새 운영자를 만드는 부분이 CHECK에 걸린다. 적용한 뒤에는 새 jar만 쓴다.
+
+### 백엔드
+
+- 새 도메인 `adminrole`. API와 메뉴의 연결은 코드에 둔다: 컨트롤러에 `@RequireMenu(AdminMenu.NOTICE)`. 모든 운영자가 쓰는 API는 `@AnyAdmin`.
+- `HandlerInterceptor`가 `/api/admin/**`마다 검사한다. **표시가 없는 API는 거절한다**(깜빡 빠뜨려도 열리지 않게). `IdempotencyInterceptor`보다 먼저 돌아야 한다. 운영자의 권한과 메뉴는 요청마다 쿼리 한 번으로 읽고 캐시하지 않는다.
+- 모든 `/api/admin/**` 메서드에 둘 중 하나가 있는지 `RequestMappingHandlerMapping`으로 훑는 테스트를 둔다.
+- 화면이 다른 메뉴의 API를 부르는지 먼저 찾는다(예: 가게 조회 화면이 사장님 API를 부르는 경우). 있으면 여러 메뉴 중 하나면 되도록 표시한다. `AdminOtpApiController`는 시스템 설정이다.
+- 오류 코드 `MENU_FORBIDDEN`(403)을 새로 둔다. 화면이 일반 403과 구분한다.
+- API: `GET /api/admin/me/menus`(`@AnyAdmin`), `/api/admin/staff`(목록·등록·상세·권한 변경·정지·정지 해제·링크 재발송), `/api/admin/roles`(목록·생성·수정·삭제), `/api/admin/menus`(목록·이름·사용 여부·순서).
+- M5는 마스터 권한 행을 `FOR UPDATE`로 잠그고 센다(두 마스터가 서로를 동시에 내리는 경우). M6의 삭제도 권한 행을 잠근다. 운영자에게 권한을 줄 때 같은 행을 잠가 삭제와 겹치지 않게 한다.
+- 정지는 사장님 정지와 같은 처리(세션·토큰 즉시 끊기)를 공용으로 쓴다. 지금 `UserServiceImpl`의 대상 검사가 사장님만 허용하므로 대상 역할을 받게 바꾸되, **사장님 관리 API로 운영자를, 운영자 API로 사장님을 건드릴 수 없어야 한다**.
+- 비밀번호 설정 링크도 역할에 맞는 주소로 보낸다(`/admin/password/setup`).
+- `createAdminIfAbsent`는 마스터로 만든다.
+- 작업 기록: `ADMIN_REGISTER`, `ADMIN_ROLE_CHANGE`, `ROLE_CREATE`, `ROLE_UPDATE`, `ROLE_DELETE`, `MENU_CHANGE`. 운영자 정지·해제는 기존 종류를 쓰고 대상 이름에 "운영자"를 붙인다.
+- ADR 0037: 권한 목록을 공통 코드와 따로 두는 이유, API 연결을 DB가 아니라 코드에 두는 이유, 요청마다 읽는 이유, 사장님은 DB로 관리하지 않는 이유(가게당 계정 하나, 모두 같은 메뉴).
+
+테스트: 권한 없는 메뉴 API 403, 권한을 뺀 직후 같은 토큰으로 403, 숨긴 메뉴는 마스터도 403, 마스터 전용 메뉴를 다른 권한에 주는 요청 거절, 마스터 수정·삭제 거절, 자기 계정 변경 거절, 두 마스터가 동시에 서로 내리기, 쓰는 권한 삭제 거절, 사장님·운영자 API 교차 접근, 표시 누락 검사, 2차 인증을 켰을 때 일반 운영자도 코드 요구.
+
+### 프론트
+
+- `/admin/staff?tab=staff|roles|menus`. 탭은 메일 관리와 같은 공용 컴포넌트. 운영자 상세는 `Dialog`(모바일은 아래에서 올라오는 창).
+- 왼쪽 메뉴는 `GET /api/admin/me/menus`로 그린다. `adminMenu.ts`에는 메뉴 코드별 주소·아이콘만 남긴다. 메뉴·권한을 저장하면 다시 불러온다. 화면 제목도 DB의 이름을 쓴다.
+- `/admin`과 로그인 뒤 이동은 **쓸 수 있는 첫 메뉴**로 간다. 없으면 `AdminNoPermission`.
+- 권한이 없는 주소로 들어오거나 `MENU_FORBIDDEN`을 받으면 `AdminNoPermission`을 보여 준다. 왼쪽 아래에는 "운영자 계정" 대신 권한 이름을 쓴다.
+- 시안에 없는 상태: 상세 창의 "초대함"은 `설정 링크 다시 보내기`, "정지"는 `정지 해제`를 `계정 정지` 자리에 둔다. **그리기 전이므로 시안을 먼저 그려 사용자 확인을 받고 만든다.**
+
+---
+
 ## 이번에 하지 않는 것
 
-손님 옵션 선택·장바구니, 손님 공지, 사장님 2차 인증, 문자·메일 인증, 공지 조회 수, 작업 기록 내려받기, 운영자 가게 상세의 옵션 표시.
+손님 옵션 선택·장바구니, 손님 공지, 사장님 2차 인증, 문자·메일 인증, 공지 조회 수, 작업 기록 내려받기, 운영자 가게 상세의 옵션 표시, 사장님 직원 계정, 메뉴별 보기·수정 구분, 마스터가 다른 운영자의 인증 앱 연결을 초기화하는 기능.
