@@ -62,4 +62,4 @@
 - 카테고리 이름은 앞뒤 공백 제거 후 1~20자, 가게 안 중복 불가(409 `MENU_CATEGORY_DUPLICATED`), 가게당 20개까지(400). 남의·없는 카테고리는 404 `MENU_CATEGORY_NOT_FOUND`.
 - 순서 저장은 전체 배치를 받는다. 지금 메뉴(카테고리) 집합과 다르면(누락·추가·중복·남의 것, 같은 묶음 두 번, 지워진 카테고리) 아무것도 바꾸지 않고 409 `MENU_LIST_CHANGED`. 메뉴가 없는 카테고리는 `groups`에서 빠져도 된다.
 - 검증: 이름 1~50자, 설명 0~100자(비면 `null`), 가격 0 ~ 1,000,000원. 가게가 없으면 `STORE_NOT_FOUND`, 남의 메뉴·삭제된 메뉴는 `MENU_NOT_FOUND`(404 — 있는지 드러내지 않는다).
-- 메뉴 추가는 멱등 키가 필수다. 같은 키로 다시 오면 처음 응답을 그대로 돌려주고 새로 만들지 않는다. 키가 없으면 `IDEMPOTENCY_KEY_REQUIRED`(400), 처리 중이면 `REQUEST_IN_PROGRESS`(409).
+- 메뉴 추가는 멱등 키가 필수다. 같은 키로 다시 오면 처음 응답을 그대로 돌려주고 새로 만들지 않는다. 키가 없으면 `IDEMPOTENCY_KEY_REQUIRED`(400), 처리 중이면 `REQUEST_IN_PROGRESS`(409), 다른 API에 이미 쓴 키면 `IDEMPOTENCY_KEY_CONFLICT`(422).

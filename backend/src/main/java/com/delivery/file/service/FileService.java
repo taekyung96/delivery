@@ -3,6 +3,8 @@ package com.delivery.file.service;
 import com.delivery.file.vo.StoredFileVo;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -22,6 +24,12 @@ public interface FileService {
 
     /** 그룹 안에서 지금 사용 중인 대표 파일(표시 순서 1번)의 ID. 그룹이 없거나 활성 파일이 없으면 빈 값. */
     Optional<Long> findActiveFileId(Long groupId);
+
+    /**
+     * 여러 그룹의 대표 파일 ID를 쿼리 한 번으로 찾는다.
+     * @return 그룹 ID → 파일 ID. 활성 파일이 없는 그룹은 들어 있지 않다
+     */
+    Map<Long, Long> findActiveFileIds(Collection<Long> groupIds);
 
     /** 파일 바이트와 MIME 타입. 삭제 표시(use_yn='N')됐거나 없으면 빈 값. */
     Optional<StoredFileVo> loadFile(Long attachFileId);

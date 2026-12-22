@@ -167,4 +167,36 @@ class IdempotencyIntegrationTest {
                 .andExpect(jsonPath("$.error.code").value("REQUEST_IN_PROGRESS"));
         assertThat(menuCount(access)).isZero();
     }
+
+    @Test
+    void completedKey_usedForOtherApi_returnsKeyConflict() throws Exception {
+        Cookie access = ownerWithStore();
+        String key = UUID.randomUUID().toString();
+        createMenu(access, key, MENU).andExpect(status().isOk());
+
+        assertCategoryKeyConflict(access, key);
+    }
+
+    @Test
+    void inProgressKey_usedForOtherApi_returnsKeyConflict() throws Exception {
+        Cookie access = ownerWithStore();
+        Long userId = jwtProvider.parse(access.getValue()).orElseThrow().userId();
+        String key = UUID.randomUUID().toString();
+        jdbcTemplate.update("INSERT INTO tb_idempotency_key (user_id, idempotency_key, request_method, request_path) "
+                + "VALUES (?, ?, 'POST', '/api/owner/menus')", userId, key);
+
+        assertCategoryKeyConflict(access, key);
+    }
+
+    /** 메뉴 추가에 쓴 키를 카테고리 추가에 다시 쓰면 422로 막히고 저장되지 않는지 확인한다. */
+    private void assertCategoryKeyConflict(Cookie access, String key) throws Exception {
+        mockMvc.perform(post("/api/owner/menu-categories").with(csrf()).cookie(access)
+                        .header(IdempotencyInterceptor.HEADER, key)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"menuCategoryName\":\"치킨\"}"))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.error.code").value("IDEMPOTENCY_KEY_CONFLICT"));
+        Long userId = jwtProvider.parse(access.getValue()).orElseThrow().userId();
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tb_menu_category c "
+                + "JOIN tb_store s ON s.store_id = c.store_id WHERE s.owner_user_id = ?", Long.class, userId)).isZero();
+    }
 }
