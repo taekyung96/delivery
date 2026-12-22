@@ -347,7 +347,7 @@ cd frontend && npm run lint && npm run build
 
 ## 파트 7. 공통 코드 관리
 
-2026-12-22 사용자 승인. 시안은 `.playwright-mcp/mock-code/`: `AdminCodes`, `AdminCodeAdd`(1280), `AdminMobileCodes`, `AdminMobileCodeItems`(390). 규칙 메모 `aCodeRule`. 파트 6이 끝난 코드 위에서 만든다.
+2026-12-22 사용자 승인. 시안은 `.playwright-mcp/mock-csearch/`: `AdminCodes`, `AdminCodeAdd`, `AdminCodesSearchEmpty`(1280), `AdminMobileCodes`, `AdminMobileCodeItems`(390). 규칙 메모 `aCodeRule`. 파트 6이 끝난 코드 위에서 만든다.
 
 ### 규칙
 
@@ -359,6 +359,7 @@ cd frontend && npm run lint && npm run build
 | C4 | 사용하지 않는 항목은 새로 고를 수 없다. **이미 고른 가게와 지난 주문에는 이름이 그대로 보인다** |
 | C5 | 묶음마다 사용 중인 항목이 하나는 남아야 한다. 동시에 꺼도 지켜야 하므로 묶음 행을 잠그고 센다 |
 | C6 | 추가와 이름은 저장을 눌러야, 순서와 사용 여부는 바로 바뀐다. 모두 작업 기록에 남긴다 |
+| C7 | 그룹은 페이지로 나누지 않는다. 왼쪽 위 검색창으로 그룹 이름·코드를 찾고(대소문자 구분 없음), 많으면 왼쪽 목록만 스크롤한다. 검색해도 오른쪽에 고른 그룹은 그대로다. 항목도 순서를 끌어서 바꾸므로 페이지로 나누지 않는다 |
 
 ### 지금 코드에서 C4가 깨지는 곳 (먼저 실패하는 테스트로 확인)
 
@@ -383,6 +384,7 @@ cd frontend && npm run lint && npm run build
 ### 프론트
 
 - `/admin/codes`(PC·태블릿은 왼쪽 묶음 + 오른쪽 항목, 묶음은 `?group=`), 모바일은 `/admin/codes/{groupCode}`. 메뉴는 "작업 기록" 아래 "공통 코드".
+- 그룹 검색은 한 번에 받은 목록을 화면에서 거른다(서버 검색 없음). 공용 `SearchField`를 쓴다.
 - 순서는 `DragSortList`, 사용 여부는 `useOptimisticToggle`, 추가·이름 변경은 `Dialog` + `useAsyncAction`.
 - `useCodes`를 쓰는 고르는 화면(`StoreForm`, `RejectDialog`)은 사용 중인 항목만 보인다. `StoreForm`은 이미 고른 항목이 꺼져 있으면 고른 상태로 보여 주되 해제하면 다시 고를 수 없다.
 

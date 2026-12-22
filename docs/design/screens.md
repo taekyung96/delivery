@@ -51,7 +51,7 @@
 | 운영자 자동 로그아웃 (`(main)` 전체, `/admin/login`, `/admin/settings`) | `AdminIdleWarning`·`AdminLoginIdle`·`AdminSettingsIdle`·`AdminSettingsIdleEdit` · 모바일 `AdminMobileIdleWarning`·`AdminMobileSettingsIdle` (`mock-idle/`) | 승인 대기. 1시간, 메모 `aIdleRule` |
 | `/admin/login` 2차 인증 단계 (같은 주소) | `AdminOtpCode`·`AdminOtpCodeError`·`AdminOtpSetup`·`AdminOtpRecoveryCodes`·`AdminOtpRecovery` · 모바일 `AdminMobileOtpSetup`·`AdminMobileOtpCode` (`mock-opt/`) | 코드 → 복구 코드 → 연결 → 복구 코드 보기. 새로고침하면 처음부터. 잠기거나 시간이 지나면 로그인 화면으로 |
 | `/admin/settings` 2차 인증 | `AdminSettings`·`AdminSettingsOtpConfirm` (`mock-opt/`) | 연결 전이면 확인 창 → 연결 창 → 복구 코드 창 → 켜짐. 연결·복구 코드 창과 끄기 확인 창은 시안 없음 |
-| `/admin/codes` 공통 코드 | `AdminCodes`·`AdminCodeAdd` · 모바일 `AdminMobileCodes`·`AdminMobileCodeItems` (`mock-code/`) | 승인. 메모 `aCodeRule` |
+| `/admin/codes` 공통 코드 | `AdminCodes`·`AdminCodeAdd`·`AdminCodesSearchEmpty` · 모바일 `AdminMobileCodes`·`AdminMobileCodeItems` (`mock-csearch/`) | 승인. 메모 `aCodeRule` |
 | `/admin/staff` 운영자·권한 (운영자·권한·메뉴 탭) | `AdminStaff`·`AdminStaffRegister`·`AdminStaffDetail`·`AdminStaffInvited`·`AdminStaffSuspended`·`AdminStaffScoped`·`AdminRoles`·`AdminRoleDeleteBlocked`·`AdminMenus`·`AdminMenuRename`·`AdminNoPermission` · 모바일 `AdminMobileStaff`·`AdminMobileStaffDetail`·`AdminMobileRoles`·`AdminMobileRoleEdit`·`AdminMobileMenus` (`mock-level/`) | 승인. 메모 `aRoleRule` |
 | `/admin/notices` (공지·이벤트 목록) | `AdminNotices` · 모바일 `AdminMobileNotices` (`.playwright-mcp/mock-opt/`) | 1280px 미만은 작성자 열 생략, 게시 기간은 두 줄. 모바일은 카드, 추가는 위쪽 바 + |
 | `/admin/notices/new` · `/{noticeId}` (작성·수정) | `AdminNoticeEdit` · 모바일 `AdminMobileNoticeEdit` (`mock-opt/`) | 1024px 이상은 오른쪽 미리보기, 미만은 "미리보기" 버튼 → `Dialog`. 새 공지 사진은 저장할 때 올린다 |
