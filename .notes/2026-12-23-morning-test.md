@@ -1,7 +1,10 @@
 # 아침 테스트 목록 (2026-12-23)
 
 - 운영자: http://localhost:3000/admin/login · 사장님: http://localhost:3000/owner/login
-- 서버는 켜져 있다(화면 3000, 백엔드 8080). **캠페인 예약 발송은 꺼 두었다** — 캠페인 "보내기"를 눌러도 대기 상태로 남는다.
+- 서버는 PC 메모리가 부족해 밤사이 꺼졌다. Git Bash 창 두 개를 열어 프로젝트 폴더에서 하나씩 켠다.
+    - 백엔드(8080): `cd backend && ./gradlew bootRun --args='--app.mail.campaign.scheduler-enabled=false'`
+    - 화면(3000): `cd frontend && npm run dev`
+- 위 명령은 **캠페인 예약 발송을 끈 상태**로 켠다. 캠페인 "보내기"를 눌러도 대기 상태로 남는다. `--args`를 빼면 대기 중인 캠페인이 실제로 발송된다.
 - 계정을 등록하면 실제 메일이 나간다. 받을 수 있는 내 주소로 등록한다.
 
 ## 운영자
