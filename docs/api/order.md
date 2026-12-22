@@ -1,0 +1,35 @@
+# 주문 API (사장님)
+
+모두 `OWNER` 권한이 필요하고, 로그인한 사장님 가게의 주문만 다룬다. 결정 배경은 [ADR 0022](../adr/0022-realtime-sse.md)·[ADR 0023](../adr/0023-order-accept-flow.md)에 있다.
+
+| 메서드·경로 | 요청 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/owner/orders` | — | `{ newOrders, cookingOrders, doneOrders, defaultCookMinutes, hasAnyOrder }` |
+| `GET /api/owner/orders/{orderId}` | — | `OrderDetail` |
+| `POST /api/owner/orders/{orderId}/accept` | `{ cookMinutes }` — 10·20·30·40·50·60 | `OrderDetail` |
+| `POST /api/owner/orders/{orderId}/reject` | `{ reasonCode }` — 코드 그룹 `REJECT_REASON` | `OrderDetail` |
+| `POST /api/owner/orders/{orderId}/complete` | — | `OrderDetail` |
+| `POST /api/owner/orders/test` | — | `OrderDetail` |
+| `GET /api/owner/orders/stream` | — | `text/event-stream` |
+
+- `OrderSummary`: `orderId, orderNo, status, statusLabel, itemSummary, totalAmount, address, requestMemo, paidAt, acceptedAt, finishedAt, expectedCookMinutes`
+- `OrderDetail`: `OrderSummary` + `items[{ menuName, quantity, lineAmount }], menuAmount, deliveryFee, phone, cancelReasonLabel`
+- `doneOrders`는 오늘(한국 시간) 끝난 주문 최근 50건이다. 결제 전·결제 실패·시스템 취소 주문은 목록과 상세에 나오지 않는다.
+- 연락처는 항상 가린다. 주소는 신규·조리 중만 전체이고 끝난 주문은 가린다.
+- `POST`는 모두 `Idempotency-Key` 헤더가 필요하다(ADR 0021).
+- 테스트 주문은 판매 중인 첫 메뉴 1개로 만들며 `test_order_yn = 'Y'`로 구분한다.
+
+## 실시간 알림 (`/stream`)
+
+- 이벤트 이름: `ORDER_PAID`, `ORDER_ACCEPTED`, `ORDER_COMPLETED`, `ORDER_CANCELED`. 본문은 `{ "orderId": 1 }`뿐이다. 화면은 이벤트를 받거나 다시 연결되면 목록을 다시 조회한다.
+- 25초마다 `: ping`을 보내고, 30분이 지나면 서버가 연결을 끝낸다(브라우저가 다시 연결한다).
+- 서버 한 대가 `LISTEN`용 DB 커넥션 1개를 계속 쓴다.
+
+## 오류
+
+| 코드 | HTTP | 상황 |
+| --- | --- | --- |
+| `STORE_NOT_FOUND` | 404 | 가게가 없다. 목록 조회만 빈 보드를 돌려준다 |
+| `ORDER_NOT_FOUND` | 404 | 없는 주문이거나 다른 가게의 주문 |
+| `ORDER_ALREADY_CHANGED` | 409 | 이미 처리된 주문이거나 허용되지 않는 상태 변경 |
+| `INVALID_INPUT` | 400 | 조리 시간·거절 사유가 목록에 없거나, 테스트 주문을 만들 판매 중 메뉴가 없다 |

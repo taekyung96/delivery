@@ -24,7 +24,7 @@
 | `tb_code`              | 표시용 코드 값                        | PK (`group_code`, `code`), FK → `tb_code_group`                                                                    |
 | `tb_store`             | 가게                                  | FK·UK → `tb_user`(`owner_user_id`, 사장님 1명당 1개), FK → `tb_attach_file_group`, 금액 ≥ 0, `open_yn`·`use_yn` CHECK           |
 | `tb_menu`              | 메뉴 (`menu_description` 선택 설명)   | FK → `tb_store`, FK → `tb_attach_file_group`, 가격 ≥ 0, `sold_out_yn`·`use_yn` CHECK                               |
-| `tb_order`             | 주문                                  | UK `order_no`, FK → `tb_user`·`tb_store`, 총액 = 메뉴 금액 + 배달팁. 취소 주체 `canceled_by`로 사유 코드 그룹 결정 |
+| `tb_order`             | 주문                                  | UK `order_no`, FK → `tb_user`·`tb_store`, 총액 = 메뉴 금액 + 배달팁. 취소 주체 `canceled_by`로 사유 코드 그룹 결정. 결제·수락·완료 시각과 조리 예상 시간, 테스트 주문 표시 `test_order_yn`(V10) |
 | `tb_order_item`        | 주문 메뉴 (주문 시점 이름·가격)       | FK → `tb_order`·`tb_menu`, 수량 ≥ 1                                                                                |
 | `tb_payment`           | 결제 승인 결과                        | UK `order_id`(주문당 결제 1건), UK `payment_key`, FK → `tb_order`                                                  |
 | `tb_shedlock`          | 예약 작업 잠금 (ShedLock 라이브러리)  | PK `name`                                                                                                          |
@@ -83,5 +83,5 @@ erDiagram
 
 - **Entity 작업**: `use_yn` 등 `_yn`(`char(1)`)은 `boolean` + `YesNoConverter`로 매핑하고 `ddl-auto: validate` 기동을 확인한다.
 - **예약 작업(ShedLock)**: `tb_shedlock`은 `timestamp`(README 스키마)라 LockProvider에 `usingDbTime()`을 쓰고, 테이블 이름 `tb_shedlock`을 지정한다.
-- **인덱스**: 결제 대기 만료·사장님 주문 목록 작업 때 `tb_order (store_id, order_status)`·`(order_status, created_at)` 인덱스를 새 마이그레이션으로 검토한다.
+- **인덱스**: `tb_order (store_id, order_status)`는 V10에서 만들었다. 결제 대기 만료 작업 때 `(order_status, created_at)` 인덱스를 새 마이그레이션으로 검토한다.
 - **테스트**: `SchemaMigrationTest`는 테이블 목록·코드 건수를 정확히 비교한다. 마이그레이션으로 테이블·코드를 추가하면 이 테스트도 함께 고친다.
