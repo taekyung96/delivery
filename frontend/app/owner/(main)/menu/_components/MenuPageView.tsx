@@ -42,7 +42,7 @@ import { CategoryManageDialog } from "./CategoryManageDialog";
 import { DeleteMenuDialog } from "./DeleteMenuDialog";
 import { MenuEditForm } from "./MenuEditForm";
 import { MenuList } from "./MenuList";
-import { PlusIcon } from "./PlusIcon";
+import { PlusIcon } from "@/components/common/PlusIcon";
 
 const FORM_ID = "owner-menu-panel-form";
 

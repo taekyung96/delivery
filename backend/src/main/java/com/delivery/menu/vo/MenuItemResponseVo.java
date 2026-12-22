@@ -1,5 +1,6 @@
 package com.delivery.menu.vo;
 
+import com.delivery.global.util.FileUrls;
 import com.delivery.menu.entity.MenuEntity;
 
 import java.util.List;
@@ -18,11 +19,9 @@ public record MenuItemResponseVo(
         String imageUrl,
         List<MenuOptionGroupResponseVo> optionGroups) {
 
-    private static final String FILE_URL_PREFIX = "/api/files/";
-
     public static MenuItemResponseVo of(MenuEntity menu, Long activeImageFileId,
             List<MenuOptionGroupResponseVo> optionGroups) {
-        String imageUrl = activeImageFileId == null ? null : FILE_URL_PREFIX + activeImageFileId;
+        String imageUrl = FileUrls.of(activeImageFileId);
         return new MenuItemResponseVo(menu.getMenuId(), menu.getMenuCategoryId(), menu.getMenuName(), menu.getMenuDescription(),
                 menu.getMenuPrice(), menu.isSoldOut(), menu.isSignature(), imageUrl, optionGroups);
     }

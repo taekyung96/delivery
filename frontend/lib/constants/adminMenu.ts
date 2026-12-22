@@ -30,6 +30,12 @@ export const ADMIN_MENU: AppMenuItem[] = [
         icon: "mail",
     },
     {
+        label: "공지·이벤트",
+        group: "운영",
+        href: "/admin/notices",
+        icon: "notice",
+    },
+    {
         label: "로그인 이력",
         group: "기록·설정",
         href: "/admin/logins",

@@ -1,5 +1,6 @@
 package com.delivery.store.vo;
 
+import com.delivery.global.util.FileUrls;
 import com.delivery.store.entity.StoreEntity;
 
 import java.util.List;
@@ -17,10 +18,8 @@ public record StoreDetailResponseVo(
         boolean open,
         String imageUrl) {
 
-    private static final String FILE_URL_PREFIX = "/api/files/";
-
     public static StoreDetailResponseVo of(StoreEntity store, Long activeImageFileId) {
-        String imageUrl = activeImageFileId == null ? null : FILE_URL_PREFIX + activeImageFileId;
+        String imageUrl = FileUrls.of(activeImageFileId);
         return new StoreDetailResponseVo(store.getStoreId(), store.getStoreName(),
                 store.getCategoryCodes().stream().sorted().toList(),
                 store.getMinOrderAmount(), store.getDeliveryFee(), store.isOpen(), imageUrl);

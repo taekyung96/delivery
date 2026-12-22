@@ -16,6 +16,9 @@ public enum AuditAction {
     MAIL_SEND("메일 보내기", Group.MAIL),
     MAIL_RESEND_FAILED("실패 다시 보내기", Group.MAIL),
     CAMPAIGN_DELETE("캠페인 삭제", Group.MAIL),
+    NOTICE_CREATE("공지 등록", Group.NOTICE),
+    NOTICE_UPDATE("공지 수정", Group.NOTICE),
+    NOTICE_DELETE("공지 삭제", Group.NOTICE),
     SETTING_CHANGE("설정 변경", Group.SETTING);
 
     /** 화면의 필터 묶음. */

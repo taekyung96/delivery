@@ -6,6 +6,7 @@ interface PhotoPickButtonProps {
     /** 올리는 중이면 스피너를 보여 주고 잠근다. */
     pending: boolean;
     disabled?: boolean;
+    label?: string;
 }
 
 /** 사진 파일을 고르는 버튼 (jpg·png·webp). `usePhotoUpload`와 함께 쓴다. */
@@ -14,6 +15,7 @@ export function PhotoPickButton({
     onPick,
     pending,
     disabled = false,
+    label = "사진 바꾸기",
 }: PhotoPickButtonProps) {
     const locked = pending || disabled;
     return (
@@ -39,7 +41,7 @@ export function PhotoPickButton({
                 className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-border-strong bg-white px-4 text-label font-bold text-text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary aria-disabled:pointer-events-none aria-disabled:opacity-50"
             >
                 {pending && <Spinner size="sm" />}
-                사진 바꾸기
+                {label}
             </label>
         </>
     );

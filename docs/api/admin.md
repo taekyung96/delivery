@@ -155,3 +155,22 @@
 | `MAIL_DAILY_LIMIT` | 정수 1~2,000 (처음 400) | 캠페인 보내기·실패 다시 보내기의 하루(최근 24시간) 한도 |
 
 작업 기록에는 고치거나 지우는 API가 없다. 남기는 작업: 사장님 등록, 설정 링크 재발송, 계정 정지, 정지 해제, 템플릿 등록·수정·삭제, 메일 보내기, 실패 다시 보내기, 캠페인 삭제, 설정 변경. 캠페인 초안 저장·미리보기·테스트 발송은 남기지 않는다. `detail`은 적을 것이 없으면 `null`이다.
+
+## 공지·이벤트 (ADR [0032](../adr/0032-notice.md))
+
+| 메서드·경로 | 요청 | 응답 |
+| --- | --- | --- |
+| `GET /api/admin/notices` | `?status=ACTIVE\|SCHEDULED\|ENDED&page=` | 목록 모양. 항목 `noticeId, noticeType, noticeAudience, noticeTitle, startsAt, endsAt, important, status, authorName`, `counts`는 `total, active, scheduled, ended`. 게시 중 → 예정 → 종료 순 |
+| `GET /api/admin/notices/{id}` | — | `noticeId, noticeType, noticeAudience, noticeTitle, bodyHtml, startsAt, endsAt, popup, important, imageUrl, version` |
+| `POST /api/admin/notices` | 아래 본문, `Idempotency-Key` | 상세 |
+| `PUT /api/admin/notices/{id}` | 아래 본문 + `version` | 상세. 그사이 다른 운영자가 고쳤으면 `NOTICE_CHANGED`(409) |
+| `DELETE /api/admin/notices/{id}` | — | `null`. 행과 파일은 남기고 `use_yn='N'` |
+| `PUT /api/admin/notices/{id}/image` | multipart `file` | 상세 (메뉴 사진과 같은 검사) |
+| `DELETE /api/admin/notices/{id}/image` | — | 상세. 연결만 끊는다 |
+| `GET /api/owner/notices` (`OWNER`) | `?page=` | 게시를 시작한 사장님·모두 대상 공지(종료 포함). 항목 `noticeId, noticeType, noticeTitle, bodyHtml, startsAt, important, ended, imageUrl` |
+| `GET /api/owner/notices/popups` (`OWNER`) | — | 게시 중이고 모달인 공지 최대 5개(중요 먼저, 최근 시작 순) |
+
+- 본문: `noticeType`(`NOTICE`·`EVENT`), `noticeAudience`(`OWNER`·`CUSTOMER`·`ALL`), `noticeTitle`(100자), `bodyHtml`(20,000자), `startsAt`·`endsAt`(오프셋 있는 ISO 8601, 끝이 더 뒤), `popup`, `important`.
+- `bodyHtml`은 저장할 때 정화한다. 남는 태그는 `p h2 strong em u ul ol li br a`, 링크는 http(s)만(새 창), 정렬은 왼쪽·가운데만. 글자가 없으면 `INVALID_INPUT`(400).
+- 없는 공지·삭제한 공지는 `NOTICE_NOT_FOUND`(404).
+- 작업 기록: 등록·수정·삭제. 사진 올리기·빼기는 남기지 않는다.

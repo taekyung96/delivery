@@ -52,7 +52,7 @@ class SchemaMigrationTest {
                 "tb_menu_option_group", "tb_menu_option", "tb_order_item_option",
                 "tb_order", "tb_order_item", "tb_payment",
                 "tb_shedlock", "tb_store_category",
-                "tb_system_setting", "tb_admin_audit_log");
+                "tb_system_setting", "tb_admin_audit_log", "tb_notice");
         // 라이브러리 소유 flyway_schema_history를 뺀 앱 테이블은 전부 tb_ 접두어를 쓴다 (N1)
         assertThat(tables).allMatch(name -> name.startsWith("tb_"));
     }

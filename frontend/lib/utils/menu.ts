@@ -8,6 +8,7 @@ export type AppMenuIcon =
     | "shop"
     | "history"
     | "audit"
+    | "notice"
     | "settings"
     | "home"
     | "chart"

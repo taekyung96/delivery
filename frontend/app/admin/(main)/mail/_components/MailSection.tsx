@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo, type ReactNode } from "react";
+import { LINK_BUTTON_CLASS } from "@/components/common/Button";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -43,10 +44,7 @@ export function MailSection({ children, create }: MailSectionProps) {
                 title="메일 관리"
                 actions={
                     create && (
-                        <Link
-                            href={create.href}
-                            className="inline-flex h-12 items-center rounded-md bg-primary px-5 text-body-sm font-bold text-text-on-primary"
-                        >
+                        <Link href={create.href} className={LINK_BUTTON_CLASS}>
                             {create.label}
                         </Link>
                     )

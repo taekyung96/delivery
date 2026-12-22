@@ -20,6 +20,8 @@ interface DialogProps {
      * 직접 나눠 그린다. action은 머리 줄 오른쪽 버튼이다.
      */
     mobileScreen?: { action?: ReactNode };
+    /** 제목을 화면에 그리지 않고 이름으로만 쓴다 — 내용이 제목을 직접 그릴 때. */
+    hideTitle?: boolean;
 }
 
 /**
@@ -33,6 +35,7 @@ export function Dialog({
     children,
     closeDisabled = false,
     mobileScreen,
+    hideTitle = false,
 }: DialogProps) {
     const dialogRef = useRef<HTMLDivElement>(null);
     const titleId = useId();
@@ -117,7 +120,7 @@ export function Dialog({
                     mobileScreen
                         ? "h-full"
                         : "max-h-[90vh] gap-4 rounded-t-3xl p-6"
-                }`}
+                } ${hideTitle ? "outline-none" : ""}`}
             >
                 {mobileScreen ? (
                     <div className="flex h-14 shrink-0 items-center gap-1 border-b border-border-default px-2 md:h-auto md:border-0 md:px-0">
@@ -154,7 +157,11 @@ export function Dialog({
                         <div className="mx-auto -mt-2 h-1 w-10 shrink-0 rounded-full bg-border-strong md:hidden" />
                         <h2
                             id={titleId}
-                            className="text-title-3 font-bold text-text-primary"
+                            className={
+                                hideTitle
+                                    ? "sr-only"
+                                    : "text-title-3 font-bold text-text-primary"
+                            }
                         >
                             {title}
                         </h2>

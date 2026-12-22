@@ -11,6 +11,7 @@ import { login, logout } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { passwordPathFor } from "@/lib/constants/authRoutes";
 import { formatHourMinute } from "@/lib/utils/formatDateTime";
+import { forgetClosedNotices } from "@/lib/utils/noticeHidden";
 import type { UserRole } from "@/types/auth";
 
 interface EmailLoginFormProps {
@@ -67,6 +68,8 @@ export function EmailLoginForm({
             if (!user) {
                 return;
             }
+            // 닫은 공지는 다음 로그인 때 다시 띄운다
+            forgetClosedNotices();
             if (user.userRole !== expectedRole) {
                 try {
                     await logout();

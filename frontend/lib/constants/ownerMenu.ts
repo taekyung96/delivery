@@ -30,4 +30,10 @@ export const OWNER_MENU: AppMenuItem[] = [
     },
     { label: "가게 관리", group: "가게", href: "/owner/store", icon: "store" },
     { label: "메뉴 관리", group: "가게", href: "/owner/menu", icon: "list" },
+    {
+        label: "공지·이벤트",
+        group: "가게",
+        href: "/owner/notices",
+        icon: "notice",
+    },
 ];

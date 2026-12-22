@@ -42,9 +42,15 @@ const ParagraphSize = Extension.create({
     },
 });
 
+/** 편집 영역 크기. basic(공지)은 낮고 여백이 좁다. */
+const CONTENT_SIZE_CLASS = {
+    mail: "mx-auto min-h-100 max-w-120 px-6 py-7 text-body",
+    basic: "min-h-55 px-4 py-3 text-body-sm",
+};
+
 /** 편집 영역 글 모양. 실제 메일 모양은 서버가 만들고 미리보기에서 확인한다. */
 const CONTENT_CLASS =
-    "mx-auto min-h-100 max-w-120 px-6 py-7 text-body focus:outline-none [&_a]:text-primary [&_a]:underline [&_h2]:mb-3 [&_h2]:text-title-3 [&_h2]:font-bold [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:min-h-6 [&_p]:mb-2 [&_p[data-size=small]]:text-label [&_p[data-size=small]]:text-text-secondary [&_ul]:list-disc [&_ul]:pl-6";
+    "focus:outline-none [&_a]:text-primary [&_a]:underline [&_h2]:mb-3 [&_h2]:text-title-3 [&_h2]:font-bold [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:min-h-6 [&_p]:mb-2 [&_p[data-size=small]]:text-label [&_p[data-size=small]]:text-text-secondary [&_ul]:list-disc [&_ul]:pl-6";
 
 const ICON = {
     alignLeft: "M4 6h16M4 12h10M4 18h13",
@@ -168,10 +174,12 @@ function LinkDialog({
 /** 에디터가 만들어진 뒤에 그린다 — useEditorState는 처음에 editor가 null이면 다음 입력 전까지 null을 돌려준다. */
 function Toolbar({
     editor,
+    basic,
     onVariable,
     onLink,
 }: {
     editor: Editor;
+    basic: boolean;
     onVariable: () => void;
     onLink: () => void;
 }) {
@@ -216,18 +224,22 @@ function Toolbar({
             aria-label="글 꾸미기"
             className="scrollbar-none flex items-center gap-0.5 overflow-x-auto border-b border-border-default px-2 py-2"
         >
-            <select
-                aria-label="문단 종류"
-                value={state.block}
-                disabled={state.inButton}
-                onChange={(event) => setBlock(event.target.value)}
-                className="h-9 shrink-0 rounded-sm bg-white px-2 text-label text-text-button-secondary"
-            >
-                <option value="body">본문</option>
-                <option value="heading">제목</option>
-                <option value="small">작은 글씨</option>
-            </select>
-            <Divider />
+            {!basic && (
+                <>
+                    <select
+                        aria-label="문단 종류"
+                        value={state.block}
+                        disabled={state.inButton}
+                        onChange={(event) => setBlock(event.target.value)}
+                        className="h-9 shrink-0 rounded-sm bg-white px-2 text-label text-text-button-secondary"
+                    >
+                        <option value="body">본문</option>
+                        <option value="heading">제목</option>
+                        <option value="small">작은 글씨</option>
+                    </select>
+                    <Divider />
+                </>
+            )}
             <ToolButton
                 label="굵게"
                 active={state.bold}
@@ -249,23 +261,29 @@ function Toolbar({
             >
                 <span className="underline">U</span>
             </ToolButton>
-            <Divider />
-            <ToolButton
-                label="왼쪽 정렬"
-                active={!state.center}
-                onClick={() => editor.chain().focus().unsetTextAlign().run()}
-            >
-                <Icon d={ICON.alignLeft} />
-            </ToolButton>
-            <ToolButton
-                label="가운데 정렬"
-                active={state.center}
-                onClick={() =>
-                    editor.chain().focus().setTextAlign("center").run()
-                }
-            >
-                <Icon d={ICON.alignCenter} />
-            </ToolButton>
+            {!basic && (
+                <>
+                    <Divider />
+                    <ToolButton
+                        label="왼쪽 정렬"
+                        active={!state.center}
+                        onClick={() =>
+                            editor.chain().focus().unsetTextAlign().run()
+                        }
+                    >
+                        <Icon d={ICON.alignLeft} />
+                    </ToolButton>
+                    <ToolButton
+                        label="가운데 정렬"
+                        active={state.center}
+                        onClick={() =>
+                            editor.chain().focus().setTextAlign("center").run()
+                        }
+                    >
+                        <Icon d={ICON.alignCenter} />
+                    </ToolButton>
+                </>
+            )}
             <ToolButton
                 label="목록"
                 active={state.list}
@@ -281,31 +299,35 @@ function Toolbar({
             >
                 <Icon d={ICON.link} />
             </ToolButton>
-            <Divider />
-            {/* 모바일은 가로 스크롤 없이 보이도록 맨 앞에 둔다 */}
-            <button
-                type="button"
-                disabled={state.inButton}
-                onClick={onVariable}
-                className="order-first h-9 shrink-0 whitespace-nowrap rounded-sm bg-primary-subtle px-2 text-label font-medium text-primary md:order-none"
-            >
-                치환문자 넣기
-            </button>
-            <Divider />
-            <ToolButton
-                label="되돌리기"
-                disabled={!state.canUndo}
-                onClick={() => editor.chain().focus().undo().run()}
-            >
-                <Icon d={ICON.undo} />
-            </ToolButton>
-            <ToolButton
-                label="다시 하기"
-                disabled={!state.canRedo}
-                onClick={() => editor.chain().focus().redo().run()}
-            >
-                <Icon d={ICON.redo} />
-            </ToolButton>
+            {!basic && (
+                <>
+                    <Divider />
+                    {/* 모바일은 가로 스크롤 없이 보이도록 맨 앞에 둔다 */}
+                    <button
+                        type="button"
+                        disabled={state.inButton}
+                        onClick={onVariable}
+                        className="order-first h-9 shrink-0 whitespace-nowrap rounded-sm bg-primary-subtle px-2 text-label font-medium text-primary md:order-none"
+                    >
+                        치환문자 넣기
+                    </button>
+                    <Divider />
+                    <ToolButton
+                        label="되돌리기"
+                        disabled={!state.canUndo}
+                        onClick={() => editor.chain().focus().undo().run()}
+                    >
+                        <Icon d={ICON.undo} />
+                    </ToolButton>
+                    <ToolButton
+                        label="다시 하기"
+                        disabled={!state.canRedo}
+                        onClick={() => editor.chain().focus().redo().run()}
+                    >
+                        <Icon d={ICON.redo} />
+                    </ToolButton>
+                </>
+            )}
         </div>
     );
 }
@@ -314,16 +336,20 @@ interface RichTextEditorProps {
     label: string;
     /** 저장 형식 HTML. 처음 한 번만 읽는다. */
     initialHtml: string;
-    variables: MailVariable[];
+    /** 메일 치환문자. basic이면 쓰지 않는다. */
+    variables?: MailVariable[];
+    /** 굵게·기울임·밑줄·목록·링크만 쓰는 편집기(공지). 메일 전용 도구·블록이 없다. */
+    basic?: boolean;
     /** 만들어진 직후와 고칠 때마다 저장 형식 HTML을 알린다. */
     onChange: (html: string) => void;
 }
 
-/** 메일 본문 에디터. 치환문자는 조각으로, 링크 버튼은 지울 수 없는 블록으로 다룬다. */
+/** 본문 에디터. 메일은 치환문자를 조각으로, 링크 버튼을 지울 수 없는 블록으로 다룬다. */
 export function RichTextEditor({
     label,
     initialHtml,
-    variables,
+    variables = [],
+    basic = false,
     onChange,
 }: RichTextEditorProps) {
     const control = useVariableMenu(variables);
@@ -349,9 +375,7 @@ export function RichTextEditor({
                 types: ["heading", "paragraph"],
                 alignments: ["left", "center"],
             }),
-            ParagraphSize,
-            mailButton,
-            control.extension,
+            ...(basic ? [] : [ParagraphSize, mailButton, control.extension]),
         ],
         content,
         editorProps: {
@@ -359,7 +383,7 @@ export function RichTextEditor({
                 role: "textbox",
                 "aria-multiline": "true",
                 "aria-label": label,
-                class: CONTENT_CLASS,
+                class: `${CONTENT_CLASS} ${CONTENT_SIZE_CLASS[basic ? "basic" : "mail"]}`,
             },
             transformPastedHTML: (html) => toEditorHtml(html, variables),
         },
@@ -375,6 +399,7 @@ export function RichTextEditor({
                 {editor && (
                     <Toolbar
                         editor={editor}
+                        basic={basic}
                         onVariable={() => control.toggle(editor)}
                         onLink={() => setLinkOpen(true)}
                     />

@@ -14,7 +14,7 @@ import type { MenuItem, MenuOptionGroupDraft } from "@/types/menu";
 import { DragSortList } from "./DragSortList";
 import { OptionCopyDialog } from "./OptionCopyDialog";
 import { OptionGroupDialog } from "./OptionGroupDialog";
-import { PlusIcon } from "./PlusIcon";
+import { PlusIcon } from "@/components/common/PlusIcon";
 
 type Editing =
     | { kind: "copy" }

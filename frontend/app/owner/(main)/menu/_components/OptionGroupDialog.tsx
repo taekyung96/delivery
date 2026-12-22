@@ -13,7 +13,8 @@ import {
 } from "@/lib/utils/menuOption";
 import type { MenuOptionGroupDraft } from "@/types/menu";
 import { DragSortList } from "./DragSortList";
-import { PlusIcon } from "./PlusIcon";
+import { SegmentedControl } from "@/components/common/SegmentedControl";
+import { PlusIcon } from "@/components/common/PlusIcon";
 
 /** 입력 중인 선택지. 금액 칸이 비면 null이다. */
 interface OptionRow {
@@ -154,32 +155,15 @@ export function OptionGroupDialog({
                     error={errors.name}
                     onChange={(event) => setName(event.target.value)}
                 />
-                <div className="flex flex-col gap-2">
-                    <span className="text-label font-medium text-text-secondary">
-                        꼭 골라야 하나요?
-                    </span>
-                    <div
-                        role="radiogroup"
-                        aria-label="꼭 골라야 하나요?"
-                        className="flex gap-1 rounded-md bg-bg-muted p-1"
-                    >
-                        {[
-                            [true, "꼭 골라요"] as const,
-                            [false, "안 골라도 돼요"] as const,
-                        ].map(([value, label]) => (
-                            <button
-                                key={label}
-                                type="button"
-                                role="radio"
-                                aria-checked={required === value}
-                                onClick={() => setRequired(value)}
-                                className={`h-11 flex-1 rounded-sm text-body-sm font-bold ${required === value ? "bg-white text-primary shadow-sm" : "text-text-secondary"}`}
-                            >
-                                {label}
-                            </button>
-                        ))}
-                    </div>
-                </div>
+                <SegmentedControl
+                    label="꼭 골라야 하나요?"
+                    options={[
+                        { value: true, label: "꼭 골라요" },
+                        { value: false, label: "안 골라도 돼요" },
+                    ]}
+                    value={required}
+                    onChange={setRequired}
+                />
                 <div className="flex flex-col gap-2">
                     <span className="text-label font-medium text-text-secondary">
                         최대 몇 개까지 고를 수 있나요?

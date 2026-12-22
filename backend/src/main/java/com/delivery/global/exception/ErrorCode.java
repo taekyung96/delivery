@@ -36,6 +36,8 @@ public enum ErrorCode {
     MAIL_CAMPAIGN_CHANGED(HttpStatus.CONFLICT, "내용이 바뀌었어요. 다시 확인해 주세요"),
     MAIL_CAMPAIGN_STATE(HttpStatus.CONFLICT, "지금 상태에서는 할 수 없어요"),
     MAIL_DAILY_LIMIT(HttpStatus.CONFLICT, "하루에 보낼 수 있는 수를 넘었어요"),
+    NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND, "공지를 찾을 수 없어요"),
+    NOTICE_CHANGED(HttpStatus.CONFLICT, "다른 운영자가 먼저 고쳤어요"),
     IDEMPOTENCY_KEY_REQUIRED(HttpStatus.BAD_REQUEST, "요청을 확인할 수 없어요. 화면을 새로 고친 뒤 다시 시도해 주세요"),
     REQUEST_IN_PROGRESS(HttpStatus.CONFLICT, "같은 요청을 처리하고 있어요. 잠시 후 다시 확인해 주세요"),
     IDEMPOTENCY_KEY_CONFLICT(HttpStatus.UNPROCESSABLE_CONTENT,
