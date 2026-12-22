@@ -288,7 +288,9 @@ export function StoreForm() {
                                 />
                                 <div className="flex items-center justify-between gap-3">
                                     <span className="text-caption text-text-tertiary">
-                                        jpg · png · webp, 5MB 이하
+                                        {store
+                                            ? "jpg · png · webp, 5MB 이하"
+                                            : "먼저 저장한 뒤 사진을 올릴 수 있어요"}
                                     </span>
                                     <label
                                         htmlFor="store-image-input"
