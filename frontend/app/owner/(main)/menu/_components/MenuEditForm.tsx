@@ -191,13 +191,12 @@ export function MenuEditForm({
             />
             <div className="flex min-h-12 items-center justify-between gap-3">
                 <span className="text-body font-medium text-text-primary">
-                    품절 처리
+                    {optimisticMenu?.soldOut ? "품절" : "판매 중"}
                 </span>
                 <Switch
-                    checked={optimisticMenu?.soldOut ?? false}
-                    onChange={handleSoldOutToggle}
-                    label="품절"
-                    tone="danger"
+                    checked={!optimisticMenu?.soldOut}
+                    onChange={(selling) => handleSoldOutToggle(!selling)}
+                    label="판매"
                     disabled={!menu}
                 />
             </div>

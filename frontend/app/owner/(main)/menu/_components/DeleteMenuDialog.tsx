@@ -51,7 +51,7 @@ export function DeleteMenuDialog({
         >
             <p className="text-body-sm text-text-secondary">
                 삭제하면 손님 화면에서 바로 사라져요. 이미 들어온 주문 내역은
-                그대로 남아요. 잠시 팔지 않을 거라면 품절 처리를 써 주세요.
+                그대로 남아요. 잠시 팔지 않을 거라면 판매 스위치를 꺼 주세요.
             </p>
         </ConfirmDialog>
     );

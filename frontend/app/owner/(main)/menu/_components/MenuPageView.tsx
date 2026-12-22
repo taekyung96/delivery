@@ -49,7 +49,7 @@ function PlusIcon({ size }: { size: number }) {
 
 /**
  * 메뉴 관리 화면 본문. "/owner/menu" 경로.
- * 모바일: 목록 + 행마다 품절 스위치, 위쪽 바 + 버튼으로 "/owner/menu/new"로 이동한다.
+ * 모바일: 목록 + 행마다 판매 스위치, 위쪽 바 + 버튼으로 "/owner/menu/new"로 이동한다.
  * 태블릿·PC: 왼쪽 목록 + 오른쪽 수정·추가 패널. 선택 상태는 "?menuId="로 유지한다(D8).
  * "menuId=new"는 추가 모드를 뜻하는 예약 값이다 — "/owner/menu/new"를 768px 이상에서 열 때도
  * 같은 값으로 보낸다(useDesktopRedirect).
@@ -75,7 +75,7 @@ export function MenuPageView() {
     // 가게가 없으면 메뉴를 부르지 않으므로 메뉴 로딩은 기다리지 않는다 (D10)
     const loading = storeLoading || (storeId != null && menusLoading);
     const loadError = storeError ?? menusError;
-    // 품절 스위치는 누르는 즉시 바뀐 값을 보여준다(옵티미스틱, F5). 실패하면 menus가 그대로라 자동으로 되돌아간다
+    // 판매 스위치는 누르는 즉시 바뀐 값을 보여준다(옵티미스틱, F5). 실패하면 menus가 그대로라 자동으로 되돌아간다
     const [optimisticMenus, setOptimisticSoldOut] = useOptimistic(
         menus,
         (state, change: { menuId: number; soldOut: boolean }) =>
@@ -301,8 +301,8 @@ export function MenuPageView() {
                     {store && !loadError && (
                         <>
                             <p className="text-caption text-text-tertiary md:hidden">
-                                메뉴를 누르면 수정 화면이 열려요. 품절은
-                                스위치로 바로 바꿔요
+                                메뉴를 누르면 수정 화면이 열려요. 스위치를 끄면
+                                품절로 보여요
                             </p>
                             <div className="md:grid md:grid-cols-[6fr_5fr] md:items-start md:gap-4">
                                 {optimisticMenus.length === 0 ? (
