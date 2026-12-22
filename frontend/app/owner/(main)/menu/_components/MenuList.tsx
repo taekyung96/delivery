@@ -44,7 +44,7 @@ export function MenuList({
         const selected = selectedMenuId === menu.menuId;
         return (
             <div
-                className={`flex items-center gap-3 rounded-lg p-3 ${
+                className={`@container flex items-center gap-3 rounded-lg p-3 ${
                     selected
                         ? "border-2 border-primary bg-primary-surface"
                         : "border border-border-default bg-white"
@@ -57,17 +57,18 @@ export function MenuList({
                     onClick={() => onSelect(menu)}
                     className="flex min-w-0 flex-1 items-center gap-3 text-left"
                 >
+                    {/* 줄이 좁으면(세로 태블릿·작은 휴대폰) 사진을 숨겨 이름 자리를 남긴다 */}
                     <PictureFrame
                         src={menu.imageUrl}
                         alt={`${menu.menuName} 사진`}
                         placeholderLabel=""
                         shape="square"
-                        className="size-14 shrink-0"
+                        className="hidden size-14 shrink-0 @2xs:block"
                     />
                     <div className="flex min-w-0 flex-1 flex-col">
                         {/* 자리가 좁으면 배지만 다음 줄로 내린다 */}
                         <span className="flex min-w-0 flex-wrap items-center gap-x-1">
-                            <span className="max-w-max min-w-0 grow basis-10 truncate text-body-sm font-bold text-text-primary">
+                            <span className="max-w-max min-w-0 grow truncate text-body-sm font-bold text-text-primary">
                                 {menu.menuName}
                             </span>
                             {menu.signature && (
@@ -81,7 +82,7 @@ export function MenuList({
                         </span>
                     </div>
                 </button>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-col items-center gap-1 @3xs:flex-row @3xs:gap-2">
                     <span
                         className={`text-caption ${menu.soldOut ? "text-text-tertiary" : "font-bold text-primary"}`}
                     >
