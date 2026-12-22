@@ -3,6 +3,12 @@
 <mapper namespace="com.delivery.audit.mapper.AdminAuditMapper">
 
     <sql id="searchFilter">
+        <!-- 작업한 운영자와 대상 운영자가 모두 볼 수 있는 범위여야 한다 -->
+        AND <include refid="com.delivery.adminrole.mapper.AdminRoleMapper.visibleRole"><property name="column" value="u.admin_role_id"/></include>
+        AND (a.target_user_id IS NULL OR EXISTS (
+                SELECT 1 FROM tb_user t
+                 WHERE t.user_id = a.target_user_id
+                   AND <include refid="com.delivery.adminrole.mapper.AdminRoleMapper.visibleRole"><property name="column" value="t.admin_role_id"/></include>))
         <if test="nameLike != null">
             AND (u.user_name ILIKE #{nameLike} ESCAPE '\' OR a.target_name ILIKE #{nameLike} ESCAPE '\')
         </if>

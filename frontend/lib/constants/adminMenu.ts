@@ -1,62 +1,43 @@
 import type { AppMenuItem } from "@/lib/utils/menu";
+import type { AdminMenuCode, AdminMyMenu } from "@/types/adminStaff";
 
-/**
- * 운영자 사이드바 메뉴 목록. 화면이 있는 항목만 둔다.
- */
-export const ADMIN_MENU: AppMenuItem[] = [
-    {
-        label: "사장님 관리",
-        group: "회원·가게",
-        href: "/admin/owners",
-        icon: "person",
-    },
-    {
-        label: "가게 조회",
-        group: "회원·가게",
-        href: "/admin/stores",
-        icon: "shop",
-    },
-    {
-        label: "주문 조회",
-        group: "운영",
-        href: "/admin/orders",
-        icon: "receipt",
-    },
-    {
-        label: "메일 관리",
-        group: "운영",
+/** 메뉴 코드별 주소·아이콘. 이름·묶음·순서는 서버(`/api/admin/me/menus`)에서 받는다. */
+export const ADMIN_MENU_LINKS: Record<
+    AdminMenuCode,
+    Pick<AppMenuItem, "href" | "icon" | "activePrefix">
+> = {
+    OWNER: { href: "/admin/owners", icon: "person" },
+    STORE: { href: "/admin/stores", icon: "shop" },
+    ORDER: { href: "/admin/orders", icon: "receipt" },
+    MAIL: {
         href: "/admin/mail/campaigns",
         activePrefix: "/admin/mail",
         icon: "mail",
     },
-    {
-        label: "공지·이벤트",
-        group: "운영",
-        href: "/admin/notices",
-        icon: "notice",
-    },
-    {
-        label: "로그인 이력",
-        group: "기록·설정",
-        href: "/admin/logins",
-        icon: "history",
-    },
-    {
-        label: "작업 기록",
-        group: "기록·설정",
-        href: "/admin/audits",
-        icon: "audit",
-    },
-    {
-        label: "공통 코드",
-        group: "기록·설정",
-        href: "/admin/codes",
-        icon: "code",
-    },
-    {
-        label: "시스템 설정",
-        group: "기록·설정",
-        href: "/admin/settings",
-        icon: "settings",
-    },
-];
+    NOTICE: { href: "/admin/notices", icon: "notice" },
+    LOGIN_HISTORY: { href: "/admin/logins", icon: "history" },
+    AUDIT: { href: "/admin/audits", icon: "audit" },
+    CODE: { href: "/admin/codes", icon: "code" },
+    STAFF: { href: "/admin/staff", icon: "shield" },
+    SETTING: { href: "/admin/settings", icon: "settings" },
+};
+
+/** 서버 응답을 사이드바 메뉴 항목으로 바꾼다. */
+export function toAdminMenuItems(menu: AdminMyMenu): AppMenuItem[] {
+    return menu.groups.flatMap((group) =>
+        group.menus.map((item) => ({
+            label: item.menuName,
+            group: group.groupName,
+            ...ADMIN_MENU_LINKS[item.menuCode],
+        })),
+    );
+}
+
+/** 주소가 속한 메뉴. 어느 메뉴에도 속하지 않으면(첫 화면 등) undefined. */
+export function adminMenuCodeOf(pathname: string): AdminMenuCode | undefined {
+    return (Object.keys(ADMIN_MENU_LINKS) as AdminMenuCode[]).find((code) => {
+        const link = ADMIN_MENU_LINKS[code];
+        const prefix = link.activePrefix ?? link.href;
+        return pathname === prefix || pathname.startsWith(`${prefix}/`);
+    });
+}

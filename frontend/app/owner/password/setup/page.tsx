@@ -26,5 +26,5 @@ async function PasswordSetupToken({
     searchParams: Promise<{ token?: string }>;
 }) {
     const { token } = await searchParams;
-    return <PasswordSetupForm token={token ?? ""} />;
+    return <PasswordSetupForm audience="owner" token={token ?? ""} />;
 }

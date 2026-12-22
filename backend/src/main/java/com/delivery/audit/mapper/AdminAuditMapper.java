@@ -1,5 +1,6 @@
 package com.delivery.audit.mapper;
 
+import com.delivery.adminrole.vo.AdminScope;
 import com.delivery.audit.entity.AuditAction;
 import com.delivery.audit.vo.AdminAuditActionCountRowVo;
 import com.delivery.audit.vo.AdminAuditRowVo;
@@ -14,9 +15,9 @@ import java.util.List;
 public interface AdminAuditMapper {
 
     /** 최근순. actions가 null이면 전체, 비어 있으면 결과가 없다. */
-    List<AdminAuditRowVo> findAudits(@Param("actions") List<AuditAction> actions, @Param("nameLike") String nameLike,
+    List<AdminAuditRowVo> findAudits(@Param("scope") AdminScope scope, @Param("actions") List<AuditAction> actions, @Param("nameLike") String nameLike,
             @Param("since") OffsetDateTime since, @Param("offset") long offset, @Param("limit") int limit);
 
-    List<AdminAuditActionCountRowVo> countByAction(@Param("nameLike") String nameLike,
+    List<AdminAuditActionCountRowVo> countByAction(@Param("scope") AdminScope scope, @Param("nameLike") String nameLike,
             @Param("since") OffsetDateTime since);
 }

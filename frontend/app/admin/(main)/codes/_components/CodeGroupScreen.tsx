@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminMenuName } from "@/components/layout/AdminMenuContext";
 import { useMemo, useState } from "react";
 import { ListState } from "@/components/common/ListState";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
@@ -15,6 +16,7 @@ import { CodeItems } from "./CodeItems";
  * 768px 이상이면 "/admin/codes"의 오른쪽 영역으로 보낸다.
  */
 export function CodeGroupScreen({ groupCode }: { groupCode: string }) {
+    const menuName = useAdminMenuName("CODE");
     useDesktopRedirect(`/admin/codes?group=${encodeURIComponent(groupCode)}`);
     const { data, error } = useLoad(
         "code-groups",
@@ -43,7 +45,7 @@ export function CodeGroupScreen({ groupCode }: { groupCode: string }) {
 
     return (
         <>
-            <PageHeader title="공통 코드" />
+            <PageHeader title={menuName} />
             <PageBody>
                 <ListState
                     error={data ? null : error}

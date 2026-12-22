@@ -11,7 +11,9 @@
             n.starts_at AS starts_at,
             n.ends_at AS ends_at,
             (n.important_yn = 'Y') AS important,
-            u.user_name AS author_name
+            -- 볼 수 없는 운영자의 이름은 보내지 않는다
+            CASE WHEN <include refid="com.delivery.adminrole.mapper.AdminRoleMapper.visibleRole"><property name="column" value="u.admin_role_id"/></include>
+                 THEN u.user_name ELSE '운영자' END AS author_name
         FROM tb_notice n
         JOIN tb_user u ON u.user_id = n.created_by_user_id
         <where>

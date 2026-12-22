@@ -43,17 +43,22 @@ public class AdminAuditLogEntity {
     @Column(name = "client_ip", nullable = false, length = 45)
     private String clientIp;
 
+    /** 대상이 운영자일 때만 값이 있다. */
+    @Column(name = "target_user_id")
+    private Long targetUserId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
     @Builder
     private AdminAuditLogEntity(Long adminUserId, AuditAction auditAction, String targetName, String auditDetail,
-            String clientIp, OffsetDateTime createdAt) {
+            String clientIp, OffsetDateTime createdAt, Long targetUserId) {
         this.adminUserId = adminUserId;
         this.auditAction = auditAction;
         this.targetName = targetName;
         this.auditDetail = auditDetail;
         this.clientIp = clientIp;
         this.createdAt = createdAt;
+        this.targetUserId = targetUserId;
     }
 }

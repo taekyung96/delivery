@@ -1,5 +1,12 @@
 package com.delivery.mail.controller;
 
+import java.util.Optional;
+import java.util.EnumSet;
+import org.junit.jupiter.api.BeforeEach;
+import com.delivery.support.WithAdmin;
+import com.delivery.adminrole.vo.AdminAccess;
+import com.delivery.adminrole.security.AdminMenu;
+import com.delivery.adminrole.service.AdminRoleService;
 import com.delivery.auth.jwt.JwtProvider;
 import com.delivery.auth.oauth.CookieOAuth2AuthorizationRequestRepository;
 import com.delivery.auth.oauth.OAuth2LoginFailureHandler;
@@ -61,9 +68,19 @@ class MailAdminApiControllerTest {
     @MockitoBean
     private OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
 
+    // 운영자 메뉴 인터셉터가 필요로 한다
+    @MockitoBean
+    private AdminRoleService adminRoleService;
+
     // 웹 슬라이스는 HandlerInterceptor(멱등 키, ADR 0021)도 올린다. @Idempotent API를 부르지 않아 동작은 쓰이지 않는다
     @MockitoBean
     private IdempotencyKeyStore idempotencyKeyStore;
+
+    @BeforeEach
+    void master() {
+        given(adminRoleService.findAccess(1L)).willReturn(Optional.of(
+                new AdminAccess(1L, 1L, "마스터", 1, true, EnumSet.allOf(AdminMenu.class))));
+    }
 
     @Test
     @WithMockUser(roles = "OWNER")
@@ -73,7 +90,7 @@ class MailAdminApiControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithAdmin
     void update_missingField_returns400() throws Exception {
         mockMvc.perform(put(URL).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"subject\":\"a\"}"))
@@ -81,7 +98,7 @@ class MailAdminApiControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithAdmin
     void update_conflict_returns409() throws Exception {
         given(mailAdminService.updateTemplate(any(), any()))
                 .willThrow(new BusinessException(ErrorCode.MAIL_TEMPLATE_CHANGED));

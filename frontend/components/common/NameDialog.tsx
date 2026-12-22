@@ -9,28 +9,32 @@ import { ApiError, messageOf } from "@/lib/api/client";
 
 /** 서버 검증과 같은 규칙. */
 const CODE_PATTERN = /^[A-Z][A-Z0-9_]{0,29}$/;
-const NAME_MAX_LENGTH = 50;
 
-interface CodeDialogProps {
+interface NameDialogProps {
     title: string;
     /** 코드 값 입력칸을 둔다. 코드 값은 추가할 때만 정한다. */
     withCode?: boolean;
     initialName?: string;
     submitLabel: string;
+    maxLength?: number;
+    /** 입력칸 아래 안내 문구. */
+    hint?: string;
     onClose: () => void;
     /** 실패하면 던진 오류 문구를 입력칸 아래에 보여 준다. */
     onSubmit: (codeName: string, code: string) => Promise<void>;
 }
 
-/** 코드 항목 추가·이름 변경 대화상자 (시안 AdminCodeAdd). 열 때마다 새로 마운트한다. */
-export function CodeDialog({
+/** 이름을 정하거나 바꾸는 대화상자. 코드 항목 추가에도 쓴다. 열 때마다 새로 마운트한다. */
+export function NameDialog({
     title,
     withCode = false,
     initialName = "",
     submitLabel,
     onClose,
     onSubmit,
-}: CodeDialogProps) {
+    maxLength = 50,
+    hint,
+}: NameDialogProps) {
     const [name, setName] = useState(initialName);
     const [code, setCode] = useState("");
     const [errors, setErrors] = useState<{ name?: string; code?: string }>({});
@@ -40,7 +44,9 @@ export function CodeDialog({
         event.preventDefault();
         const trimmed = name.trim();
         const next = {
-            name: trimmed ? undefined : "이름은 1~50자로 입력해 주세요",
+            name: trimmed
+                ? undefined
+                : `이름은 1~${maxLength}자로 입력해 주세요`,
             code:
                 !withCode || CODE_PATTERN.test(code)
                     ? undefined
@@ -77,9 +83,14 @@ export function CodeDialog({
                     value={name}
                     onChange={(event) => setName(event.target.value)}
                     error={errors.name}
-                    maxLength={NAME_MAX_LENGTH}
+                    maxLength={maxLength}
                     data-autofocus
                 />
+                {hint && (
+                    <p className="text-caption break-keep text-text-tertiary">
+                        {hint}
+                    </p>
+                )}
                 {withCode && (
                     <>
                         <TextField

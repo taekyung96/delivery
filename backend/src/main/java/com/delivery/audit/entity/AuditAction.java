@@ -10,6 +10,8 @@ public enum AuditAction {
     OWNER_SETUP_LINK_RESEND("설정 링크 재발송", Group.ACCOUNT),
     ACCOUNT_SUSPEND("계정 정지", Group.ACCOUNT),
     ACCOUNT_ACTIVATE("정지 해제", Group.ACCOUNT),
+    ADMIN_REGISTER("운영자 등록", Group.ACCOUNT),
+    ADMIN_ROLE_CHANGE("운영자 권한 변경", Group.ACCOUNT),
     OTP_REGISTER("인증 앱 연결", Group.ACCOUNT),
     OTP_RECOVERY("복구 코드 로그인", Group.ACCOUNT),
     TEMPLATE_CREATE("템플릿 등록", Group.MAIL),
@@ -25,7 +27,11 @@ public enum AuditAction {
     NOTICE_FILE_REMOVE("공지 첨부 빼기", Group.NOTICE),
     SETTING_CHANGE("설정 변경", Group.SETTING),
     CODE_CREATE("코드 추가", Group.SETTING),
-    CODE_UPDATE("코드 수정", Group.SETTING);
+    CODE_UPDATE("코드 수정", Group.SETTING),
+    ROLE_CREATE("권한 만들기", Group.SETTING),
+    ROLE_UPDATE("권한 수정", Group.SETTING),
+    ROLE_DELETE("권한 삭제", Group.SETTING),
+    MENU_CHANGE("메뉴 변경", Group.SETTING);
 
     /** 화면의 필터 묶음. */
     public enum Group {

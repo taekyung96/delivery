@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminMenuName } from "@/components/layout/AdminMenuContext";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -43,6 +44,7 @@ export function OrdersRoute() {
 
 /** 운영자 주문 목록. 상태·기간·검색으로 좁힌다. */
 function OrdersPage({ initialQ }: { initialQ: string }) {
+    const menuName = useAdminMenuName("ORDER");
     const [status, setStatus] = useState<OrderAdminFilter | null>(null);
     // 검색어를 받고 들어오면 전체 기간에서 찾는다
     const [days, setDays] = useState<PeriodDays>(initialQ ? 0 : 1);
@@ -63,7 +65,7 @@ function OrdersPage({ initialQ }: { initialQ: string }) {
 
     return (
         <>
-            <PageHeader title="주문 조회" />
+            <PageHeader title={menuName} />
             <PageBody>
                 <div className="flex flex-col gap-4">
                     <ListToolbar

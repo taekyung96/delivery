@@ -298,9 +298,9 @@ class MenuOptionApiIntegrationTest {
                 .andExpect(jsonPath("$.data.items[0].options[0].optionName").value("매운맛"))
                 .andExpect(jsonPath("$.data.items[0].options[0].extraAmount").value(500));
 
-        Long adminId = userService
-                .createOwnerWithPassword("option-admin-" + UUID.randomUUID() + "@test.com", "OwnerPass1!", "운영")
-                .userId();
+        String adminEmail = "option-admin-" + UUID.randomUUID() + "@test.com";
+        userService.createAdminIfAbsent(adminEmail, "AdminPass1!");
+        Long adminId = userService.findCredentialByEmail(adminEmail).orElseThrow().userId();
         createdUserIds.add(adminId);
         Cookie admin = new Cookie("ACCESS_TOKEN", jwtProvider.createAccessToken(adminId, UserRole.ADMIN, false));
         mockMvc.perform(get("/api/admin/orders/" + orderId).cookie(admin))

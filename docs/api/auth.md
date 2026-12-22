@@ -103,6 +103,8 @@
 
 - 링크는 발급 후 1시간, 한 번만 쓸 수 있다. 새 링크를 발급하면 이전 링크는 무효가 된다. 토큰은 DB에 SHA-256 해시로만 저장한다.
 
+운영자 계정의 설정 링크는 `/admin/password/setup?token=…`이고 API는 같다 (ADR 0037).
+
 ### `POST /api/admin/owners`
 
 ```json
@@ -149,7 +151,10 @@
 | `FORBIDDEN`             | 403       | 로그인은 했지만 역할 권한이 없음                                                |
 | `SESSION_IDLE`          | 401       | 운영자가 기준 시간 동안 사용하지 않음 — 다시 로그인                             |
 | `CSRF_INVALID`          | 403       | `X-XSRF-TOKEN` 헤더가 없거나 쿠키 값과 다름 (권한 문제가 아니라 토큰이 낡은 것) |
-| `DUPLICATE_EMAIL`       | 409       | 사장님 등록 시 같은 이메일이 이미 있음                                          |
+| `MENU_FORBIDDEN`        | 403       | 운영자지만 그 메뉴 권한이 없음 (ADR 0037)                                       |
+| `ROLE_IN_USE`           | 409       | 쓰는 운영자가 있는 권한은 삭제할 수 없음                                        |
+| `ROLE_NAME_DUPLICATED`  | 409       | 같은 이름의 권한이 있음                                                         |
+| `DUPLICATE_EMAIL`       | 409       | 사장님·운영자 등록 시 같은 이메일이 이미 있음                                          |
 | `NOT_FOUND`             | 404       | 대상 없음 (없는 사용자, 매핑 없는 경로)                                         |
 
 - `FORBIDDEN`과 `CSRF_INVALID`를 구분하는 이유: 전자는 그 역할로는 애초에 접근할 수 없는 API이고, 후자는 접근 권한은 있지만 CSRF 토큰이 오래됐거나 빠진 경우다. 화면은 `CSRF_INVALID`를 받으면 `GET /api/auth/csrf`로 토큰을 새로 받아 요청을 한 번 재시도한다.

@@ -1,5 +1,8 @@
 package com.delivery.notice.controller;
 
+import com.delivery.adminrole.security.AdminMenu;
+import com.delivery.adminrole.security.RequireMenu;
+import com.delivery.adminrole.vo.AdminAccess;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.file.vo.DownloadFileVo;
 import com.delivery.global.idempotency.Idempotent;
@@ -15,6 +18,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 /** 운영자 공지·이벤트 API. */
+@RequireMenu(AdminMenu.NOTICE)
 @RestController
 @RequestMapping("/api/admin/notices")
 @RequiredArgsConstructor
@@ -36,9 +41,10 @@ public class NoticeAdminApiController {
 
     @GetMapping
     public ApiResponse<PageResponseVo<NoticeAdminItemResponseVo, NoticeCountsVo>> list(
+            @RequestAttribute(AdminAccess.ATTRIBUTE) AdminAccess me,
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") int page) {
-        return ApiResponse.success(noticeService.list(status, page));
+        return ApiResponse.success(noticeService.list(me.scope(), status, page));
     }
 
     @GetMapping("/{noticeId}")

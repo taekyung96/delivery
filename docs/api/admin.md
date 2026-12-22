@@ -1,6 +1,6 @@
 # 운영자 API — 사장님 관리
 
-> 기준: 계획서 `.notes/2026-12-21-admin-owners.md`, ADR [0010](../adr/0010-encryption.md)(이메일 암호화·해시), [0020](../adr/0020-login-security.md)(설정 링크·계정 정지). 모두 `ADMIN` 권한이 필요하고, 다른 역할이 부르면 `FORBIDDEN`(403)이다. 공통 응답·CSRF는 [auth.md](auth.md) §1.
+> 기준: 계획서 `.notes/2026-12-21-admin-owners.md`, ADR [0010](../adr/0010-encryption.md)(이메일 암호화·해시), [0020](../adr/0020-login-security.md)(설정 링크·계정 정지). 모두 `ADMIN` 권한이 필요하고, 다른 역할이 부르면 `FORBIDDEN`(403)이고, 운영자라도 그 메뉴 권한이 없으면 `MENU_FORBIDDEN`(403)이다(맨 아래 "운영자 권한과 메뉴"). 공통 응답·CSRF는 [auth.md](auth.md) §1.
 
 ## 1. API 목록
 
@@ -214,3 +214,44 @@
 - `bodyHtml`은 저장할 때 정화한다. 남는 태그는 `p h2 strong em u ul ol li br a`, 링크는 http(s)만(새 창), 정렬은 왼쪽·가운데만. 글자가 없으면 `INVALID_INPUT`(400).
 - 없는 공지·삭제한 공지는 `NOTICE_NOT_FOUND`(404).
 - 작업 기록: 등록·수정·삭제. 사진 올리기·빼기는 남기지 않는다.
+
+## 운영자 권한과 메뉴 (ADR [0037](../adr/0037-admin-role-menu.md))
+
+### API별 필요 메뉴
+
+| 경로 | 필요 |
+| --- | --- |
+| `/api/admin/owners/**`, `/api/admin/users/**` | 사장님 관리 |
+| `/api/admin/stores/**` | 가게 조회 |
+| `/api/admin/orders/**` | 주문 조회 |
+| `/api/admin/mail/**` | 메일 관리 |
+| `/api/admin/notices/**` | 공지·이벤트 |
+| `/api/admin/logins` | 로그인 이력 |
+| `/api/admin/audits` | 작업 기록 |
+| `/api/admin/codes/**` | 공통 코드 |
+| `/api/admin/staff/**`, `/api/admin/roles/**` | 운영자·권한 |
+| `/api/admin/menus/**` | 운영자·권한 + 마스터 |
+| `/api/admin/settings`, `/api/admin/otp/**` | 시스템 설정(마스터 전용) |
+| `/api/admin/me/menus` | 운영자면 누구나 |
+
+### API
+
+| 메서드·경로 | 요청 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/admin/me/menus` | — | `{ roleName, master, groups: [{ groupName, menus: [{ menuCode, menuName }] }], menuNames }` |
+| `GET /api/admin/staff` | `?status=&roleId=&q=&page=` (`q`는 이름) | `{ items, page, totalPages, totalCount, counts }`. 이메일은 가린 값 |
+| `GET /api/admin/staff/{userId}` | — | 운영자 1명 |
+| `POST /api/admin/staff` (`Idempotency-Key`) | `{ userName, email, roleId }` | `{ userId, userName, mailSent, setupUrl? }`. 링크는 `/admin/password/setup` |
+| `POST /api/admin/staff/{userId}/password-setup-link` (`Idempotency-Key`) | — | 위와 같음. 비밀번호를 정하기 전 계정만 |
+| `PUT /api/admin/staff/{userId}/role` | `{ roleId }` | `null` |
+| `POST /api/admin/staff/{userId}/suspend` · `/activate` | — | `null`. 정지하면 바로 로그아웃 |
+| `GET /api/admin/roles` | — | `{ roles, menuGroups, levels }` |
+| `POST /api/admin/roles` (`Idempotency-Key`) | `{ roleName, level, menuCodes }` | 새 `roleId` |
+| `PUT /api/admin/roles/{roleId}` · `DELETE` | 위와 같음 · — | `null`. 쓰는 운영자가 있으면 `ROLE_IN_USE`(409) |
+| `GET /api/admin/menus` | — | 묶음과 메뉴 목록 |
+| `PUT /api/admin/menus/order` | `{ groups: [{ groupCode, menuCodes }] }` | `null` |
+| `PATCH /api/admin/menus/groups/{groupCode}` | `{ groupName }` | `null` |
+| `PATCH /api/admin/menus/{menuCode}` | `{ menuName?, used? }` | `null`. 운영자·권한과 시스템 설정은 숨길 수 없다 |
+
+- 볼 수 없는 운영자·권한은 `NOT_FOUND`(404), 볼 수는 있지만 바꿀 수 없으면 `FORBIDDEN`(403).
+- 사장님 API로 운영자를, 운영자 API로 사장님을 부르면 404.

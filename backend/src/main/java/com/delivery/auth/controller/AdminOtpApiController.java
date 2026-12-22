@@ -1,5 +1,7 @@
 package com.delivery.auth.controller;
 
+import com.delivery.adminrole.security.AdminMenu;
+import com.delivery.adminrole.security.RequireMenu;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.auth.service.AdminOtpService;
 import com.delivery.auth.vo.AdminOtpStatusResponseVo;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 설정 화면에서 쓰는 내 인증 앱 연결 API. 연결이 없을 때만 연결할 수 있다 (T10). */
+@RequireMenu(AdminMenu.SETTING)
 @RestController
 @RequestMapping("/api/admin/otp")
 @RequiredArgsConstructor

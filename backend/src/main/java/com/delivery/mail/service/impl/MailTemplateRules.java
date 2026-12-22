@@ -1,5 +1,6 @@
 package com.delivery.mail.service.impl;
 
+import com.delivery.auth.service.PasswordSetupMailer;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.mail.entity.MailTemplateEntity;
@@ -47,7 +48,7 @@ final class MailTemplateRules {
     }
 
     static List<MailVariableResponseVo> systemVariables(String templateCode, OffsetDateTime now) {
-        if (!"OWNER_PASSWORD_SETUP".equals(templateCode)) {
+        if (!PasswordSetupMailer.isSetupTemplate(templateCode)) {
             return List.of(NAME);
         }
         return List.of(

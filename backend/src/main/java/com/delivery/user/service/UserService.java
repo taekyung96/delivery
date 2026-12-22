@@ -2,6 +2,8 @@ package com.delivery.user.service;
 
 import com.delivery.user.entity.OwnerFilter;
 import com.delivery.user.entity.SocialProvider;
+import com.delivery.user.entity.UserRole;
+import com.delivery.user.vo.AdminAccountVo;
 import com.delivery.user.vo.OwnerMailTargetVo;
 import com.delivery.user.vo.OwnerContactVo;
 import com.delivery.user.vo.OwnerDetailVo;
@@ -85,11 +87,19 @@ public interface UserService {
      */
     void invalidateCredentials(Long userId, OffsetDateTime at);
 
-    /** 사장님 계정을 정지한다. 대상이 사장님이 아니거나 운영자 자신이면 FORBIDDEN, 없으면 NOT_FOUND (A1). */
-    void suspend(Long adminUserId, Long targetUserId, OffsetDateTime at);
+    /** 계정을 정지한다. 대상의 역할이 role이 아니면 거절한다(운영자를 사장님 API로 열면 NOT_FOUND). */
+    void suspend(Long adminUserId, Long targetUserId, OffsetDateTime at, UserRole role);
 
-    /** 정지를 해제한다. 대상이 사장님이 아니면 FORBIDDEN, 없으면 NOT_FOUND. */
-    void activate(Long targetUserId);
+    /** 정지를 해제한다. */
+    void activate(Long targetUserId, UserRole role);
+
+    /** 비밀번호 없이 운영자를 만든다. 이미 있는 이메일이면 DUPLICATE_EMAIL. */
+    Long createInvitedAdmin(String email, String userName, Long adminRoleId);
+
+    /** 운영자가 아니거나 없으면 empty. */
+    Optional<AdminAccountVo> findAdmin(Long userId);
+
+    void changeAdminRole(Long userId, Long adminRoleId);
 
     /**
      * 사장님 목록 (검색·상태 필터·페이지, D1·D2·D5·D6).

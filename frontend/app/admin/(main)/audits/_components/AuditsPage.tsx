@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminMenuName } from "@/components/layout/AdminMenuContext";
 import { useState } from "react";
 import { Badge } from "@/components/common/Badge";
 import { FilterChips } from "@/components/common/FilterChips";
@@ -37,6 +38,7 @@ const TYPE_FILTERS: { value: AuditType | null; label: string }[] = [
 
 /** 운영자 작업 기록 목록. 종류·기간·검색으로 좁힌다. 조회만 한다. */
 export function AuditsPage() {
+    const menuName = useAdminMenuName("AUDIT");
     const [type, setType] = useState<AuditType | null>(null);
     const [days, setDays] = useState<PeriodDays>(30);
     const [q, setQ] = useState("");
@@ -56,7 +58,7 @@ export function AuditsPage() {
 
     return (
         <>
-            <PageHeader title="작업 기록" />
+            <PageHeader title={menuName} />
             <PageBody>
                 <div className="flex flex-col gap-3 md:gap-4">
                     <ListToolbar

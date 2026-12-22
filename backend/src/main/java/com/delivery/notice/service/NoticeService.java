@@ -2,6 +2,7 @@ package com.delivery.notice.service;
 
 import com.delivery.file.vo.DownloadFileVo;
 import com.delivery.global.response.PageResponseVo;
+import com.delivery.adminrole.vo.AdminScope;
 import com.delivery.notice.vo.NoticeAdminDetailResponseVo;
 import com.delivery.notice.vo.NoticeAdminItemResponseVo;
 import com.delivery.notice.vo.NoticeCountsVo;
@@ -16,7 +17,7 @@ import java.util.List;
  */
 public interface NoticeService {
 
-    PageResponseVo<NoticeAdminItemResponseVo, NoticeCountsVo> list(String status, int page);
+    PageResponseVo<NoticeAdminItemResponseVo, NoticeCountsVo> list(AdminScope scope, String status, int page);
 
     NoticeAdminDetailResponseVo get(Long noticeId);
 

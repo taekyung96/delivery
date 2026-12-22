@@ -1,5 +1,10 @@
 package com.delivery.mail.controller;
 
+import com.delivery.adminrole.security.AdminMenu;
+import com.delivery.adminrole.security.RequireMenu;
+import com.delivery.adminrole.vo.AdminAccess;
+import com.delivery.global.exception.BusinessException;
+import com.delivery.global.exception.ErrorCode;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.global.idempotency.Idempotent;
 import com.delivery.global.response.ApiResponse;
@@ -17,6 +22,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,10 +38,13 @@ import java.util.List;
 /**
  * 운영자의 메일 관리 API (ADMIN 전용).
  */
+@RequireMenu(AdminMenu.MAIL)
 @RestController
 @RequestMapping("/api/admin/mail")
 @RequiredArgsConstructor
 public class MailAdminApiController {
+
+    private static final String ADMIN_SETUP_TEMPLATE_CODE = "ADMIN_PASSWORD_SETUP";
 
     private final MailAdminService mailAdminService;
 
@@ -81,7 +90,12 @@ public class MailAdminApiController {
 
     @PutMapping("/templates/{code}")
     public ApiResponse<MailTemplateDetailResponseVo> updateTemplate(
+            @RequestAttribute(AdminAccess.ATTRIBUTE) AdminAccess me,
             @PathVariable String code, @Valid @RequestBody MailTemplateUpdateRequestVo request) {
+        // 설정 링크가 담긴 운영자 메일을 바꾸면 더 높은 운영자의 계정을 가로챌 수 있다
+        if (ADMIN_SETUP_TEMPLATE_CODE.equals(code) && !me.master()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "운영자 안내 메일은 마스터만 고칠 수 있어요");
+        }
         return ApiResponse.success(mailAdminService.updateTemplate(code, request));
     }
 
@@ -102,10 +116,11 @@ public class MailAdminApiController {
 
     @GetMapping("/histories")
     public ApiResponse<MailHistoryListResponseVo> listHistories(
+            @RequestAttribute(AdminAccess.ATTRIBUTE) AdminAccess me,
             @RequestParam(required = false) String result,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) Integer days,
             @RequestParam(defaultValue = "0") int page) {
-        return ApiResponse.success(mailAdminService.listHistories(result, q, days, page));
+        return ApiResponse.success(mailAdminService.listHistories(me.scope(), result, q, days, page));
     }
 }

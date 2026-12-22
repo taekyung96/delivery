@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminMenuName } from "@/components/layout/AdminMenuContext";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
 import { ListState } from "@/components/common/ListState";
@@ -100,6 +101,7 @@ function NumberValue({
 
 /** 운영자가 바꿀 수 있는 시스템 설정 화면. */
 export function SettingsPage() {
+    const menuName = useAdminMenuName("SETTING");
     const [editing, setEditing] = useState<NumberSetting | null>(null);
     const [otpDialog, setOtpDialog] = useState<AdminOtpDialog | null>(null);
     const { run, pending } = useAsyncAction();
@@ -144,7 +146,7 @@ export function SettingsPage() {
 
     return (
         <>
-            <PageHeader title="시스템 설정" />
+            <PageHeader title={menuName} />
             <PageBody>
                 <div className="flex flex-col gap-4">
                     <ListState

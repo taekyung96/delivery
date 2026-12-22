@@ -1,5 +1,7 @@
 package com.delivery.store.controller;
 
+import com.delivery.adminrole.security.AdminMenu;
+import com.delivery.adminrole.security.RequireMenu;
 import com.delivery.global.response.ApiResponse;
 import com.delivery.global.response.PageResponseVo;
 import com.delivery.menu.service.MenuService;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 운영자 가게 조회 API. 조회 전용. 상세는 가게·사장님·메뉴·주문 Service의 결과를 합친다.
  */
+@RequireMenu(AdminMenu.STORE)
 @RestController
 @RequestMapping("/api/admin/stores")
 @RequiredArgsConstructor

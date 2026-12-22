@@ -1,5 +1,6 @@
 package com.delivery.health.controller;
 
+import com.delivery.adminrole.service.AdminRoleService;
 import com.delivery.auth.jwt.JwtProvider;
 import com.delivery.auth.oauth.CookieOAuth2AuthorizationRequestRepository;
 import com.delivery.auth.oauth.OAuth2LoginFailureHandler;
@@ -45,6 +46,10 @@ class HealthApiControllerTest {
     private OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
     @MockitoBean
     private OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
+
+    // 운영자 메뉴 인터셉터가 필요로 한다
+    @MockitoBean
+    private AdminRoleService adminRoleService;
 
     // 웹 슬라이스는 HandlerInterceptor(멱등 키, ADR 0021)도 올린다. /api/health에는 @Idempotent가 없어 동작은 쓰이지 않는다
     @MockitoBean

@@ -1,5 +1,6 @@
 package com.delivery.auth.service;
 
+import com.delivery.adminrole.vo.AdminScope;
 import com.delivery.auth.entity.LoginType;
 import com.delivery.auth.vo.LoginAttemptVo;
 import com.delivery.auth.vo.LoginClientInfo;
@@ -54,7 +55,8 @@ public interface LoginHistoryService {
      * @param q      '@'가 있으면 이메일 정확 검색, 아니면 이름 부분 검색
      * @param days   1·7·30·90, 전체 기간이면 null
      */
-    PageResponseVo<LoginHistoryItemResponseVo, LoginHistoryCountsVo> listForAdmin(String result, String q,
+    PageResponseVo<LoginHistoryItemResponseVo, LoginHistoryCountsVo> listForAdmin(AdminScope scope,
+            String result, String q,
             Integer days, int page);
 
     /**

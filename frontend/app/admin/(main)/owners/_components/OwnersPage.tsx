@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminMenuName } from "@/components/layout/AdminMenuContext";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { FilterChips } from "@/components/common/FilterChips";
@@ -37,6 +38,7 @@ const STATUS_FILTERS: {
  * 등록 대화상자를 다룬다 (D1·D2·D4·D6·D9).
  */
 export function OwnersPage() {
+    const menuName = useAdminMenuName("OWNER");
     const [status, setStatus] = useState<OwnerStatus | null>(null);
     const [q, setQ] = useState("");
     const [page, setPage] = useState(0);
@@ -96,7 +98,7 @@ export function OwnersPage() {
 
     return (
         <>
-            <PageHeader title="사장님 관리" actions={registerButton} />
+            <PageHeader title={menuName} actions={registerButton} />
             <PageBody>
                 <div className="flex flex-col gap-3">
                     <div className="flex flex-col-reverse gap-3 md:flex-row md:items-center md:justify-between">
@@ -152,11 +154,12 @@ export function OwnersPage() {
                     </p>
                 </div>
             </PageBody>
-            <OwnerRegisterDialog
-                open={registerOpen}
-                onClose={() => setRegisterOpen(false)}
-                onRegistered={reload}
-            />
+            {registerOpen && (
+                <OwnerRegisterDialog
+                    onClose={() => setRegisterOpen(false)}
+                    onRegistered={reload}
+                />
+            )}
         </>
     );
 }

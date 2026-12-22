@@ -1,5 +1,7 @@
 package com.delivery.code.controller;
 
+import com.delivery.adminrole.security.AdminMenu;
+import com.delivery.adminrole.security.RequireMenu;
 import com.delivery.code.service.CodeAdminService;
 import com.delivery.code.vo.CodeCreateRequestVo;
 import com.delivery.code.vo.CodeGroupResponseVo;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /** 운영자 공통 코드 관리 API. 항목 조회는 `/api/codes/{groupCode}`를 쓴다. */
+@RequireMenu(AdminMenu.CODE)
 @RestController
 @RequestMapping("/api/admin/codes")
 @RequiredArgsConstructor

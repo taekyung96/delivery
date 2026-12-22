@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminMenuName } from "@/components/layout/AdminMenuContext";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -42,6 +43,7 @@ function GroupText({ group }: { group: CodeGroup }) {
  * 모바일은 묶음 목록만 보이고 누르면 항목 화면으로 간다. 오른쪽에는 왼쪽 목록에 보이는 묶음만 연다.
  */
 export function CodesPage() {
+    const menuName = useAdminMenuName("CODE");
     const param = useSearchParams().get("group");
     const { data, error, reload } = useLoad(
         "code-groups",
@@ -70,7 +72,7 @@ export function CodesPage() {
 
     return (
         <>
-            <PageHeader title="공통 코드" />
+            <PageHeader title={menuName} />
             <PageBody>
                 <ListState
                     error={data ? null : error}

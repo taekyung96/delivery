@@ -151,6 +151,9 @@ function refreshOnce(): Promise<RefreshResult> {
     return refreshPromise;
 }
 
+/** 운영자 메뉴 권한이 없다는 응답을 받았을 때 window에 알리는 이벤트. */
+export const MENU_FORBIDDEN_EVENT = "admin-menu-forbidden";
+
 async function parse<T>(response: Response): Promise<T> {
     let body: ApiResponse<T>;
     try {
@@ -164,6 +167,9 @@ async function parse<T>(response: Response): Promise<T> {
         // 여기서 한 번에 막는다 — 어떤 apiFetch 호출이든 이 코드를 받으면 비밀번호 화면으로 보낸다.
         if (code === "PASSWORD_CHANGE_REQUIRED") {
             redirectToPasswordChange();
+        }
+        if (code === "MENU_FORBIDDEN" && typeof window !== "undefined") {
+            window.dispatchEvent(new Event(MENU_FORBIDDEN_EVENT));
         }
         throw new ApiError(
             code,

@@ -1,5 +1,7 @@
 package com.delivery.setting.controller;
 
+import com.delivery.adminrole.security.AdminMenu;
+import com.delivery.adminrole.security.RequireMenu;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.global.response.ApiResponse;
 import com.delivery.setting.entity.SystemSettingKey;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /** 운영자 시스템 설정 API. */
+@RequireMenu(AdminMenu.SETTING)
 @RestController
 @RequestMapping("/api/admin/settings")
 @RequiredArgsConstructor

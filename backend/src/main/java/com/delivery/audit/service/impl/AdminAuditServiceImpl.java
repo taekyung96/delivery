@@ -20,6 +20,7 @@ import com.delivery.auth.vo.LoginClientInfo;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.audit.vo.AdminAuditActionCountRowVo;
 import com.delivery.audit.entity.AdminAuditLogEntity;
+import com.delivery.adminrole.vo.AdminScope;
 import com.delivery.audit.entity.AuditAction;
 import com.delivery.audit.mapper.AdminAuditMapper;
 import com.delivery.audit.repository.AdminAuditLogRepository;
@@ -42,38 +43,51 @@ public class AdminAuditServiceImpl implements AdminAuditService {
     @Override
     @Transactional
     public void record(AuditAction action, String targetName, String detail) {
+        record(action, targetName, detail, (Long) null);
+    }
+
+    @Override
+    @Transactional
+    public void record(AuditAction action, String targetName, String detail, Long targetUserId) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof AuthUser admin)
                 || admin.userRole() != UserRole.ADMIN
                 || !(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) {
             throw new IllegalStateException("작업한 운영자를 알 수 없어요: " + action);
         }
-        record(admin.userId(), LoginClientInfo.from(attributes.getRequest()).clientIp(), action, targetName, detail);
+        save(admin.userId(), LoginClientInfo.from(attributes.getRequest()).clientIp(), action, targetName, detail,
+                targetUserId);
     }
 
     @Override
     @Transactional
     public void record(Long adminUserId, String clientIp, AuditAction action, String targetName, String detail) {
+        save(adminUserId, clientIp, action, targetName, detail, null);
+    }
+
+    private void save(Long adminUserId, String clientIp, AuditAction action, String targetName, String detail,
+            Long targetUserId) {
         auditLogRepository.save(AdminAuditLogEntity.builder()
                 .adminUserId(adminUserId)
                 .auditAction(action)
                 .targetName(targetName)
                 .auditDetail(detail)
                 .clientIp(clientIp)
+                .targetUserId(targetUserId)
                 .createdAt(OffsetDateTime.now(clock))
                 .build());
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponseVo<AdminAuditItemResponseVo, AdminAuditCountsVo> list(String type, String q, Integer days,
-            int page) {
+    public PageResponseVo<AdminAuditItemResponseVo, AdminAuditCountsVo> list(AdminScope scope, String type, String q,
+            Integer days, int page) {
         AuditAction.Group group = parseGroup(type);
         OffsetDateTime since = PeriodUtils.since(days, clock);
         String keyword = q == null ? "" : q.trim();
         String nameLike = keyword.isEmpty() ? null : SqlUtils.containsPattern(keyword);
 
-        Map<AuditAction.Group, Long> byGroup = auditMapper.countByAction(nameLike, since).stream()
+        Map<AuditAction.Group, Long> byGroup = auditMapper.countByAction(scope, nameLike, since).stream()
                 .collect(Collectors.groupingBy(row -> row.action().getGroup(),
                         Collectors.summingLong(AdminAuditActionCountRowVo::total)));
         AdminAuditCountsVo counts = new AdminAuditCountsVo(
@@ -87,7 +101,7 @@ public class AdminAuditServiceImpl implements AdminAuditService {
                 : Arrays.stream(AuditAction.values()).filter(action -> action.getGroup() == group).toList();
         int safePage = Math.max(page, 0);
         List<AdminAuditItemResponseVo> items = auditMapper
-                .findAudits(actions, nameLike, since, (long) safePage * PageResponseVo.PAGE_SIZE,
+                .findAudits(scope, actions, nameLike, since, (long) safePage * PageResponseVo.PAGE_SIZE,
                         PageResponseVo.PAGE_SIZE)
                 .stream()
                 .map(row -> new AdminAuditItemResponseVo(row.auditLogId(), row.createdAt(), row.adminName(),

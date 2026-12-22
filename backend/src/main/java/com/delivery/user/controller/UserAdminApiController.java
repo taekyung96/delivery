@@ -1,19 +1,16 @@
 package com.delivery.user.controller;
 
+import com.delivery.adminrole.security.AdminMenu;
+import com.delivery.adminrole.security.RequireMenu;
 import com.delivery.audit.service.AdminAuditService;
 import com.delivery.audit.entity.AuditAction;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.auth.service.AuthService;
 import com.delivery.auth.service.LoginHistoryService;
 import com.delivery.auth.vo.LoginAttemptVo;
-import com.delivery.auth.vo.PasswordSetupTokenVo;
-import com.delivery.global.config.ClockConfig;
 import com.delivery.global.idempotency.Idempotent;
-import com.delivery.global.config.FrontendProperties;
 import com.delivery.global.response.ApiResponse;
 import com.delivery.global.util.MaskingUtils;
-import com.delivery.mail.AppMailProperties;
-import com.delivery.mail.service.MailService;
 import com.delivery.store.service.StoreService;
 import com.delivery.store.vo.StoreDetailResponseVo;
 import com.delivery.user.service.UserService;
@@ -22,7 +19,9 @@ import com.delivery.user.vo.OwnerDetailResponseVo;
 import com.delivery.user.vo.OwnerDetailVo;
 import com.delivery.user.vo.OwnerListResponseVo;
 import com.delivery.user.vo.OwnerLoginAttemptResponseVo;
-import com.delivery.user.vo.OwnerPasswordSetupLinkResponseVo;
+import com.delivery.auth.service.PasswordSetupMailer;
+import com.delivery.auth.vo.PasswordSetupLinkResponseVo;
+import com.delivery.user.entity.UserRole;
 import com.delivery.user.vo.OwnerRegisterRequestVo;
 import com.delivery.user.vo.OwnerRegisterResponseVo;
 import com.delivery.user.vo.OwnerStoreSummaryVo;
@@ -39,35 +38,27 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 운영자의 회원 관리 API. 사장님 계정은 회원가입이 아니라 운영자가 등록한다 (ADR 0016).
  * 사장님 계정 정지·정지 해제(A1), 비밀번호 설정 링크 발급·재발송(D4·S6)도 여기서 다룬다 — 세 도메인
  * (user·auth·mail)을 엮는 orchestrate 호출이라 컨트롤러에서 여러 Service를 함께 부른다(각자 자기 트랜잭션에서 실행).
  */
+@RequireMenu(AdminMenu.OWNER)
 @RestController
 @RequestMapping("/api/admin")
 @RequiredArgsConstructor
 public class UserAdminApiController {
 
-    /** 메일 본문의 {expiresAt} 표기 (S6, Asia/Seoul). */
-    private static final DateTimeFormatter EXPIRES_AT_FORMATTER =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ClockConfig.SERVICE_ZONE);
-    private static final String OWNER_PASSWORD_SETUP_TEMPLATE_CODE = "OWNER_PASSWORD_SETUP";
-    private static final String PASSWORD_SETUP_PATH = "/owner/password/setup?token=";
     /** 상세 화면에 보여줄 최근 로그인 기록 건수. */
     private static final int RECENT_LOGIN_LIMIT = 10;
 
     private final UserService userService;
     private final AuthService authService;
-    private final MailService mailService;
+    private final PasswordSetupMailer passwordSetupMailer;
     private final StoreService storeService;
     private final LoginHistoryService loginHistoryService;
-    private final FrontendProperties frontendProperties;
-    private final AppMailProperties appMailProperties;
     private final AdminAuditService adminAuditService;
     private final Clock clock;
 
@@ -107,11 +98,11 @@ public class UserAdminApiController {
     /** 사장님 계정을 비밀번호 없이 만들고 설정 링크를 메일로 보낸다 (D4·S6). */
     @Idempotent
     @PostMapping("/owners")
-    public ApiResponse<OwnerPasswordSetupLinkResponseVo> registerOwner(
+    public ApiResponse<PasswordSetupLinkResponseVo> registerOwner(
             @Valid @RequestBody OwnerRegisterRequestVo request) {
         OwnerRegisterResponseVo owner = userService.registerOwner(request);
-        return ApiResponse.success(
-                issueAndSendSetupLink(owner.userId(), owner.userName(), request.email().trim(), () -> { }));
+        return ApiResponse.success(passwordSetupMailer.send(owner.userId(), owner.userName(),
+                request.email().trim(), UserRole.OWNER));
     }
 
     /**
@@ -120,18 +111,18 @@ public class UserAdminApiController {
      */
     @Idempotent
     @PostMapping("/owners/{userId}/password-setup-link")
-    public ApiResponse<OwnerPasswordSetupLinkResponseVo> reissuePasswordSetupLink(@PathVariable Long userId) {
+    public ApiResponse<PasswordSetupLinkResponseVo> reissuePasswordSetupLink(@PathVariable Long userId) {
         OwnerContactVo owner = userService.requireActiveOwnerContact(userId);
-        // 링크를 발급한 직후 기록한다(메일 발송 실패는 발송 이력에 남는다)
-        return ApiResponse.success(issueAndSendSetupLink(owner.userId(), owner.userName(), owner.userEmail(),
-                () -> adminAuditService.record(AuditAction.OWNER_SETUP_LINK_RESEND, owner.userName() + " 사장님",
-                        "비밀번호 설정 메일")));
+        adminAuditService.record(AuditAction.OWNER_SETUP_LINK_RESEND, owner.userName() + " 사장님",
+                "비밀번호 설정 메일");
+        return ApiResponse.success(passwordSetupMailer.send(owner.userId(), owner.userName(), owner.userEmail(),
+                UserRole.OWNER));
     }
 
     /** 사장님 계정을 정지한다. 즉시 로그인·기존 세션을 모두 끊는다 (A1·A2). */
     @PostMapping("/users/{userId}/suspend")
     public ApiResponse<Void> suspend(@PathVariable Long userId, @AuthenticationPrincipal AuthUser admin) {
-        userService.suspend(admin.userId(), userId, OffsetDateTime.now(clock));
+        userService.suspend(admin.userId(), userId, OffsetDateTime.now(clock), UserRole.OWNER);
         authService.revokeAllTokens(userId);
         return ApiResponse.success(null);
     }
@@ -139,23 +130,7 @@ public class UserAdminApiController {
     /** 사장님 계정 정지를 해제한다. */
     @PostMapping("/users/{userId}/activate")
     public ApiResponse<Void> activate(@PathVariable Long userId) {
-        userService.activate(userId);
+        userService.activate(userId, UserRole.OWNER);
         return ApiResponse.success(null);
-    }
-
-    /**
-     * 비밀번호 설정 링크 토큰을 발급하고 메일을 보낸다. 메일을 못 보냈고(D5) local 프로파일이면
-     * (app.mail.expose-setup-url-when-unsent=true) 응답에 링크를 담는다.
-     */
-    private OwnerPasswordSetupLinkResponseVo issueAndSendSetupLink(Long userId, String userName, String email,
-            Runnable afterIssued) {
-        PasswordSetupTokenVo tokenVo = authService.issuePasswordSetupToken(userId);
-        afterIssued.run();
-        String setupUrl = frontendProperties.frontendBaseUrl() + PASSWORD_SETUP_PATH + tokenVo.rawToken();
-        String expiresAtText = EXPIRES_AT_FORMATTER.format(tokenVo.expiresAt());
-        boolean mailSent = mailService.send(OWNER_PASSWORD_SETUP_TEMPLATE_CODE, userId, email,
-                Map.of("userName", userName, "setupUrl", setupUrl, "expiresAt", expiresAtText));
-        boolean exposeUrl = !mailSent && appMailProperties.exposeSetupUrlWhenUnsent();
-        return new OwnerPasswordSetupLinkResponseVo(userId, userName, mailSent, exposeUrl ? setupUrl : null);
     }
 }

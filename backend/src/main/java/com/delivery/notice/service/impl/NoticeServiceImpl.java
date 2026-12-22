@@ -1,5 +1,6 @@
 package com.delivery.notice.service.impl;
 
+import com.delivery.adminrole.vo.AdminScope;
 import com.delivery.audit.entity.AuditAction;
 import com.delivery.audit.service.AdminAuditService;
 import com.delivery.file.service.FileService;
@@ -63,7 +64,7 @@ public class NoticeServiceImpl implements NoticeService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponseVo<NoticeAdminItemResponseVo, NoticeCountsVo> list(String status, int page) {
+    public PageResponseVo<NoticeAdminItemResponseVo, NoticeCountsVo> list(AdminScope scope, String status, int page) {
         NoticeStatus filter = parseStatus(status);
         OffsetDateTime now = OffsetDateTime.now(clock);
         NoticeCountsVo counts = noticeMapper.countByStatus(now);
@@ -74,7 +75,7 @@ public class NoticeServiceImpl implements NoticeService {
         };
         int safePage = Math.max(page, 0);
         List<NoticeAdminItemResponseVo> items = noticeMapper
-                .findNotices(filter, now, (long) safePage * PageResponseVo.PAGE_SIZE, PageResponseVo.PAGE_SIZE)
+                .findNotices(scope, filter, now, (long) safePage * PageResponseVo.PAGE_SIZE, PageResponseVo.PAGE_SIZE)
                 .stream()
                 .map(row -> new NoticeAdminItemResponseVo(row.noticeId(), row.noticeType(), row.noticeAudience(),
                         row.noticeTitle(), row.startsAt(), row.endsAt(), row.important(),

@@ -1,5 +1,7 @@
 package com.delivery.order.controller;
 
+import com.delivery.adminrole.security.AdminMenu;
+import com.delivery.adminrole.security.RequireMenu;
 import com.delivery.global.response.ApiResponse;
 import com.delivery.global.response.PageResponseVo;
 import com.delivery.order.service.OrderAdminService;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 운영자 주문 조회 API. 조회 전용.
  */
+@RequireMenu(AdminMenu.ORDER)
 @RestController
 @RequestMapping("/api/admin/orders")
 @RequiredArgsConstructor

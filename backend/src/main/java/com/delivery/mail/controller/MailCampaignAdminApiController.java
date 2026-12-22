@@ -1,5 +1,7 @@
 package com.delivery.mail.controller;
 
+import com.delivery.adminrole.security.AdminMenu;
+import com.delivery.adminrole.security.RequireMenu;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
@@ -33,6 +35,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 
 /** 운영자의 메일 캠페인 API (ADMIN 전용). */
+@RequireMenu(AdminMenu.MAIL)
 @RestController
 @RequestMapping("/api/admin/mail/campaigns")
 @RequiredArgsConstructor

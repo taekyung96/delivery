@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminMenuName } from "@/components/layout/AdminMenuContext";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/common/Badge";
@@ -47,6 +48,7 @@ function StatusBadge({ status }: { status: NoticeStatus }) {
 
 /** 운영자 공지·이벤트 목록. 태블릿·PC는 표, 모바일은 카드. */
 export function NoticesPage() {
+    const menuName = useAdminMenuName("NOTICE");
     const [status, setStatus] = useState<NoticeStatus | null>(null);
     const [page, setPage] = useState(0);
     const { data, loading, error } = useLoad(
@@ -73,7 +75,7 @@ export function NoticesPage() {
     return (
         <>
             <PageHeader
-                title="공지·이벤트"
+                title={menuName}
                 actions={
                     <Link href={NEW_PATH} className={LINK_BUTTON_CLASS}>
                         <PlusIcon size={18} />

@@ -4,6 +4,7 @@ import { useOptimistic, useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
 import { DragSortList } from "@/components/common/DragSortList";
 import { ListState } from "@/components/common/ListState";
+import { NameDialog } from "@/components/common/NameDialog";
 import { PlusIcon } from "@/components/common/PlusIcon";
 import { Switch } from "@/components/common/Switch";
 import { useLoad } from "@/hooks/useLoad";
@@ -15,7 +16,6 @@ import {
     updateCode,
 } from "@/lib/api/code";
 import type { CodeGroup, CodeItem } from "@/types/code";
-import { CodeDialog } from "./CodeDialog";
 
 interface CodeItemsProps {
     group: CodeGroup;
@@ -194,7 +194,7 @@ function ItemList({
                 에는 이름이 그대로 보여요.
             </p>
             {adding && (
-                <CodeDialog
+                <NameDialog
                     title={`${groupName} 항목 추가`}
                     withCode
                     submitLabel="추가"
@@ -211,7 +211,7 @@ function ItemList({
                 />
             )}
             {renaming && (
-                <CodeDialog
+                <NameDialog
                     title={`${groupName} 이름 변경`}
                     initialName={renaming.codeName}
                     submitLabel="저장"

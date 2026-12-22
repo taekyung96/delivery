@@ -22,6 +22,7 @@ const MENU_ICON_PATHS: Record<AppMenuIcon, string[]> = {
     audit: ["M6 4h12v16H6zM9 9h6M9 13h6M9 17h3"],
     settings: ["M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"],
     code: ["M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4"],
+    shield: ["M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM9 12l2 2 4-4"],
     home: ["M4 11l8-7 8 7v9h-5v-6H9v6H4z"],
     chart: ["M4 20h16M7 16v-5M12 16V6M17 16v-8"],
     card: ["M4 6h16v13H4zM4 10h16M15 15h2"],
