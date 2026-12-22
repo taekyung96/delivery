@@ -22,6 +22,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 
 import javax.imageio.ImageIO;
 import java.awt.Color;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -84,6 +86,8 @@ class StoreOwnerApiIntegrationTest {
             for (Long groupId : groupIds) {
                 jdbcTemplate.update("DELETE FROM tb_attach_file WHERE attach_file_group_id = ?", groupId);
             }
+            jdbcTemplate.update("DELETE FROM tb_store_category WHERE store_id IN "
+                    + "(SELECT store_id FROM tb_store WHERE owner_user_id = ?)", userId);
             jdbcTemplate.update("DELETE FROM tb_store WHERE owner_user_id = ?", userId);
             for (Long groupId : groupIds) {
                 jdbcTemplate.update("DELETE FROM tb_attach_file_group WHERE attach_file_group_id = ?", groupId);
@@ -140,7 +144,7 @@ class StoreOwnerApiIntegrationTest {
         Long ownerId = createOwner();
         Cookie access = loginOwner(ownerId);
         String createBody = """
-                {"storeName":"바삭치킨","categoryCode":"CHICKEN","minOrderAmount":10000,"deliveryFee":3000}""";
+                {"storeName":"바삭치킨","categoryCodes":["CHICKEN"],"minOrderAmount":10000,"deliveryFee":3000}""";
 
         MvcResult created = mockMvc.perform(put("/api/owner/store").with(csrf()).cookie(access)
                         .contentType(MediaType.APPLICATION_JSON).content(createBody))
@@ -152,13 +156,13 @@ class StoreOwnerApiIntegrationTest {
                 "$.data.storeId");
 
         String updateBody = """
-                {"storeName":"바삭치킨 역삼점","categoryCode":"KOREAN","minOrderAmount":15000,"deliveryFee":2000}""";
+                {"storeName":"바삭치킨 역삼점","categoryCodes":["KOREAN"],"minOrderAmount":15000,"deliveryFee":2000}""";
         mockMvc.perform(put("/api/owner/store").with(csrf()).cookie(access)
                         .contentType(MediaType.APPLICATION_JSON).content(updateBody))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.storeId").value(storeId.intValue()))
                 .andExpect(jsonPath("$.data.storeName").value("바삭치킨 역삼점"))
-                .andExpect(jsonPath("$.data.categoryCode").value("KOREAN"))
+                .andExpect(jsonPath("$.data.categoryCodes[0]").value("KOREAN"))
                 .andExpect(jsonPath("$.data.minOrderAmount").value(15000))
                 .andExpect(jsonPath("$.data.deliveryFee").value(2000));
 
@@ -168,12 +172,40 @@ class StoreOwnerApiIntegrationTest {
         assertThat(count).isEqualTo(1L);
     }
 
+    /** 분류는 여러 개를 고를 수 있고, 다시 저장하면 뺀 것은 지워지고 남긴 것·더한 것만 남는다 (ADR 0024). */
+    @Test
+    void saveMyStore_multipleCategories_replaced() throws Exception {
+        Cookie access = loginOwner(createOwner());
+        saveCategories(access, "[\"SNACK\",\"CHICKEN\"]").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.categoryCodes", contains("CHICKEN", "SNACK")));
+        saveCategories(access, "[\"CHICKEN\",\"PIZZA\",\"CAFE\"]").andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/owner/store").cookie(access))
+                .andExpect(jsonPath("$.data.categoryCodes", contains("CAFE", "CHICKEN", "PIZZA")));
+    }
+
+    @Test
+    void saveMyStore_categoryCountOutOfRange_rejected() throws Exception {
+        Cookie access = loginOwner(createOwner());
+        for (String codes : List.of("[]", "null", "[\"CHICKEN\",\"PIZZA\",\"CAFE\",\"SNACK\"]", "[\"CHICKEN\",\"NONE\"]")) {
+            saveCategories(access, codes).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+        }
+    }
+
+    private ResultActions saveCategories(Cookie access, String codesJson) throws Exception {
+        return mockMvc.perform(put("/api/owner/store").with(csrf()).cookie(access)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"storeName\":\"가게\",\"categoryCodes\":" + codesJson
+                        + ",\"minOrderAmount\":0,\"deliveryFee\":0}"));
+    }
+
     @Test
     void saveMyStore_invalidCategory_rejected() throws Exception {
         Long ownerId = createOwner();
         Cookie access = loginOwner(ownerId);
         String body = """
-                {"storeName":"가게","categoryCode":"NOT_A_CATEGORY","minOrderAmount":0,"deliveryFee":0}""";
+                {"storeName":"가게","categoryCodes":["NOT_A_CATEGORY"],"minOrderAmount":0,"deliveryFee":0}""";
 
         mockMvc.perform(put("/api/owner/store").with(csrf()).cookie(access)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -186,7 +218,7 @@ class StoreOwnerApiIntegrationTest {
         Long ownerId = createOwner();
         Cookie access = loginOwner(ownerId);
         String body = """
-                {"storeName":"가게","categoryCode":"CHICKEN","minOrderAmount":1000001,"deliveryFee":0}""";
+                {"storeName":"가게","categoryCodes":["CHICKEN"],"minOrderAmount":1000001,"deliveryFee":0}""";
 
         mockMvc.perform(put("/api/owner/store").with(csrf()).cookie(access)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -200,7 +232,7 @@ class StoreOwnerApiIntegrationTest {
         mockMvc.perform(put("/api/owner/store").with(csrf()).cookie(loginOwner(owner1))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"storeName":"1번 가게","categoryCode":"CHICKEN","minOrderAmount":0,"deliveryFee":0}"""));
+                        {"storeName":"1번 가게","categoryCodes":["CHICKEN"],"minOrderAmount":0,"deliveryFee":0}"""));
 
         // 2번 사장님은 아직 가게가 없다 — 1번 가게가 보이면 안 된다
         mockMvc.perform(get("/api/owner/store").cookie(loginOwner(owner2)))
@@ -224,7 +256,7 @@ class StoreOwnerApiIntegrationTest {
         mockMvc.perform(put("/api/owner/store").with(csrf()).cookie(access)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"storeName":"가게","categoryCode":"CHICKEN","minOrderAmount":0,"deliveryFee":0}"""));
+                        {"storeName":"가게","categoryCodes":["CHICKEN"],"minOrderAmount":0,"deliveryFee":0}"""));
 
         mockMvc.perform(patch("/api/owner/store/open").with(csrf()).cookie(access)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"open\":true}"))
@@ -241,7 +273,7 @@ class StoreOwnerApiIntegrationTest {
         mockMvc.perform(put("/api/owner/store").with(csrf()).cookie(access)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"storeName":"가게","categoryCode":"CHICKEN","minOrderAmount":0,"deliveryFee":0}"""));
+                        {"storeName":"가게","categoryCodes":["CHICKEN"],"minOrderAmount":0,"deliveryFee":0}"""));
 
         MockMultipartFile firstImage = new MockMultipartFile("file", "store.jpg", "image/jpeg",
                 jpegBytes(Color.RED, 100, 100));
@@ -278,7 +310,7 @@ class StoreOwnerApiIntegrationTest {
         mockMvc.perform(put("/api/owner/store").with(csrf()).cookie(access)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"storeName":"가게","categoryCode":"CHICKEN","minOrderAmount":0,"deliveryFee":0}"""));
+                        {"storeName":"가게","categoryCodes":["CHICKEN"],"minOrderAmount":0,"deliveryFee":0}"""));
         MockMultipartFile fake = new MockMultipartFile("file", "fake.jpg", "image/jpeg",
                 "가짜 이미지".getBytes(StandardCharsets.UTF_8));
 

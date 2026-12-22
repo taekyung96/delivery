@@ -7,6 +7,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Set;
+
 /**
  * 가게 생성 시도를 별도 트랜잭션(REQUIRES_NEW)으로 분리한다. 동시에 2번 저장하면 owner_user_id UK(D2)가
  * 두 번째 삽입을 막는데, PostgreSQL은 제약 위반이 난 트랜잭션에서 바로 이어서 다른 SQL을 실행할 수 없다
@@ -20,9 +22,9 @@ class StoreCreateExecutor {
     private final StoreRepository storeRepository;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public StoreEntity tryCreate(Long ownerUserId, String storeName, String categoryCode, long minOrderAmount,
-                                  long deliveryFee) {
+    public StoreEntity tryCreate(Long ownerUserId, String storeName, Set<String> categoryCodes,
+                                  long minOrderAmount, long deliveryFee) {
         return storeRepository.saveAndFlush(
-                StoreEntity.create(ownerUserId, storeName, categoryCode, minOrderAmount, deliveryFee));
+                StoreEntity.create(ownerUserId, storeName, categoryCodes, minOrderAmount, deliveryFee));
     }
 }

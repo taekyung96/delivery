@@ -92,7 +92,7 @@ public class UserAdminApiController {
     }
 
     private OwnerStoreSummaryVo toStoreSummary(StoreDetailResponseVo store) {
-        return new OwnerStoreSummaryVo(store.storeName(), store.categoryCode(), store.open(),
+        return new OwnerStoreSummaryVo(store.storeName(), store.categoryCodes(), store.open(),
                 store.minOrderAmount(), store.deliveryFee());
     }
 

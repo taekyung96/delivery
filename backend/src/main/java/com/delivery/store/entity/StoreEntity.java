@@ -1,17 +1,24 @@
 package com.delivery.store.entity;
 
 import com.delivery.global.entity.BaseTimeEntity;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.type.YesNoConverter;
+
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * 가게. 사장님 1명당 1개(owner_user_id UK, V7)다.
@@ -33,8 +40,11 @@ public class StoreEntity extends BaseTimeEntity {
     @Column(name = "store_name", nullable = false, length = 100)
     private String storeName;
 
+    /** 가게 분류 (1~3개, ADR 0024). 코드 그룹 STORE_CATEGORY의 코드 값이다. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "tb_store_category", joinColumns = @JoinColumn(name = "store_id"))
     @Column(name = "category_code", nullable = false, length = 30)
-    private String categoryCode;
+    private Set<String> categoryCodes = new HashSet<>();
 
     @Column(name = "min_order_amount", nullable = false)
     private long minOrderAmount;
@@ -53,25 +63,26 @@ public class StoreEntity extends BaseTimeEntity {
     @Column(name = "use_yn", nullable = false)
     private boolean use = true;
 
-    private StoreEntity(Long ownerUserId, String storeName, String categoryCode, long minOrderAmount,
+    private StoreEntity(Long ownerUserId, String storeName, Set<String> categoryCodes, long minOrderAmount,
                          long deliveryFee) {
         this.ownerUserId = ownerUserId;
         this.storeName = storeName;
-        this.categoryCode = categoryCode;
+        this.categoryCodes.addAll(categoryCodes);
         this.minOrderAmount = minOrderAmount;
         this.deliveryFee = deliveryFee;
     }
 
     /** 사장님이 처음 저장할 때 가게를 만든다 (D1). 영업 상태는 기본 꺼짐(준비 중)이다. */
-    public static StoreEntity create(Long ownerUserId, String storeName, String categoryCode, long minOrderAmount,
+    public static StoreEntity create(Long ownerUserId, String storeName, Set<String> categoryCodes, long minOrderAmount,
                                       long deliveryFee) {
-        return new StoreEntity(ownerUserId, storeName, categoryCode, minOrderAmount, deliveryFee);
+        return new StoreEntity(ownerUserId, storeName, categoryCodes, minOrderAmount, deliveryFee);
     }
 
     /** 기본 정보·주문 조건을 바꾼다. 영업 상태·대표 사진은 별도 메서드로 바꾼다. */
-    public void updateInfo(String storeName, String categoryCode, long minOrderAmount, long deliveryFee) {
+    public void updateInfo(String storeName, Set<String> categoryCodes, long minOrderAmount, long deliveryFee) {
         this.storeName = storeName;
-        this.categoryCode = categoryCode;
+        this.categoryCodes.retainAll(categoryCodes);
+        this.categoryCodes.addAll(categoryCodes);
         this.minOrderAmount = minOrderAmount;
         this.deliveryFee = deliveryFee;
     }

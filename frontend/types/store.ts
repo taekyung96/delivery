@@ -4,7 +4,7 @@
 export interface StoreDetail {
     storeId: number;
     storeName: string;
-    categoryCode: string;
+    categoryCodes: string[];
     minOrderAmount: number;
     deliveryFee: number;
     open: boolean;
@@ -16,7 +16,7 @@ export interface StoreDetail {
  */
 export interface StoreSaveRequest {
     storeName: string;
-    categoryCode: string;
+    categoryCodes: string[];
     minOrderAmount: number;
     deliveryFee: number;
 }

@@ -119,7 +119,8 @@ resources/mapper/{도메인}/{도메인}Mapper.xml   # 예: mapper/order/OrderMa
 | member         | id, email_enc(null 허용), email_hash(unique, null 허용), password(사장님·운영자만, BCrypt), nickname, role(CUSTOMER/OWNER/ADMIN)             |
 | social_account | id, member_id, provider(KAKAO/NAVER/GOOGLE), provider_user_id — (provider, provider_user_id) unique       |
 | refresh_token  | id, member_id, token_hash(unique), expires_at, is_revoked                                                 |
-| store          | id, owner_id, name, category_code, min_order_amount, delivery_fee, is_open, image_file_group_id, use_yn                                                  |
+| store          | id, owner_id, name, min_order_amount, delivery_fee, is_open, image_file_group_id, use_yn                                                  |
+| store_category | store_id + category_code(PK) — 가게당 1~3개 (ADR 0024) |
 | menu           | id, store_id, name, price, is_sold_out, image_file_group_id, use_yn                                                      |
 | customer_order | id, order_no(unique), member_id, store_id, menu_amount, delivery_fee, total_amount, status, cancel_reason_code, cancel_reason_detail, canceled_by(CUSTOMER/OWNER/SYSTEM), canceled_at, receiver_phone_enc, delivery_address_enc, delivery_address_detail_enc, request_memo |
 | order_item     | id, order_id, menu_id, menu_name, unit_price, quantity                                                    |
@@ -147,7 +148,7 @@ resources/mapper/{도메인}/{도메인}Mapper.xml   # 예: mapper/order/OrderMa
     | ---------------- | ------------------------- | ----------------------------------- |
     | `CANCEL_REASON`  | 손님 취소 사유            | `customer_order.cancel_reason_code` |
     | `REJECT_REASON`  | 가게 거절 사유            | `customer_order.cancel_reason_code` |
-    | `STORE_CATEGORY` | 가게 분류 (한식, 치킨 등) | `store.category_code`               |
+    | `STORE_CATEGORY` | 가게 분류 (한식, 치킨 등) | `store_category.category_code`             |
 
 - 초기 코드 값 (`sort_order` 순):
 

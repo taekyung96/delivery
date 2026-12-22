@@ -194,10 +194,11 @@ export function OwnerDetailView({ userId }: { userId: number }) {
         );
     }
 
-    const categoryLabel = owner.store
-        ? (codes.find((c) => c.code === owner.store?.categoryCode)?.codeName ??
-          owner.store.categoryCode)
-        : null;
+    const categoryLabel =
+        codes
+        .filter((c) => owner.store?.categoryCodes.includes(c.code))
+        .map((c) => c.codeName)
+        .join(" · ") || owner.store?.categoryCodes.join(" · ");
 
     return (
         <>

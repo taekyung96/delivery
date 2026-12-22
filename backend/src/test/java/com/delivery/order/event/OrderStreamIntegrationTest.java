@@ -35,6 +35,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -106,6 +107,8 @@ class OrderStreamIntegrationTest {
                     + "(SELECT order_id FROM tb_order WHERE store_id IN (" + myStores + "))", userId);
             jdbcTemplate.update("DELETE FROM tb_order WHERE store_id IN (" + myStores + ")", userId);
             jdbcTemplate.update("DELETE FROM tb_menu WHERE store_id IN (" + myStores + ")", userId);
+            jdbcTemplate.update("DELETE FROM tb_store_category WHERE store_id IN "
+                    + "(SELECT store_id FROM tb_store WHERE owner_user_id = ?)", userId);
             jdbcTemplate.update("DELETE FROM tb_store WHERE owner_user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_social_account WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", userId);
@@ -130,7 +133,7 @@ class OrderStreamIntegrationTest {
 
     private Long createOwnerWithMenu() {
         Long ownerId = createOwner();
-        storeService.saveMyStore(ownerId, new StoreSaveRequestVo("가게", "CHICKEN", 0L, 0L));
+        storeService.saveMyStore(ownerId, new StoreSaveRequestVo("가게", Set.of("CHICKEN"), 0L, 0L));
         menuService.createMenu(ownerId, new MenuSaveRequestVo("후라이드", null, 15000L));
         return ownerId;
     }

@@ -6,6 +6,9 @@ interface ChipProps {
     children: ReactNode;
     /** pill: 목록 필터(기본), block: 대화상자 안 선택 칸(48px). */
     shape?: "pill" | "block";
+    /** radio: 하나만 고르기(기본), checkbox: 여러 개 고르기. */
+    role?: "radio" | "checkbox";
+    disabled?: boolean;
 }
 
 const SHAPE_CLASS = {
@@ -22,23 +25,26 @@ const SHAPE_CLASS = {
 };
 
 /**
- * 필터 칩 1개(디자인 시스템 컴포넌트). 여러 개를 `role="radiogroup"` 컨테이너 안에
- * `role="radio"`로 둔다(목록 상태 필터).
+ * 선택 칩 1개(디자인 시스템 컴포넌트). 하나만 고르면 `role="radiogroup"`,
+ * 여러 개를 고르면 `role="group"` 컨테이너 안에 둔다.
  */
 export function Chip({
     selected,
     onSelect,
     children,
     shape = "pill",
+    role = "radio",
+    disabled,
 }: ChipProps) {
     const classes = SHAPE_CLASS[shape];
     return (
         <button
             type="button"
-            role="radio"
+            role={role}
+            disabled={disabled}
             aria-checked={selected}
             onClick={onSelect}
-            className={`shrink-0 whitespace-nowrap font-bold ${classes.base} ${selected ? classes.selected : classes.idle}`}
+            className={`shrink-0 whitespace-nowrap font-bold disabled:opacity-50 ${classes.base} ${selected ? classes.selected : classes.idle}`}
         >
             {children}
         </button>

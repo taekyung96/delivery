@@ -58,7 +58,7 @@
     "lastLoginAt": "…",
     "store": {
         "storeName": "바삭치킨 역삼점",
-        "categoryCode": "CHICKEN",
+        "categoryCodes": ["CHICKEN"],
         "open": true,
         "minOrderAmount": 15000,
         "deliveryFee": 3000

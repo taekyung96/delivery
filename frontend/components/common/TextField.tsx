@@ -1,6 +1,6 @@
 import { useId, type InputHTMLAttributes } from "react";
 
-/** TextField·SelectField·AmountField가 함께 쓰는 입력창 모양(높이 52px, 테두리·모서리). */
+/** TextField·AmountField가 함께 쓰는 입력창 모양(높이 52px, 테두리·모서리). */
 export const FIELD_CLASS =
     "h-13 rounded-md border bg-white px-4 text-body text-text-primary placeholder:text-text-placeholder focus:border-primary";
 

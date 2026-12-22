@@ -31,6 +31,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -81,6 +82,8 @@ class OrderOwnerApiIntegrationTest {
                     + "(SELECT order_id FROM tb_order WHERE store_id IN (" + myStores + "))", userId);
             jdbcTemplate.update("DELETE FROM tb_order WHERE store_id IN (" + myStores + ")", userId);
             jdbcTemplate.update("DELETE FROM tb_menu WHERE store_id IN (" + myStores + ")", userId);
+            jdbcTemplate.update("DELETE FROM tb_store_category WHERE store_id IN "
+                    + "(SELECT store_id FROM tb_store WHERE owner_user_id = ?)", userId);
             jdbcTemplate.update("DELETE FROM tb_store WHERE owner_user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_idempotency_key WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_social_account WHERE user_id = ?", userId);
@@ -98,7 +101,7 @@ class OrderOwnerApiIntegrationTest {
 
     private Long createOwnerWithStore() {
         Long ownerId = createOwner();
-        storeService.saveMyStore(ownerId, new StoreSaveRequestVo("가게", "CHICKEN", 0L, 3000L));
+        storeService.saveMyStore(ownerId, new StoreSaveRequestVo("가게", Set.of("CHICKEN"), 0L, 3000L));
         return ownerId;
     }
 

@@ -42,7 +42,7 @@ export interface OwnerListResult {
  */
 export interface OwnerStoreSummary {
     storeName: string;
-    categoryCode: string;
+    categoryCodes: string[];
     open: boolean;
     minOrderAmount: number;
     deliveryFee: number;

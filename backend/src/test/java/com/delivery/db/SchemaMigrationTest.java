@@ -49,7 +49,7 @@ class SchemaMigrationTest {
                 "tb_code_group", "tb_code",
                 "tb_store", "tb_menu", "tb_idempotency_key",
                 "tb_order", "tb_order_item", "tb_payment",
-                "tb_shedlock");
+                "tb_shedlock", "tb_store_category");
         // 라이브러리 소유 flyway_schema_history를 뺀 앱 테이블은 전부 tb_ 접두어를 쓴다 (N1)
         assertThat(tables).allMatch(name -> name.startsWith("tb_"));
     }
@@ -112,8 +112,8 @@ class SchemaMigrationTest {
         Long customerId = jdbcTemplate.queryForObject(
                 "INSERT INTO tb_user (user_name, user_role) VALUES ('손님', 'CUSTOMER') RETURNING user_id", Long.class);
         Long storeId = jdbcTemplate.queryForObject("""
-                INSERT INTO tb_store (owner_user_id, store_name, category_code, min_order_amount, delivery_fee)
-                VALUES (?, '테스트 가게', 'KOREAN', 10000, 3000) RETURNING store_id
+                INSERT INTO tb_store (owner_user_id, store_name, min_order_amount, delivery_fee)
+                VALUES (?, '테스트 가게', 10000, 3000) RETURNING store_id
                 """, Long.class, ownerId);
 
         assertThatThrownBy(() -> jdbcTemplate.update("""
@@ -165,8 +165,8 @@ class SchemaMigrationTest {
                 "INSERT INTO tb_user (user_name, user_role) VALUES ('사장님', 'OWNER') RETURNING user_id", Long.class);
 
         assertThatThrownBy(() -> jdbcTemplate.update("""
-                INSERT INTO tb_store (owner_user_id, store_name, category_code, open_yn)
-                VALUES (?, '테스트 가게', 'KOREAN', 'X')
+                INSERT INTO tb_store (owner_user_id, store_name, open_yn)
+                VALUES (?, '테스트 가게', 'X')
                 """, ownerId))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("tb_store_open_yn_ck");
@@ -215,13 +215,13 @@ class SchemaMigrationTest {
         Long ownerId = jdbcTemplate.queryForObject(
                 "INSERT INTO tb_user (user_name, user_role) VALUES ('사장님', 'OWNER') RETURNING user_id", Long.class);
         jdbcTemplate.update("""
-                INSERT INTO tb_store (owner_user_id, store_name, category_code)
-                VALUES (?, '1번 가게', 'KOREAN')
+                INSERT INTO tb_store (owner_user_id, store_name)
+                VALUES (?, '1번 가게')
                 """, ownerId);
 
         assertThatThrownBy(() -> jdbcTemplate.update("""
-                INSERT INTO tb_store (owner_user_id, store_name, category_code)
-                VALUES (?, '2번 가게', 'CHICKEN')
+                INSERT INTO tb_store (owner_user_id, store_name)
+                VALUES (?, '2번 가게')
                 """, ownerId))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("tb_store_owner_user_id_uk");

@@ -8,12 +8,12 @@
 | --- | --- | --- | --- |
 | `GET /api/codes/{groupCode}` | 모두 | — | `[{ code, codeName }]` — 사용 중인 코드만, 정렬 순서대로 |
 | `GET /api/owner/store` | `OWNER` | — | `StoreDetail` 또는 `null`(아직 가게 없음) |
-| `PUT /api/owner/store` | `OWNER` | `{ storeName, categoryCode, minOrderAmount, deliveryFee }` | `StoreDetail` — 없으면 생성, 있으면 수정 |
+| `PUT /api/owner/store` | `OWNER` | `{ storeName, categoryCodes, minOrderAmount, deliveryFee }` | `StoreDetail` — 없으면 생성, 있으면 수정 |
 | `PATCH /api/owner/store/open` | `OWNER` | `{ open }` | `StoreDetail` |
 | `PUT /api/owner/store/image` | `OWNER` | multipart `file` | `StoreDetail` |
 | `GET /api/files/{attachFileId}` | 모두 | — | 이미지 바이트 (`Cache-Control: public, max-age=31536000, immutable`) |
 
-- `StoreDetail` = `{ storeId, storeName, categoryCode, minOrderAmount, deliveryFee, open, imageUrl }`. `imageUrl`은 `/api/files/{id}` 또는 `null`.
+- `StoreDetail` = `{ storeId, storeName, categoryCodes, minOrderAmount, deliveryFee, open, imageUrl }`. `imageUrl`은 `/api/files/{id}` 또는 `null`. `categoryCodes`는 문자열 배열이고, 화면 표시 순서는 코드 목록 API 순서를 따른다.
 - 가게는 로그인한 사장님 기준으로만 찾는다(경로에 storeId 없음). 사장님 1명당 가게 1개(`tb_store.owner_user_id` UK, V7).
 - 영업 상태와 사진은 저장 버튼과 별개로 즉시 반영된다.
 
@@ -22,7 +22,7 @@
 | 항목 | 규칙 | 실패 |
 | --- | --- | --- |
 | 가게 이름 | 앞뒤 공백 제거 후 1~50자 | `INVALID_INPUT` |
-| 가게 분류 | `STORE_CATEGORY`의 사용 중인 코드 | `INVALID_INPUT` |
+| 가게 분류 | 1~3개, 모두 `STORE_CATEGORY`의 사용 중인 코드 (ADR 0024) | `INVALID_INPUT` |
 | 최소 주문 금액 | 0 ~ 1,000,000원 | `INVALID_INPUT` |
 | 배달팁 | 0 ~ 100,000원 | `INVALID_INPUT` |
 | 가게 없이 영업 상태·사진 변경 | — | `STORE_NOT_FOUND` (404) |

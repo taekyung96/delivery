@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,6 +61,8 @@ class IdempotencyIntegrationTest {
         for (Long userId : createdUserIds) {
             jdbcTemplate.update("DELETE FROM tb_idempotency_key WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_menu WHERE store_id IN (SELECT store_id FROM tb_store WHERE owner_user_id = ?)", userId);
+            jdbcTemplate.update("DELETE FROM tb_store_category WHERE store_id IN "
+                    + "(SELECT store_id FROM tb_store WHERE owner_user_id = ?)", userId);
             jdbcTemplate.update("DELETE FROM tb_store WHERE owner_user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
@@ -71,7 +74,7 @@ class IdempotencyIntegrationTest {
         Long userId = userService.createOwnerWithPassword("idem-" + UUID.randomUUID() + "@test.com", "OwnerPass1!", "사장님")
                 .userId();
         createdUserIds.add(userId);
-        storeService.saveMyStore(userId, new StoreSaveRequestVo("가게", "CHICKEN", 0L, 0L));
+        storeService.saveMyStore(userId, new StoreSaveRequestVo("가게", Set.of("CHICKEN"), 0L, 0L));
         return new Cookie("ACCESS_TOKEN", jwtProvider.createAccessToken(userId, UserRole.OWNER, false));
     }
 

@@ -33,6 +33,7 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -98,6 +99,8 @@ class MenuOwnerApiIntegrationTest {
             for (Long groupId : groupIds) {
                 jdbcTemplate.update("DELETE FROM tb_attach_file WHERE attach_file_group_id = ?", groupId);
             }
+            jdbcTemplate.update("DELETE FROM tb_store_category WHERE store_id IN "
+                    + "(SELECT store_id FROM tb_store WHERE owner_user_id = ?)", userId);
             jdbcTemplate.update("DELETE FROM tb_store WHERE owner_user_id = ?", userId);
             for (Long groupId : groupIds) {
                 jdbcTemplate.update("DELETE FROM tb_attach_file_group WHERE attach_file_group_id = ?", groupId);
@@ -119,7 +122,7 @@ class MenuOwnerApiIntegrationTest {
     /** 사장님 가게를 바로 만들어 둔다(서비스 직접 호출 — API 호출로 매번 만들면 테스트가 느려진다). */
     private void createStoreFor(Long ownerUserId) {
         storeService.saveMyStore(ownerUserId,
-                new StoreSaveRequestVo("가게", "CHICKEN", 0L, 0L));
+                new StoreSaveRequestVo("가게", Set.of("CHICKEN"), 0L, 0L));
     }
 
     private Cookie loginOwner(Long userId) {

@@ -6,7 +6,6 @@ import { AmountField } from "@/components/common/AmountField";
 import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
 import { PictureFrame } from "@/components/common/PictureFrame";
-import { SelectField } from "@/components/common/SelectField";
 import { PageLoading } from "@/components/common/PageLoading";
 import { Spinner } from "@/components/common/Spinner";
 import { Switch } from "@/components/common/Switch";
@@ -19,6 +18,7 @@ import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCodes } from "@/hooks/useCodes";
 import { messageOf } from "@/lib/api/client";
 import { saveMyStore, uploadStoreImage } from "@/lib/api/store";
+import { StoreCategoryField } from "./StoreCategoryField";
 
 /** 서버 검증과 같은 범위 (D9). 클라이언트에서 먼저 걸러 불필요한 요청을 줄인다. */
 const MIN_ORDER_AMOUNT_MAX = 1_000_000;
@@ -28,7 +28,7 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 interface FieldErrors {
     storeName?: string;
-    categoryCode?: string;
+    categoryCodes?: string;
     minOrderAmount?: string;
     deliveryFee?: string;
 }
@@ -39,7 +39,7 @@ interface FieldErrors {
  */
 function validate(
     storeName: string,
-    categoryCode: string,
+    categoryCodes: string[],
     minOrderAmount: number | null,
     deliveryFee: number | null,
 ): FieldErrors {
@@ -48,8 +48,8 @@ function validate(
     if (trimmedName.length < 1 || trimmedName.length > 50) {
         errors.storeName = "가게 이름은 1~50자로 입력해 주세요";
     }
-    if (!categoryCode) {
-        errors.categoryCode = "가게 분류를 선택해 주세요";
+    if (categoryCodes.length === 0) {
+        errors.categoryCodes = "가게 분류를 선택해 주세요";
     }
     if (
         minOrderAmount === null ||
@@ -105,7 +105,7 @@ export function StoreForm() {
     } = useOwnerStore();
 
     const [storeName, setStoreName] = useState("");
-    const [categoryCode, setCategoryCode] = useState("");
+    const [pickedCodes, setPickedCodes] = useState<string[]>([]);
     const [minOrderAmount, setMinOrderAmount] = useState<number | null>(null);
     const [deliveryFee, setDeliveryFee] = useState<number | null>(null);
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -121,15 +121,21 @@ export function StoreForm() {
     if (!loading && store && store.storeId !== filledStoreId) {
         setFilledStoreId(store.storeId);
         setStoreName(store.storeName);
-        setCategoryCode(store.categoryCode);
+        setPickedCodes(store.categoryCodes);
         setMinOrderAmount(store.minOrderAmount);
         setDeliveryFee(store.deliveryFee);
     }
 
+    // 사용이 중지된 분류는 칩으로 보이지 않으므로 고른 목록에서 뺀다
+    const categoryCodes =
+        codes.length === 0
+            ? pickedCodes
+            : pickedCodes.filter((code) => codes.some((c) => c.code === code));
+
     async function handleSave() {
         const errors = validate(
             storeName,
-            categoryCode,
+            categoryCodes,
             minOrderAmount,
             deliveryFee,
         );
@@ -141,7 +147,7 @@ export function StoreForm() {
             const result = await saveAction.run(() =>
                 saveMyStore({
                     storeName: storeName.trim(),
-                    categoryCode,
+                    categoryCodes,
                     minOrderAmount: minOrderAmount as number,
                     deliveryFee: deliveryFee as number,
                 }),
@@ -152,7 +158,7 @@ export function StoreForm() {
             setStore(result);
             setFilledStoreId(result.storeId);
             setStoreName(result.storeName);
-            setCategoryCode(result.categoryCode);
+            setPickedCodes(result.categoryCodes);
             setMinOrderAmount(result.minOrderAmount);
             setDeliveryFee(result.deliveryFee);
             showToast({ variant: "success", message: "저장했어요" });
@@ -264,23 +270,12 @@ export function StoreForm() {
                                     error={fieldErrors.storeName}
                                     maxLength={50}
                                 />
-                                <SelectField
-                                    id="store-category"
-                                    label="가게 분류"
-                                    value={categoryCode}
-                                    onChange={(event) =>
-                                        setCategoryCode(event.target.value)
-                                    }
-                                    options={codes.map((item) => ({
-                                        value: item.code,
-                                        label: item.codeName,
-                                    }))}
-                                    placeholder={
-                                        codesLoading
-                                            ? "불러오는 중"
-                                            : "선택해 주세요"
-                                    }
-                                    error={fieldErrors.categoryCode}
+                                <StoreCategoryField
+                                    codes={codes}
+                                    loading={codesLoading}
+                                    value={categoryCodes}
+                                    onChange={setPickedCodes}
+                                    error={fieldErrors.categoryCodes}
                                 />
                             </SectionCard>
                         </div>

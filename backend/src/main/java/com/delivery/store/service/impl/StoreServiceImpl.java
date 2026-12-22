@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * 사장님 가게 조회·저장·영업 상태·대표 사진 구현.
@@ -44,22 +45,22 @@ public class StoreServiceImpl implements StoreService {
     @Transactional
     public StoreDetailResponseVo saveMyStore(Long ownerUserId, StoreSaveRequestVo request) {
         String storeName = validateStoreName(request.storeName());
-        validateCategory(request.categoryCode());
+        validateCategories(request.categoryCodes());
 
         StoreEntity store;
-        Optional<StoreEntity> existing = storeRepository.findByOwnerUserId(ownerUserId);
+        Optional<StoreEntity> existing = storeRepository.findWithLockByOwnerUserId(ownerUserId);
         if (existing.isPresent()) {
             store = existing.get();
-            store.updateInfo(storeName, request.categoryCode(), request.minOrderAmount(), request.deliveryFee());
+            store.updateInfo(storeName, request.categoryCodes(), request.minOrderAmount(), request.deliveryFee());
         } else {
             try {
-                store = storeCreateExecutor.tryCreate(ownerUserId, storeName, request.categoryCode(),
+                store = storeCreateExecutor.tryCreate(ownerUserId, storeName, request.categoryCodes(),
                         request.minOrderAmount(), request.deliveryFee());
             } catch (DataIntegrityViolationException e) {
                 // 동시 저장 경합(D2, owner_user_id UK) — 먼저 생성된 가게를 찾아 수정으로 처리한다.
                 // tryCreate는 별도 트랜잭션(REQUIRES_NEW)이라 실패해도 지금 트랜잭션은 영향받지 않는다
-                store = storeRepository.findByOwnerUserId(ownerUserId).orElseThrow(() -> e);
-                store.updateInfo(storeName, request.categoryCode(), request.minOrderAmount(), request.deliveryFee());
+                store = storeRepository.findWithLockByOwnerUserId(ownerUserId).orElseThrow(() -> e);
+                store.updateInfo(storeName, request.categoryCodes(), request.minOrderAmount(), request.deliveryFee());
             }
         }
         return toResponse(store);
@@ -114,9 +115,9 @@ public class StoreServiceImpl implements StoreService {
         return trimmed;
     }
 
-    /** 가게 분류가 STORE_CATEGORY의 사용 중인 코드인지 확인한다 (D8). */
-    private void validateCategory(String categoryCode) {
-        if (!codeService.isActiveCode(STORE_CATEGORY_GROUP, categoryCode)) {
+    /** 고른 가게 분류가 모두 STORE_CATEGORY의 사용 중인 코드인지 확인한다 (D8). */
+    private void validateCategories(Set<String> categoryCodes) {
+        if (!categoryCodes.stream().allMatch(code -> codeService.isActiveCode(STORE_CATEGORY_GROUP, code))) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "가게 분류를 다시 선택해 주세요");
         }
     }

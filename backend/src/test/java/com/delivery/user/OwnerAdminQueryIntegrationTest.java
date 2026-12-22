@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,6 +61,8 @@ class OwnerAdminQueryIntegrationTest {
     @AfterEach
     void cleanUp() {
         for (Long userId : createdUserIds) {
+            jdbcTemplate.update("DELETE FROM tb_store_category WHERE store_id IN "
+                    + "(SELECT store_id FROM tb_store WHERE owner_user_id = ?)", userId);
             jdbcTemplate.update("DELETE FROM tb_store WHERE owner_user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user_login_history WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", userId);
@@ -215,14 +218,14 @@ class OwnerAdminQueryIntegrationTest {
     void getOwnerDetail_withStore_includesStoreSummary() throws Exception {
         String email = emailFor("withstore");
         Long ownerId = createActiveOwner(tag() + "-가게있음", email);
-        storeService.saveMyStore(ownerId, new StoreSaveRequestVo("바삭치킨", "CHICKEN", 10_000L, 3_000L));
+        storeService.saveMyStore(ownerId, new StoreSaveRequestVo("바삭치킨", Set.of("CHICKEN"), 10_000L, 3_000L));
         Cookie admin = adminCookie();
 
         mockMvc.perform(get("/api/admin/owners/" + ownerId).cookie(admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.userEmail").value(email))
                 .andExpect(jsonPath("$.data.store.storeName").value("바삭치킨"))
-                .andExpect(jsonPath("$.data.store.categoryCode").value("CHICKEN"))
+                .andExpect(jsonPath("$.data.store.categoryCodes[0]").value("CHICKEN"))
                 .andExpect(jsonPath("$.data.store.minOrderAmount").value(10000))
                 .andExpect(jsonPath("$.data.store.deliveryFee").value(3000));
     }
