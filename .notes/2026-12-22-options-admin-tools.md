@@ -13,7 +13,7 @@
 | 2 | 시스템 설정 테이블 + 작업 기록 | V19 | 0031 |
 | 3 | 공지·이벤트 | V20 | 0032 |
 | 4 | 운영자 2차 인증(처음에는 꺼짐) | V21 | 0033 |
-| 5 | 공지 첨부파일 | V22 | 0034 |
+| 5 | 공지 첨부파일 + 읽음 표시 | V22 | 0034 |
 | 6 | 운영자 자동 로그아웃 + 비밀번호 90일 안내 | V23 | 0035 |
 
 파트마다 백엔드 → 프론트 → 문서 → 검증 순서로 끝낸 뒤 다음으로 간다. 앞 파트의 코드를 뒤 파트가 쓴다.
@@ -217,9 +217,9 @@ cd frontend && npm run lint && npm run build
 
 ---
 
-## 파트 5. 공지 첨부파일
+## 파트 5. 공지 첨부파일 · 읽음 표시
 
-2026-12-22 사용자 승인. 시안은 `.playwright-mcp/mock-nfile/`: `AdminNoticeEditFiles`, `AdminNoticeEditFilesError`, `OwnerNoticeFiles`, `OwnerNoticeListFiles`(1280), `AdminMobileNoticeEditFiles`, `OwnerMobileNoticeFiles`, `OwnerMobileNoticeListFiles`(390). 파트 4가 끝난 코드 위에서 만든다.
+2026-12-22 사용자 승인. 시안은 `.playwright-mcp/mock-nfile/`: `AdminNoticeEditFiles`, `AdminNoticeEditFilesError`, `OwnerNoticeFiles`, `OwnerNoticeListFiles`(1280), `AdminMobileNoticeEditFiles`, `OwnerMobileNoticeFiles`, `OwnerMobileNoticeListFiles`(390). 읽음 표시 시안은 `.playwright-mcp/mock-nread/`: `OwnerNoticeListUnread`, `OwnerHomeNoticeUnread`(1280), `OwnerMobileNoticeListUnread`(390). 파트 4가 끝난 코드 위에서 만든다.
 
 ### 규칙
 
@@ -234,10 +234,21 @@ cd frontend && npm run lint && npm run build
 | F7 | 로그인 없이 열리는 `/api/files/{id}`로는 첨부파일을 **절대** 받을 수 없다 |
 | F8 | 사장님 목록에서 첨부가 있는 공지는 날짜 옆에 클립을 보여 준다 |
 
+| # | 읽음 표시 규칙 |
+| - | -------------- |
+| R1 | 안 읽음 = 제목 앞 파란 점 + 굵은 제목. 읽음 = 점 없음 + 보통 굵기의 회색 제목 |
+| R2 | 내용이 화면에 보이면 읽음이다. 목록에서 열었을 때(PC에서 처음 저절로 열린 공지 포함)와 홈 공지 모달에서 보인 장이 같다. 모달에서 넘겨 보지 않은 장은 안 읽음으로 남는다 |
+| R3 | 읽음은 계정에 저장한다. 기기가 달라도 같다 |
+| R4 | 왼쪽 메뉴 "공지·이벤트" 옆에 안 읽은 수. 0이면 숨긴다. 접힌 메뉴·모바일 서랍도 주문 접수 숫자와 같은 모양 |
+| R5 | 끝난 공지는 안 읽음으로 세지도, 점을 찍지도 않는다. 예정·삭제·손님용 공지도 세지 않는다 |
+| R6 | 운영자가 내용을 고쳐도 읽음은 그대로다. "오늘 하루 보지 않기"와 모달을 띄우는 기준은 바꾸지 않는다 |
+| R7 | "모두 읽음으로 표시"는 안 읽은 공지가 있을 때만 보인다 |
+
 ### V22
 
 - `tb_attach_file_group`에 `public_yn char(1) NOT NULL DEFAULT 'Y'`(Y·N CHECK) — 로그인 없이 볼 수 있는 묶음인지. 지금까지의 사진 묶음은 `Y`, 공지 첨부 묶음은 `N`.
 - `tb_notice`에 `attach_file_group_id bigint NULL` + FK. `COMMENT ON` 필수.
+- `tb_notice_read`: `notice_id`·`user_id`(함께 PK, 각각 FK), `read_at timestamptz NOT NULL DEFAULT now()`. 쌓기만 하는 이력이라 `updated_at`은 두지 않고 `schema.md`의 예외 목록에 더한다. `user_id` 인덱스.
 
 ### 백엔드
 
@@ -253,10 +264,11 @@ cd frontend && npm run lint && npm run build
 - API: `POST /api/admin/notices/{id}/files`(한 번에 1개, `@Idempotent`가 파일 요청에도 맞는지 확인하고 안 맞으면 붙이지 않는다), `DELETE /api/admin/notices/{id}/files/{fileId}`, `GET /api/admin/notices/{id}/files/{fileId}`, `GET /api/owner/notices/{id}/files/{fileId}`.
 - 내려받기 응답: `Content-Disposition: attachment`(UTF-8 이름), `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`. `ExcelDownload`와 겹치면 `global`의 공용 하나로 합친다.
 - 운영자 상세·사장님 목록·모달 응답에 `files: [{attachFileId, fileName, fileSize}]`. 목록은 공지마다 조회하지 않고 한 번에 읽는다.
+- 읽음: 사장님 목록·모달 응답에 `unread`(시작됐고 끝나지 않았고 읽은 기록이 없음). `GET /api/owner/notices/unread-count`, `PUT /api/owner/notices/{id}/read`, `PUT /api/owner/notices/read-all`. 읽음 저장은 두 번 와도 오류 없이 한 줄이어야 한다(`ON CONFLICT DO NOTHING`). 사장님이 볼 수 없는 공지는 404. "볼 수 있는 공지" 조건은 목록·내려받기·읽음이 한 곳을 같이 쓴다. 안 읽은 수는 DB에서 센다. 작업 기록은 남기지 않는다.
 - 작업 기록: 추가·빼기를 남기되 **파일 이름은 적지 않는다**(원본 이름은 암호화 대상, ADR 0010). 파일 이름을 로그에도 남기지 않는다.
 - ADR 0034: 공개 사진과 비공개 첨부를 묶음 단위로 나누는 이유, 허용 형식, 바이러스 검사를 하지 않는 위험(올리는 사람이 운영자뿐이고 내려받기만 허용).
 
-테스트: 공개 주소로 첨부 요청 404(jpg 첨부도), 기존 사진은 그대로 열림, 예정·삭제·손님용 공지 파일을 사장님이 요청하면 404, 다른 공지의 파일 ID를 섞으면 404, 비로그인 401·사장님이 운영자 주소 403, 형식별 통과와 이름만 바꾼 exe·zip·xls→hwp·매크로 xlsx→거절, 6번째 거절과 **동시 추가 때 5개 유지**, 10MB 초과, 사진·엑셀 5MB 유지, 한글 이름 헤더, 뺀 파일 404, 첨부 뒤에도 편집 중인 화면의 저장이 충돌하지 않음.
+테스트: 공개 주소로 첨부 요청 404(jpg 첨부도), 기존 사진은 그대로 열림, 예정·삭제·손님용 공지 파일을 사장님이 요청하면 404, 다른 공지의 파일 ID를 섞으면 404, 비로그인 401·사장님이 운영자 주소 403, 형식별 통과와 이름만 바꾼 exe·zip·xls→hwp·매크로 xlsx→거절, 6번째 거절과 **동시 추가 때 5개 유지**, 10MB 초과, 사진·엑셀 5MB 유지, 한글 이름 헤더, 뺀 파일 404, 첨부 뒤에도 편집 중인 화면의 저장이 충돌하지 않음. 읽음: 같은 공지를 두 번·동시에 읽어도 한 줄, 다른 사장님의 읽음과 섞이지 않음, 끝난·예정·삭제·손님용 공지는 세지 않음, 볼 수 없는 공지 읽음 404, 모두 읽음 뒤 0, 내용 수정 뒤에도 읽음 유지.
 
 ### 프론트
 
@@ -264,7 +276,9 @@ cd frontend && npm run lint && npm run build
 - 고를 때 확장자·크기·개수를 먼저 검사한다(서버가 최종 판단). 고르거나 뺀 것도 `useUnsavedGuard` 대상이다. 같은 파일을 뺐다가 다시 고를 수 있게 input 값을 비운다.
 - 파일 줄은 공용 컴포넌트 하나로 만들어 편집(빼기)·보기(내려받기)에 함께 쓴다. 긴 이름은 말줄임, 버튼의 읽어 주는 이름에 파일 이름을 넣는다. 오류는 `role="alert"`.
 - 내려받기는 토큰 재발급을 거치도록 `client.ts`로 받아 `downloadBlob`을 쓴다. 처리 중 잠금, 실패하면 토스트. 운영자 미리보기의 파일 줄은 눌리지 않는다.
-- 캡처는 `.playwright-mcp/impl-nfile/`. `docs/design/screens.md`에 시안 7장을 더한다.
+- 읽음 저장은 화면을 막지 않는다. 먼저 화면의 점과 숫자를 바꾸고 뒤에서 저장하며, 실패하면 조용히 두고 다음에 불러올 때 서버 값으로 맞춘다. 창이 떠 있을 때 다시 그려져도 같은 공지를 여러 번 보내지 않는다.
+- 안 읽은 수는 주문 접수 숫자가 쓰는 방식을 먼저 보고 맞춘다. 들어올 때·창으로 돌아올 때 다시 읽고, 읽은 뒤 바로 줄인다. 계속 반복해서 묻지 않는다. 숫자의 읽어 주는 이름은 "안 읽은 공지 N개", 점은 "안 읽음".
+- 캡처는 `.playwright-mcp/impl-nfile/`. `docs/design/screens.md`에 첨부 시안 7장과 읽음 시안 3장을 더한다.
 
 ---
 
