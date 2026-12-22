@@ -96,6 +96,12 @@ export function OrderBoard() {
         defaultCookMinutes: board?.defaultCookMinutes ?? 30,
         onChanged: applyChange,
         onStale: () => void reload(),
+        onFinished: (id) => {
+            // 처리하는 사이 다른 주문을 열었으면 그 패널은 그대로 둔다
+            if (window.location.search === `?orderId=${id}`) {
+                closeDetail();
+            }
+        },
     });
 
     const testAction = useAsyncAction();

@@ -22,6 +22,8 @@ interface UseOrderActionsOptions {
     onChanged: (order: OrderDetail) => void;
     /** 그사이 다른 곳에서 처리된 주문이면 다시 조회한다. */
     onStale: () => void;
+    /** 거절·조리 완료로 주문이 끝났다. 열려 있던 상세를 닫는다. */
+    onFinished: (orderId: number) => void;
 }
 
 /**
@@ -31,6 +33,7 @@ export function useOrderActions({
     defaultCookMinutes,
     onChanged,
     onStale,
+    onFinished,
 }: UseOrderActionsOptions) {
     const { showToast } = useToast();
     const { run } = useAsyncAction();
@@ -71,6 +74,7 @@ export function useOrderActions({
                         await completeOrder(order.orderId),
                         "조리 완료 처리했어요",
                     );
+                    onFinished(order.orderId);
                 } catch (err) {
                     fail(err);
                 } finally {
@@ -95,7 +99,10 @@ export function useOrderActions({
                 <RejectDialog
                     order={target.order}
                     onClose={() => setTarget(null)}
-                    onRejected={(order) => succeed(order, "주문을 거절했어요")}
+                    onRejected={(order) => {
+                        succeed(order, "주문을 거절했어요");
+                        onFinished(order.orderId);
+                    }}
                     onFail={fail}
                 />
             )}

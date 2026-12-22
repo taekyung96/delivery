@@ -1,6 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo } from "react";
 import { NoticeBox } from "@/components/common/NoticeBox";
 import { OrderDetailContent } from "@/components/common/OrderDetailContent";
@@ -22,6 +22,7 @@ const FALLBACK_COOK_MINUTES = 30;
 
 /** 모바일 주문 상세. 768px 이상이면 온 화면(보드·지난 주문)의 옆 패널로 보낸다. */
 export function MobileOrderDetail({ orderId }: { orderId: number }) {
+    const router = useRouter();
     // 지난 주문에서 왔으면 ?from=history가 붙어 있다
     const originPath =
         useSearchParams().get("from") === "history"
@@ -46,6 +47,12 @@ export function MobileOrderDetail({ orderId }: { orderId: number }) {
         defaultCookMinutes: board?.defaultCookMinutes ?? FALLBACK_COOK_MINUTES,
         onChanged: applyChange,
         onStale: () => void reload(),
+        onFinished: (id) => {
+            // 처리하는 사이 다른 화면으로 갔으면 옮기지 않는다
+            if (window.location.pathname === `/owner/orders/${id}`) {
+                router.replace(originPath);
+            }
+        },
     });
 
     const hasFooter = order?.status === "PAID" || order?.status === "COOKING";
