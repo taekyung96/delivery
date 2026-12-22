@@ -35,9 +35,9 @@
     --color-kakao-text: rgb(0 0 0 / 0.85);
     --color-naver: #03c75a;
 
+    /* Pretendard(가변 글꼴)를 먼저 쓰고, 그 글꼴에 없는 글자만 Noto Sans KR·system-ui로 대체한다 (F1) */
     --font-sans:
-        var(--font-noto-sans-kr), "Pretendard", "Noto Sans KR", system-ui,
-        sans-serif;
+        var(--font-pretendard), var(--font-noto-sans-kr), system-ui, sans-serif;
 
     --radius-sm: 8px;
     --radius-md: 12px;
@@ -85,4 +85,43 @@ body {
 
 .scrollbar-none::-webkit-scrollbar {
     display: none;
+}
+
+/* 스켈레톤(Skeleton)의 흐르는 빛 효과 (F3). 움직임 줄이기 설정이면 멈춘다. */
+@keyframes skeleton-shimmer {
+    0% {
+        background-position: 100% 0;
+    }
+    100% {
+        background-position: 0 0;
+    }
+}
+
+.skeleton-shimmer {
+    background-image: linear-gradient(
+        90deg,
+        var(--color-bg-muted) 25%,
+        var(--color-border-default) 37%,
+        var(--color-bg-muted) 63%
+    );
+    background-size: 400% 100%;
+    animation: skeleton-shimmer 1.4s ease infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skeleton-shimmer {
+        animation: none;
+    }
+}
+
+/* 토스트(Toast) 등장 효과 (F2). motion-safe: 접두사가 움직임 줄이기 설정이면 이 애니메이션 자체를 끈다. */
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }

@@ -1,6 +1,11 @@
 "use client";
 
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import {
+    useOptimistic,
+    useState,
+    type ChangeEvent,
+    type FormEvent,
+} from "react";
 import { AmountField } from "@/components/common/AmountField";
 import { PictureFrame } from "@/components/common/PictureFrame";
 import { Spinner } from "@/components/common/Spinner";
@@ -8,6 +13,7 @@ import { Switch } from "@/components/common/Switch";
 import { TextAreaField } from "@/components/common/TextAreaField";
 import { TextField } from "@/components/common/TextField";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
+import { useOptimisticToggle } from "@/hooks/useOptimisticToggle";
 import { ApiError } from "@/lib/api/client";
 import { changeMenuSoldOut, uploadMenuImage } from "@/lib/api/menu";
 import type { MenuItem, MenuSaveRequest } from "@/types/menu";
@@ -56,7 +62,6 @@ interface MenuEditFormProps {
     menu: MenuItem | null;
     /** 저장 요청 처리 중 — 입력을 잠근다(부모의 useAsyncAction에서 받는다). */
     savePending: boolean;
-    saveError?: string | null;
     /** 유효성 통과 후 저장 요청(추가·수정 공통). 실제 API 호출·오류 처리는 부모가 맡는다. */
     onSubmit: (request: MenuSaveRequest) => void;
     /** 사진 업로드·품절 전환이 성공하면 최신 메뉴 값을 부모(목록)에 알린다. */
@@ -73,7 +78,6 @@ export function MenuEditForm({
     formId,
     menu,
     savePending,
-    saveError,
     onSubmit,
     onMenuChanged,
 }: MenuEditFormProps) {
@@ -87,9 +91,13 @@ export function MenuEditForm({
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
     const photoAction = useAsyncAction();
+    const toggle = useOptimisticToggle();
     const [photoError, setPhotoError] = useState<string | null>(null);
-    const soldOutAction = useAsyncAction();
-    const [soldOutError, setSoldOutError] = useState<string | null>(null);
+    // 품절 스위치는 누르는 즉시 바뀐 값을 보여준다(옵티미스틱, F5). 실패하면 menu가 그대로라 자동으로 되돌아간다
+    const [optimisticMenu, setOptimisticSoldOut] = useOptimistic(
+        menu,
+        (state, soldOut: boolean) => (state ? { ...state, soldOut } : state),
+    );
 
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -134,17 +142,14 @@ export function MenuEditForm({
         if (!menu) {
             return;
         }
-        setSoldOutError(null);
-        soldOutAction
-            .run(() => changeMenuSoldOut(menu.menuId, nextSoldOut))
-            .then((result) => {
-                if (result) {
-                    onMenuChanged(result);
-                }
-            })
-            .catch((err: unknown) =>
-                setSoldOutError(messageOf(err, "품절 상태를 바꾸지 못했어요")),
-            );
+        const menuId = menu.menuId;
+        toggle(
+            menuId,
+            () => setOptimisticSoldOut(nextSoldOut),
+            async () =>
+                onMenuChanged(await changeMenuSoldOut(menuId, nextSoldOut)),
+            "품절 상태를 바꾸지 못했어요",
+        );
     }
 
     const photoInputId = `${formId}-photo`;
@@ -221,23 +226,13 @@ export function MenuEditForm({
                     품절 처리
                 </span>
                 <Switch
-                    checked={menu?.soldOut ?? false}
+                    checked={optimisticMenu?.soldOut ?? false}
                     onChange={handleSoldOutToggle}
                     label="품절"
                     tone="danger"
-                    disabled={!menu || soldOutAction.pending}
+                    disabled={!menu}
                 />
             </div>
-            {soldOutError && (
-                <p role="alert" className="text-caption text-danger-text">
-                    {soldOutError}
-                </p>
-            )}
-            {saveError && (
-                <p role="alert" className="text-caption text-danger-text">
-                    {saveError}
-                </p>
-            )}
         </form>
     );
 }

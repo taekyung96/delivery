@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { Chip } from "@/components/common/Chip";
-import { PageLoading } from "@/components/common/PageLoading";
+import { Skeleton, SkeletonGroup } from "@/components/common/Skeleton";
 import { FIELD_CLASS } from "@/components/common/TextField";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
@@ -181,7 +181,29 @@ export function OwnersPage() {
                             {error}
                         </p>
                     )}
-                    {loading && <PageLoading message="불러오는 중이에요" />}
+                    {loading && (
+                        <SkeletonGroup
+                            label="사장님 목록을 불러오는 중이에요"
+                            className="flex flex-col gap-3"
+                        >
+                            {[0, 1, 2, 3, 4].map((row) => (
+                                <div
+                                    key={row}
+                                    className="flex items-center gap-3 rounded-xl border border-border-default p-4"
+                                >
+                                    <Skeleton
+                                        shape="circle"
+                                        className="size-10"
+                                    />
+                                    <div className="flex min-w-0 flex-1 flex-col gap-2">
+                                        <Skeleton className="h-4 w-1/3" />
+                                        <Skeleton className="h-3 w-1/2" />
+                                    </div>
+                                    <Skeleton className="h-6 w-20 rounded-md" />
+                                </div>
+                            ))}
+                        </SkeletonGroup>
+                    )}
                     {!loading && result && result.items.length === 0 && (
                         <p className="text-body-sm text-text-secondary">
                             조건에 맞는 사장님이 없어요.
@@ -203,7 +225,7 @@ export function OwnersPage() {
                             >
                                 이전
                             </Button>
-                            <span className="text-caption text-text-tertiary">
+                            <span className="text-caption text-text-tertiary tabular-nums">
                                 {result.page + 1} / {result.totalPages}
                             </span>
                             <Button

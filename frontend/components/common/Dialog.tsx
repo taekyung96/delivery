@@ -107,7 +107,7 @@ export function Dialog({
                 aria-modal="true"
                 aria-labelledby={titleId}
                 tabIndex={-1}
-                className="relative flex max-h-[90vh] w-full flex-col gap-4 overflow-y-auto rounded-t-3xl bg-white p-6 md:w-110 md:max-w-[calc(100%-32px)] md:rounded-2xl"
+                className="relative flex max-h-[90vh] w-full flex-col gap-4 overflow-y-auto rounded-t-3xl bg-white p-6 md:w-120 md:max-w-[calc(100%-32px)] md:rounded-3xl md:p-8"
             >
                 {/* 모바일 바텀시트 손잡이 */}
                 <div className="mx-auto -mt-2 h-1 w-10 shrink-0 rounded-full bg-border-strong md:hidden" />

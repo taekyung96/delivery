@@ -2,14 +2,17 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useOptimistic, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
-import { PageLoading } from "@/components/common/PageLoading";
+import { Skeleton, SkeletonGroup } from "@/components/common/Skeleton";
+import { useToast } from "@/components/common/Toast";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
+import { useOwnerStore } from "@/components/layout/OwnerStoreProvider";
 import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
+import { useOptimisticToggle } from "@/hooks/useOptimisticToggle";
 import { ApiError } from "@/lib/api/client";
 import {
     changeMenuSoldOut,
@@ -17,14 +20,30 @@ import {
     fetchMyMenus,
     updateMenu,
 } from "@/lib/api/menu";
-import { fetchMyStore } from "@/lib/api/store";
 import type { MenuItem, MenuSaveRequest } from "@/types/menu";
-import type { StoreDetail } from "@/types/store";
 import { DeleteMenuDialog } from "./DeleteMenuDialog";
 import { MenuEditForm } from "./MenuEditForm";
 import { MenuList } from "./MenuList";
 
 const FORM_ID = "owner-menu-panel-form";
+
+/** "메뉴 추가" 버튼의 + 아이콘 — 모바일 위쪽 바와 태블릿·PC 머리 줄 버튼이 같이 쓴다. */
+function PlusIcon({ size }: { size: number }) {
+    return (
+        <svg
+            width={size}
+            height={size}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            aria-hidden="true"
+        >
+            <path d="M12 5v14M5 12h14" />
+        </svg>
+    );
+}
 
 function messageOf(err: unknown, fallback: string): string {
     return err instanceof ApiError ? err.message : fallback;
@@ -41,83 +60,84 @@ export function MenuPageView() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const menuIdParam = searchParams.get("menuId");
+    const { showToast } = useToast();
 
-    const [store, setStore] = useState<StoreDetail | null>(null);
+    // 가게 정보는 사장님 화면 공용 상태에서 받는다 (O1 — 화면마다 따로 조회하지 않는다)
+    const { store, loading: storeLoading, error: storeError } = useOwnerStore();
+    const storeId = store?.storeId;
     const [menus, setMenus] = useState<MenuItem[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState<string | null>(null);
+    const [menusLoading, setMenusLoading] = useState(true);
+    const [menusError, setMenusError] = useState<string | null>(null);
+    // 가게가 없으면 메뉴를 부르지 않으므로 메뉴 로딩은 기다리지 않는다 (D10)
+    const loading = storeLoading || (storeId != null && menusLoading);
+    const loadError = storeError ?? menusError;
+    // 품절 스위치는 누르는 즉시 바뀐 값을 보여준다(옵티미스틱, F5). 실패하면 menus가 그대로라 자동으로 되돌아간다
+    const [optimisticMenus, setOptimisticSoldOut] = useOptimistic(
+        menus,
+        (state, change: { menuId: number; soldOut: boolean }) =>
+            state.map((m) =>
+                m.menuId === change.menuId
+                    ? { ...m, soldOut: change.soldOut }
+                    : m,
+            ),
+    );
 
-    // 가게가 있어야 메뉴를 가져올 수 있다 — 가게를 먼저 확인하고, 있을 때만 메뉴 목록을 이어서 불러온다 (D10)
+    // 가게가 있어야 메뉴를 가져올 수 있다 — 가게가 확인되면 메뉴 목록을 불러온다 (D10)
     useEffect(() => {
+        if (storeId == null) {
+            return undefined;
+        }
         let active = true;
-        fetchMyStore()
-            .then((storeResult) => {
-                if (!active) {
-                    return undefined;
+        fetchMyMenus()
+            .then((result) => {
+                if (active) {
+                    setMenus(result);
                 }
-                setStore(storeResult);
-                if (!storeResult) {
-                    return undefined;
-                }
-                return fetchMyMenus().then((result) => {
-                    if (active) {
-                        setMenus(result);
-                    }
-                });
             })
             .catch((err: unknown) => {
                 if (active) {
-                    setLoadError(
+                    setMenusError(
                         messageOf(err, "메뉴 정보를 불러오지 못했어요"),
                     );
                 }
             })
             .finally(() => {
                 if (active) {
-                    setLoading(false);
+                    setMenusLoading(false);
                 }
             });
         return () => {
             active = false;
         };
-    }, []);
+    }, [storeId]);
 
     const selectedMenu =
         menuIdParam && menuIdParam !== "new"
-            ? (menus.find((m) => String(m.menuId) === menuIdParam) ?? null)
+            ? (optimisticMenus.find((m) => String(m.menuId) === menuIdParam) ??
+              null)
             : null;
     const panelMode: "add" | "edit" | "none" =
         menuIdParam === "new" ? "add" : selectedMenu ? "edit" : "none";
 
     const [deleteOpen, setDeleteOpen] = useState(false);
     const saveAction = useAsyncAction();
-    const [saveError, setSaveError] = useState<string | null>(null);
+    const toggle = useOptimisticToggle();
 
-    const soldOutToggle = useAsyncAction();
-    const [togglingMenuId, setTogglingMenuId] = useState<number | null>(null);
-    const [soldOutError, setSoldOutError] = useState<string | null>(null);
-
-    async function handleSoldOutChange(menu: MenuItem, soldOut: boolean) {
-        setSoldOutError(null);
-        setTogglingMenuId(menu.menuId);
-        try {
-            const result = await soldOutToggle.run(() =>
-                changeMenuSoldOut(menu.menuId, soldOut),
-            );
-            if (result) {
+    function handleSoldOutChange(menu: MenuItem, soldOut: boolean) {
+        toggle(
+            menu.menuId,
+            () => setOptimisticSoldOut({ menuId: menu.menuId, soldOut }),
+            async () => {
+                const result = await changeMenuSoldOut(menu.menuId, soldOut);
                 setMenus((prev) =>
                     prev.map((m) => (m.menuId === result.menuId ? result : m)),
                 );
-            }
-        } catch (err) {
-            setSoldOutError(messageOf(err, "품절 상태를 바꾸지 못했어요"));
-        } finally {
-            setTogglingMenuId(null);
-        }
+            },
+            "품절 상태를 바꾸지 못했어요",
+        );
     }
 
     async function handleFormSubmit(request: MenuSaveRequest) {
-        setSaveError(null);
         try {
             const saved = await saveAction.run(() =>
                 panelMode === "add"
@@ -133,10 +153,14 @@ export function MenuPageView() {
                     ? prev.map((m) => (m.menuId === saved.menuId ? saved : m))
                     : [...prev, saved];
             });
+            showToast({ variant: "success", message: "메뉴를 저장했어요" });
             // 추가 직후에는 같은 패널을 그대로 수정 모드로 전환해 사진을 바로 올릴 수 있게 한다 (D4)
             router.replace(`/owner/menu?menuId=${saved.menuId}`);
         } catch (err) {
-            setSaveError(messageOf(err, "저장하지 못했어요"));
+            showToast({
+                variant: "error",
+                message: messageOf(err, "저장하지 못했어요"),
+            });
         }
     }
 
@@ -156,18 +180,7 @@ export function MenuPageView() {
                     onClick={() => router.push("/owner/menu/new")}
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-primary"
                 >
-                    <svg
-                        width="24"
-                        height="24"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.4"
-                        strokeLinecap="round"
-                        aria-hidden="true"
-                    >
-                        <path d="M12 5v14M5 12h14" />
-                    </svg>
+                    <PlusIcon size={24} />
                 </button>
             ) : undefined,
         [store, router],
@@ -179,7 +192,24 @@ export function MenuPageView() {
             <>
                 <PageHeader title="메뉴 관리" />
                 <PageBody>
-                    <PageLoading message="불러오는 중이에요" />
+                    <SkeletonGroup
+                        label="메뉴 목록을 불러오는 중이에요"
+                        className="flex flex-col gap-2"
+                    >
+                        {[0, 1, 2, 3].map((row) => (
+                            <div
+                                key={row}
+                                className="flex items-center gap-3 rounded-lg border border-border-default p-3"
+                            >
+                                <Skeleton className="size-14" />
+                                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                                    <Skeleton className="h-4 w-1/2" />
+                                    <Skeleton className="h-3 w-1/4" />
+                                </div>
+                                <Skeleton className="h-8 w-14 rounded-full" />
+                            </div>
+                        ))}
+                    </SkeletonGroup>
                 </PageBody>
             </>
         );
@@ -198,6 +228,7 @@ export function MenuPageView() {
                                 router.push("/owner/menu?menuId=new")
                             }
                         >
+                            <PlusIcon size={20} />
                             메뉴 추가
                         </Button>
                     ) : undefined
@@ -233,23 +264,15 @@ export function MenuPageView() {
                                 메뉴를 누르면 수정 화면이 열려요. 품절은
                                 스위치로 바로 바꿔요
                             </p>
-                            {soldOutError && (
-                                <p
-                                    role="alert"
-                                    className="text-caption text-danger-text"
-                                >
-                                    {soldOutError}
-                                </p>
-                            )}
                             <div className="md:grid md:grid-cols-[6fr_5fr] md:items-start md:gap-4">
-                                {menus.length === 0 ? (
+                                {optimisticMenus.length === 0 ? (
                                     <p className="text-body-sm text-text-secondary">
                                         아직 메뉴가 없어요. 메뉴를 추가해
                                         주세요.
                                     </p>
                                 ) : (
                                     <MenuList
-                                        items={menus}
+                                        items={optimisticMenus}
                                         selectedMenuId={
                                             selectedMenu?.menuId ?? null
                                         }
@@ -264,7 +287,6 @@ export function MenuPageView() {
                                             )
                                         }
                                         onSoldOutChange={handleSoldOutChange}
-                                        soldOutPendingId={togglingMenuId}
                                     />
                                 )}
                                 <section
@@ -302,7 +324,6 @@ export function MenuPageView() {
                                                         : null
                                                 }
                                                 savePending={saveAction.pending}
-                                                saveError={saveError}
                                                 onSubmit={handleFormSubmit}
                                                 onMenuChanged={(updated) =>
                                                     setMenus((prev) =>

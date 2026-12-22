@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
+import { useToast } from "@/components/common/Toast";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { suspendOwner } from "@/lib/api/adminOwner";
 import { ApiError } from "@/lib/api/client";
@@ -31,10 +31,9 @@ export function OwnerSuspendDialog({
     onSuspended,
 }: OwnerSuspendDialogProps) {
     const { run, pending } = useAsyncAction();
-    const [error, setError] = useState<string | null>(null);
+    const { showToast } = useToast();
 
     async function handleSuspend() {
-        setError(null);
         try {
             const ok = await run(async () => {
                 await suspendOwner(userId);
@@ -44,8 +43,15 @@ export function OwnerSuspendDialog({
                 return;
             }
             onSuspended();
+            showToast({
+                variant: "success",
+                message: `${userName} 사장님 계정을 정지했어요`,
+            });
         } catch (err) {
-            setError(messageOf(err, "정지하지 못했어요"));
+            showToast({
+                variant: "error",
+                message: messageOf(err, "정지하지 못했어요"),
+            });
         }
     }
 
@@ -61,15 +67,10 @@ export function OwnerSuspendDialog({
                 화면에 그대로 보이니, 필요하면 영업 상태도 확인해 주세요. 언제든
                 정지를 해제할 수 있어요.
             </p>
-            {error && (
-                <p role="alert" className="text-caption text-danger-text">
-                    {error}
-                </p>
-            )}
             <div className="mt-1 flex gap-2">
                 <Button
                     variant="secondary"
-                    size="large"
+                    size="medium"
                     className="flex-1 md:flex-initial"
                     onClick={onClose}
                     disabled={pending}
@@ -78,7 +79,7 @@ export function OwnerSuspendDialog({
                 </Button>
                 <Button
                     variant="danger"
-                    size="large"
+                    size="medium"
                     className="flex-1 md:flex-initial"
                     onClick={handleSuspend}
                     loading={pending}

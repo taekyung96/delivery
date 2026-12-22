@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
 import { PageLoading } from "@/components/common/PageLoading";
+import { useToast, useToastBottomOffset } from "@/components/common/Toast";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
@@ -34,6 +35,9 @@ interface MenuEditPageProps {
  */
 export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
     const router = useRouter();
+    const { showToast } = useToast();
+    // 이 화면 아래 저장 바가 고정돼 있어 토스트를 그 위로 띄운다 (F2 bottomOffset)
+    useToastBottomOffset(true);
     useDesktopRedirect(
         mode === "add"
             ? "/owner/menu?menuId=new"
@@ -74,11 +78,9 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
             : null;
 
     const saveAction = useAsyncAction();
-    const [saveError, setSaveError] = useState<string | null>(null);
     const [deleteOpen, setDeleteOpen] = useState(false);
 
     async function handleSubmit(request: MenuSaveRequest) {
-        setSaveError(null);
         try {
             const saved = await saveAction.run(() =>
                 mode === "add"
@@ -88,9 +90,13 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
             if (!saved) {
                 return;
             }
+            showToast({ variant: "success", message: "메뉴를 저장했어요" });
             router.push("/owner/menu");
         } catch (err) {
-            setSaveError(messageOf(err, "저장하지 못했어요"));
+            showToast({
+                variant: "error",
+                message: messageOf(err, "저장하지 못했어요"),
+            });
         }
     }
 
@@ -152,7 +158,6 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
                     formId={FORM_ID}
                     menu={menu}
                     savePending={saveAction.pending}
-                    saveError={saveError}
                     onSubmit={handleSubmit}
                     onMenuChanged={(updated) =>
                         setMenus((prev) =>

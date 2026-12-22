@@ -131,7 +131,7 @@ export function OwnerRegisterDialog({
                     <div className="mt-1 flex gap-2">
                         <Button
                             variant="secondary"
-                            size="large"
+                            size="medium"
                             className="flex-1 md:flex-initial"
                             onClick={handleClose}
                             disabled={pending}
@@ -140,7 +140,7 @@ export function OwnerRegisterDialog({
                         </Button>
                         <Button
                             variant="primary"
-                            size="large"
+                            size="medium"
                             className="flex-1 md:flex-initial"
                             onClick={handleSubmit}
                             loading={pending}
@@ -187,7 +187,7 @@ export function OwnerRegisterDialog({
                         {view === "sent" ? (
                             <Button
                                 variant="primary"
-                                size="large"
+                                size="medium"
                                 className="flex-1 md:flex-initial"
                                 onClick={handleClose}
                                 disabled={pending}
@@ -198,7 +198,7 @@ export function OwnerRegisterDialog({
                             <>
                                 <Button
                                     variant="secondary"
-                                    size="large"
+                                    size="medium"
                                     className="flex-1 md:flex-initial"
                                     onClick={handleClose}
                                     disabled={pending}
@@ -207,7 +207,7 @@ export function OwnerRegisterDialog({
                                 </Button>
                                 <Button
                                     variant="primary"
-                                    size="large"
+                                    size="medium"
                                     className="flex-1 md:flex-initial"
                                     onClick={handleResend}
                                     loading={pending}

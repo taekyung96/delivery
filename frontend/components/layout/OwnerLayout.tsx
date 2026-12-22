@@ -8,6 +8,11 @@ import { AppMobileTopBar } from "@/components/layout/AppMobileTopBar";
 import { AppSidebarContent } from "@/components/layout/AppSidebarContent";
 import { LogoutButton } from "@/components/layout/LogoutButton";
 import { MobileTopBarProvider } from "@/components/layout/MobileTopBarContext";
+import { OwnerStatusCard } from "@/components/layout/OwnerStatusCard";
+import {
+    OwnerStoreProvider,
+    useOwnerStore,
+} from "@/components/layout/OwnerStoreProvider";
 import { usePasswordChangeGuard } from "@/hooks/usePasswordChangeGuard";
 import { useRoleGuard } from "@/hooks/useRoleGuard";
 import { LOGIN_PATH } from "@/lib/constants/authRoutes";
@@ -25,6 +30,32 @@ const DRAWER_ID = "owner-mobile-drawer";
 export function OwnerLayout({ children }: { children: ReactNode }) {
     const { user } = useRoleGuard("OWNER", LOGIN_PATH.OWNER);
     usePasswordChangeGuard(user);
+
+    // 비밀번호를 먼저 바꿔야 하는 계정은 usePasswordChangeGuard가 이동시키는 동안 (main) 화면을 그리지 않는다
+    if (!user || user.passwordChangeReason) {
+        return <PageLoading message="로그인 상태를 확인하고 있어요" />;
+    }
+
+    // 가게 정보(영업 상태 포함)는 로그인이 확인된 뒤에만 불러온다 — 사이드바 카드·빠른 변경·가게
+    // 관리 화면이 이 값을 함께 본다(O1)
+    return (
+        <OwnerStoreProvider>
+            <OwnerLayoutShell userName={user.userName}>
+                {children}
+            </OwnerLayoutShell>
+        </OwnerStoreProvider>
+    );
+}
+
+/** 로그인·가게 정보가 준비된 뒤의 실제 레이아웃 뼈대. `useOwnerStore`로 부제·상태 카드를 채운다. */
+function OwnerLayoutShell({
+    userName,
+    children,
+}: {
+    userName: string;
+    children: ReactNode;
+}) {
+    const { store } = useOwnerStore();
     const pathname = usePathname();
     const [drawerOpen, setDrawerOpen] = useState(false);
     const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -36,14 +67,13 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
         setDrawerOpen(false);
     }
 
-    // 비밀번호를 먼저 바꿔야 하는 계정은 usePasswordChangeGuard가 이동시키는 동안 (main) 화면을 그리지 않는다
-    if (!user || user.passwordChangeReason) {
-        return <PageLoading message="로그인 상태를 확인하고 있어요" />;
-    }
-
-    const subtitle = `사장님 · ${user.userName}`;
+    // 로고 아래 부제 — 가게가 있으면 가게 이름, 없으면 사장님 이름 (O2)
+    const subtitle = `사장님 · ${store?.storeName ?? userName}`;
     const bottomSlot = (
-        <LogoutButton variant="text" loginPath={LOGIN_PATH.OWNER} />
+        <>
+            <OwnerStatusCard />
+            <LogoutButton variant="text" loginPath={LOGIN_PATH.OWNER} />
+        </>
     );
 
     return (

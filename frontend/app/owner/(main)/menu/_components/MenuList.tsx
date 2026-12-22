@@ -11,9 +11,8 @@ interface MenuListProps {
     selectedMenuId?: number | null;
     /** 사진·이름 부분을 눌렀을 때. 모바일은 수정 화면 이동, 태블릿·PC는 패널 선택에 쓴다. */
     onSelect: (menu: MenuItem) => void;
+    /** 품절 스위치는 옵티미스틱이라(F5) 누르는 즉시 반영되고 잠그지 않는다. */
     onSoldOutChange: (menu: MenuItem, soldOut: boolean) => void;
-    /** 품절 전환이 진행 중인 행의 menuId. 그 행의 스위치만 잠근다. */
-    soldOutPendingId?: number | null;
 }
 
 /**
@@ -25,7 +24,6 @@ export function MenuList({
     selectedMenuId,
     onSelect,
     onSoldOutChange,
-    soldOutPendingId,
 }: MenuListProps) {
     return (
         <ul className="flex flex-col gap-2">
@@ -56,7 +54,7 @@ export function MenuList({
                                 <span className="truncate text-body-sm font-bold text-text-primary">
                                     {menu.menuName}
                                 </span>
-                                <span className="text-label text-text-secondary">
+                                <span className="text-label text-text-secondary tabular-nums">
                                     {formatPrice(menu.menuPrice)}
                                 </span>
                             </div>
@@ -72,7 +70,6 @@ export function MenuList({
                                 onChange={(next) => onSoldOutChange(menu, next)}
                                 label={`${menu.menuName} 품절`}
                                 tone="danger"
-                                disabled={soldOutPendingId === menu.menuId}
                             />
                         </div>
                     </li>
