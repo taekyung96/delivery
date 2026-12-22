@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CountPill } from "@/components/common/CountPill";
 
 export type OrderColumnKey = "new" | "cooking" | "done";
 
@@ -26,27 +27,6 @@ export const ORDER_COLUMNS: Record<
         icon: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M8 12.5l2.5 2.5L16 9.5",
     },
 };
-
-/** 건수 알약. 모바일 탭과 칸 제목이 함께 쓴다. */
-export function CountPill({
-    count,
-    highlight,
-}: {
-    count: number;
-    highlight: boolean;
-}) {
-    return (
-        <span
-            className={`flex h-5 min-w-6 items-center justify-center rounded-full px-1.5 text-caption font-bold ${
-                highlight && count > 0
-                    ? "bg-primary text-text-on-primary"
-                    : "bg-bg-muted text-text-button-secondary"
-            }`}
-        >
-            {count}
-        </span>
-    );
-}
 
 interface OrderColumnProps {
     columnKey: OrderColumnKey;

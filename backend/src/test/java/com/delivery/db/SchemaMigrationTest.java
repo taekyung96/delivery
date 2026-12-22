@@ -67,6 +67,15 @@ class SchemaMigrationTest {
                 .isEqualTo(1);
     }
 
+    /** 로그인 이력·주문 기간 조회 인덱스 (V14). */
+    @Test
+    void periodQueries_haveIndexes() {
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM pg_indexes WHERE indexname IN ('idx_tb_user_login_history_created_at',
+                    'idx_tb_order_created_at', 'idx_tb_order_store_id_paid_at')
+                """, Long.class)).isEqualTo(3);
+    }
+
     @Test
     void tables_allHaveComment() {
         List<String> tablesWithoutComment = jdbcTemplate.queryForList("""

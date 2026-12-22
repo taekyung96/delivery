@@ -2,6 +2,7 @@ package com.delivery.user.service.impl;
 
 import java.util.Set;
 import java.util.Collection;
+import com.delivery.global.response.PageResponseVo;
 import com.delivery.user.vo.OwnerMailTargetVo;
 import com.delivery.user.entity.OwnerFilter;
 import com.delivery.global.crypto.CryptoProperties;
@@ -314,7 +315,7 @@ public class UserServiceImpl implements UserService {
                 parsedStatus == null ? null : parsedStatus.name(), emailHash, nameLike,
                 safePage * OWNER_PAGE_SIZE, OWNER_PAGE_SIZE);
         List<OwnerListItemResponseVo> items = rows.stream().map(this::toListItem).toList();
-        int totalPages = (int) ((totalCount + OWNER_PAGE_SIZE - 1) / OWNER_PAGE_SIZE);
+        int totalPages = PageResponseVo.totalPages(totalCount, OWNER_PAGE_SIZE);
         return new OwnerListResponseVo(items, safePage, totalPages, totalCount, counts);
     }
 

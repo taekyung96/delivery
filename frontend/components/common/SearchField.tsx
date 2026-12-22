@@ -8,12 +8,15 @@ export function SearchField({
     label,
     placeholder,
     onSearch,
+    defaultValue = "",
 }: {
     label: string;
     placeholder: string;
     onSearch: (keyword: string) => void;
+    /** 처음에 채워 둘 검색어 */
+    defaultValue?: string;
 }) {
-    const [value, setValue] = useState("");
+    const [value, setValue] = useState(defaultValue);
     return (
         <input
             aria-label={label}
@@ -26,7 +29,7 @@ export function SearchField({
                     onSearch(value.trim());
                 }
             }}
-            className={`${FIELD_CLASS} border-border-default md:w-70`}
+            className={`${FIELD_CLASS} border-border-default w-full md:w-70`}
         />
     );
 }

@@ -8,6 +8,7 @@ import com.delivery.order.service.OrderService;
 import com.delivery.order.vo.OrderAcceptRequestVo;
 import com.delivery.order.vo.OrderBoardResponseVo;
 import com.delivery.order.vo.OrderDetailResponseVo;
+import com.delivery.order.vo.OrderHistoryResponseVo;
 import com.delivery.order.vo.OrderRejectRequestVo;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -37,6 +39,16 @@ public class OrderOwnerApiController {
     @GetMapping
     public ApiResponse<OrderBoardResponseVo> getBoard(@AuthenticationPrincipal AuthUser owner) {
         return ApiResponse.success(orderService.findBoard(owner.userId()));
+    }
+
+    /** 지난 주문 목록. 조회 전용. */
+    @GetMapping("/history")
+    public ApiResponse<OrderHistoryResponseVo> getHistory(@AuthenticationPrincipal AuthUser owner,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) Integer days,
+            @RequestParam(defaultValue = "0") int page) {
+        return ApiResponse.success(orderService.findHistory(owner.userId(), status, q, days, page));
     }
 
     /** 내 가게의 주문 알림 스트림(SSE). 이벤트를 받은 화면은 보드를 다시 조회한다. */

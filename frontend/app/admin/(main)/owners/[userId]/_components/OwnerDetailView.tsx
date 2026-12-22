@@ -1,17 +1,19 @@
 "use client";
 
 import { StoreOpenStatus } from "@/components/common/StoreOpenStatus";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { Badge } from "@/components/common/Badge";
 import { Button } from "@/components/common/Button";
-import { NoticeBox } from "@/components/common/NoticeBox";
-import { PageLoading } from "@/components/common/PageLoading";
+import { DetailState } from "@/components/common/DetailState";
+import { InfoList } from "@/components/common/InfoList";
+import { SectionCard } from "@/components/common/SectionCard";
 import { useToast } from "@/components/common/Toast";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageBody } from "@/components/layout/PageBody";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCodes } from "@/hooks/useCodes";
+import { useLoad } from "@/hooks/useLoad";
 import {
     activateOwner,
     fetchOwnerDetail,
@@ -22,29 +24,13 @@ import {
     OWNER_STATUS_BADGE_VARIANT,
     OWNER_STATUS_LABEL,
 } from "@/lib/constants/ownerStatus";
+import { categoryLabel } from "@/lib/utils/categoryLabel";
 import { formatFullDate, formatFullDateTime } from "@/lib/utils/formatDateTime";
 import { formatPrice } from "@/lib/utils/formatPrice";
 import { loginFailureLabel } from "@/lib/utils/loginFailureLabel";
-import type { OwnerDetail } from "@/types/adminOwner";
 import { OwnerSuspendDialog } from "./OwnerSuspendDialog";
 
-/** 카드 하나(제목 + 내용)의 공통 틀. 이 화면 안 4개 카드가 모양을 그대로 공유한다. */
-function SectionCard({
-    title,
-    children,
-}: {
-    title: string;
-    children: ReactNode;
-}) {
-    return (
-        <section className="flex flex-col gap-3 rounded-xl border border-border-default p-5">
-            <h2 className="text-subheading font-bold text-text-primary">
-                {title}
-            </h2>
-            {children}
-        </section>
-    );
-}
+const BACK = { href: "/admin/owners", label: "사장님 관리로 돌아가기" };
 
 /**
  * 사장님 상세 화면 본문. "/admin/owners/{userId}" 경로.
@@ -53,53 +39,20 @@ function SectionCard({
 export function OwnerDetailView({ userId }: { userId: number }) {
     const { codes } = useCodes("STORE_CATEGORY");
     const { showToast } = useToast();
-    const [owner, setOwner] = useState<OwnerDetail | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState<string | null>(null);
+    const {
+        data: owner,
+        loading,
+        error: loadError,
+        reload: load,
+    } = useLoad(
+        String(userId),
+        () => fetchOwnerDetail(userId),
+        "사장님 정보를 불러오지 못했어요",
+    );
 
     const resendAction = useAsyncAction();
     const activateAction = useAsyncAction();
     const [suspendOpen, setSuspendOpen] = useState(false);
-
-    /** 처음 불러온 뒤 다시 불러올 때(정지·정지 해제 후) 쓴다. 이벤트 핸들러에서만 호출한다. */
-    function load() {
-        setLoading(true);
-        setLoadError(null);
-        fetchOwnerDetail(userId)
-            .then(setOwner)
-            .catch((err: unknown) =>
-                setLoadError(messageOf(err, "사장님 정보를 불러오지 못했어요")),
-            )
-            .finally(() => setLoading(false));
-    }
-
-    // userId는 라우트 파라미터라 화면이 떠 있는 동안 바뀌지 않는다 — 처음 한 번만 불러온다.
-    // loading·loadError는 useState 초기값이 이미 true·null이라 이 안에서 다시 설정하지 않는다
-    // (useEffect 안에서 setState를 동기 호출하면 리렌더링이 중첩돼 경고가 난다).
-    useEffect(() => {
-        let active = true;
-        fetchOwnerDetail(userId)
-            .then((data) => {
-                if (active) {
-                    setOwner(data);
-                }
-            })
-            .catch((err: unknown) => {
-                if (active) {
-                    setLoadError(
-                        messageOf(err, "사장님 정보를 불러오지 못했어요"),
-                    );
-                }
-            })
-            .finally(() => {
-                if (active) {
-                    setLoading(false);
-                }
-            });
-        return () => {
-            active = false;
-        };
-    }, [userId]);
 
     async function handleResend() {
         try {
@@ -170,81 +123,53 @@ export function OwnerDetailView({ userId }: { userId: number }) {
     );
     useMobileTopBar({ backHref: "/admin/owners", title: topBarTitle });
 
-    if (loading) {
+    if (loading || loadError || !owner) {
         return (
-            <PageBody>
-                <PageLoading message="불러오는 중이에요" />
-            </PageBody>
-        );
-    }
-
-    if (loadError || !owner) {
-        return (
-            <PageBody>
-                <NoticeBox
-                    variant="warn"
-                    title="사장님 정보를 불러오지 못했어요"
-                    description={loadError ?? ""}
+            <>
+                <PageHeader title={topBarTitle} back={BACK} />
+                <DetailState
+                    error={loading ? null : loadError}
+                    errorTitle="사장님 정보를 불러오지 못했어요"
+                    onRetry={load}
                 />
-            </PageBody>
+            </>
         );
     }
-
-    const categoryLabel =
-        codes
-            .filter((c) => owner.store?.categoryCodes.includes(c.code))
-            .map((c) => c.codeName)
-            .join(" · ") || owner.store?.categoryCodes.join(" · ");
 
     return (
         <>
             {/* 태블릿·PC 머리 줄 — 뒤로가기 아이콘 + 이름·배지 (사장님 주문 상세 시안과 같은 모양). 모바일은 위쪽 바가 대신 보여준다 */}
-            <PageHeader
-                title={topBarTitle}
-                back={{
-                    href: "/admin/owners",
-                    label: "사장님 관리로 돌아가기",
-                }}
-            />
+            <PageHeader title={topBarTitle} back={BACK} />
             <PageBody>
                 <div className="flex flex-col gap-4">
                     <div className="flex flex-col gap-4 md:grid md:grid-cols-2 md:items-start">
                         <div className="flex flex-col gap-4">
                             <SectionCard title="계정 정보">
-                                <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 text-body-sm">
-                                    <dt className="text-text-tertiary">
-                                        이메일
-                                    </dt>
-                                    <dd className="text-text-primary tabular-nums">
-                                        {owner.userEmail}
-                                    </dd>
-                                    <dt className="text-text-tertiary">
-                                        등록일
-                                    </dt>
-                                    <dd className="text-text-primary tabular-nums">
-                                        {formatFullDate(owner.createdAt)}
-                                    </dd>
-                                    <dt className="text-text-tertiary">
-                                        비밀번호 설정일
-                                    </dt>
-                                    <dd className="text-text-primary tabular-nums">
-                                        {owner.passwordChangedAt
-                                            ? formatFullDateTime(
-                                                  owner.passwordChangedAt,
-                                              )
-                                            : "아직 설정하지 않았어요"}
-                                    </dd>
-                                    <dt className="text-text-tertiary">
-                                        마지막 로그인
-                                    </dt>
-                                    <dd className="text-text-primary tabular-nums">
-                                        {owner.lastLoginAt
-                                            ? formatFullDateTime(
-                                                  owner.lastLoginAt,
-                                              )
-                                            : "아직 로그인하지 않았어요"}
-                                    </dd>
-                                </dl>
+                                <InfoList
+                                    rows={[
+                                        ["이메일", owner.userEmail],
+                                        [
+                                            "등록일",
+                                            formatFullDate(owner.createdAt),
+                                        ],
+                                        [
+                                            "비밀번호 설정일",
+                                            owner.passwordChangedAt
+                                                ? formatFullDateTime(
+                                                      owner.passwordChangedAt,
+                                                  )
+                                                : "아직 설정하지 않았어요",
+                                        ],
+                                        [
+                                            "마지막 로그인",
+                                            owner.lastLoginAt
+                                                ? formatFullDateTime(
+                                                      owner.lastLoginAt,
+                                                  )
+                                                : "아직 로그인하지 않았어요",
+                                        ],
+                                    ]}
+                                />
                             </SectionCard>
 
                             <SectionCard title="계정 관리">
@@ -284,6 +209,7 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                             <Button
                                                 variant="dangerOutline"
                                                 size="medium"
+                                                className="flex-1 md:flex-initial"
                                                 onClick={() =>
                                                     setSuspendOpen(true)
                                                 }
@@ -299,41 +225,32 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                         <div className="flex flex-col gap-4">
                             <SectionCard title="가게">
                                 {owner.store ? (
-                                    <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 text-body-sm">
-                                        <dt className="text-text-tertiary">
-                                            가게 이름
-                                        </dt>
-                                        <dd className="text-text-primary tabular-nums">
-                                            {owner.store.storeName}
-                                        </dd>
-                                        <dt className="text-text-tertiary">
-                                            분류
-                                        </dt>
-                                        <dd className="text-text-primary tabular-nums">
-                                            {categoryLabel}
-                                        </dd>
-                                        <dt className="text-text-tertiary">
-                                            영업 상태
-                                        </dt>
-                                        <dd>
-                                            <StoreOpenStatus
-                                                open={owner.store.open}
-                                            />
-                                        </dd>
-                                        <dt className="text-text-tertiary">
-                                            주문 조건
-                                        </dt>
-                                        <dd className="text-text-primary tabular-nums">
-                                            최소{" "}
-                                            {formatPrice(
-                                                owner.store.minOrderAmount,
-                                            )}{" "}
-                                            · 배달팁{" "}
-                                            {formatPrice(
-                                                owner.store.deliveryFee,
-                                            )}
-                                        </dd>
-                                    </dl>
+                                    <InfoList
+                                        rows={[
+                                            [
+                                                "가게 이름",
+                                                owner.store.storeName,
+                                            ],
+                                            [
+                                                "분류",
+                                                categoryLabel(
+                                                    codes,
+                                                    owner.store.categoryCodes,
+                                                ),
+                                            ],
+                                            [
+                                                "영업 상태",
+                                                <StoreOpenStatus
+                                                    key="open"
+                                                    open={owner.store.open}
+                                                />,
+                                            ],
+                                            [
+                                                "주문 조건",
+                                                `최소 ${formatPrice(owner.store.minOrderAmount)} · 배달팁 ${formatPrice(owner.store.deliveryFee)}`,
+                                            ],
+                                        ]}
+                                    />
                                 ) : (
                                     <p className="text-body-sm text-text-secondary">
                                         아직 가게를 등록하지 않았어요
@@ -351,13 +268,13 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                         <table className="w-full border-collapse">
                                             <thead>
                                                 <tr>
-                                                    <th className="h-10 border-b border-border-default px-3 text-left text-caption font-medium text-text-tertiary">
+                                                    <th className="h-10 border-b border-border-default px-1 text-left text-caption font-medium text-text-tertiary">
                                                         일시
                                                     </th>
-                                                    <th className="h-10 border-b border-border-default px-3 text-left text-caption font-medium text-text-tertiary">
+                                                    <th className="h-10 border-b border-border-default px-1 text-left text-caption font-medium text-text-tertiary">
                                                         결과
                                                     </th>
-                                                    <th className="h-10 border-b border-border-default px-3 text-left text-caption font-medium text-text-tertiary">
+                                                    <th className="h-10 border-b border-border-default px-1 text-left text-caption font-medium text-text-tertiary">
                                                         IP
                                                     </th>
                                                 </tr>
@@ -368,13 +285,13 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                                         <tr
                                                             key={`${login.loginAt}-${index}`}
                                                         >
-                                                            <td className="h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label tabular-nums">
+                                                            <td className="h-11 whitespace-nowrap border-b border-bg-muted px-1 text-label tabular-nums">
                                                                 {formatFullDateTime(
                                                                     login.loginAt,
                                                                 )}
                                                             </td>
                                                             <td
-                                                                className={`h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label font-bold tabular-nums ${login.success ? "text-success" : "text-danger-text"}`}
+                                                                className={`h-11 border-b break-keep border-bg-muted px-1 text-label font-bold tabular-nums ${login.success ? "text-success" : "text-danger-text"}`}
                                                             >
                                                                 {login.success
                                                                     ? "성공"
@@ -382,7 +299,7 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                                                           login.failureReason,
                                                                       )}
                                                             </td>
-                                                            <td className="h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label text-text-secondary tabular-nums">
+                                                            <td className="h-11 whitespace-nowrap border-b border-bg-muted px-1 text-label text-text-secondary tabular-nums">
                                                                 {login.maskedIp}
                                                             </td>
                                                         </tr>

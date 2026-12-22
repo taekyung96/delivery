@@ -120,3 +120,22 @@
 | `DELETE /campaigns/{id}` | — | 보내는 중이면 409 `MAIL_CAMPAIGN_STATE`. 발송 이력은 남김 |
 
 - `histories`의 `items`에 `campaignName`이 더해진다. 저장 전 새 템플릿의 테스트 발송은 `templateName`이 "저장 전 템플릿"이다.
+
+---
+
+# 운영자 조회 — 로그인 이력·주문·가게
+
+> 기준: 지시서 `.notes/2026-12-22-admin-rest.md`. 모두 `ADMIN` 전용 조회 API이며 상태를 바꾸지 않는다.
+
+목록 공통: `page`(0부터, 한 쪽 20건), `q`(검색어), `days`(1=오늘 · 7 · 30 · 90, 없으면 전체, 한국 날짜 기준). 응답은 `{ items, page, totalPages, totalCount, counts }`이고, `counts`(상태 칩의 건수)는 검색·기간만 적용하고 상태 필터는 적용하지 않는다.
+
+| 메서드·경로 | 요청 | 항목·응답 |
+| --- | --- | --- |
+| `GET /api/admin/logins` | `?result=SUCCESS\|FAIL&q=&days=&page=` | `historyId, loginAt, userName, maskedEmail, userRole, loginType, success, failureReason, maskedIp`. `counts`는 `all, success, fail` |
+| `GET /api/admin/orders` | `?status=PAID\|COOKING\|COMPLETED\|CLOSED&q=&days=&page=` | `orderId, orderNo, storeName, itemSummary, totalAmount, status, statusLabel, testOrder, orderedAt`. `counts`는 `all, paid, cooking, completed, closed`(취소·실패). `q`는 주문번호·가게 이름 |
+| `GET /api/admin/orders/{orderId}` | — | 메뉴·금액, 손님 이름, 연락처·배송지(**진행 중인 주문도 항상 가림**), 요청사항, 진행 기록 `progress[{type, title, detail, at}]` |
+| `GET /api/admin/stores` | `?status=OPEN\|CLOSED&q=&page=` | `storeId, storeName, categoryCodes, ownerUserId, ownerName, open, menuCount, createdAt`. `q`는 가게·사장님 이름. `counts`는 `all, open, closed` |
+| `GET /api/admin/stores/{storeId}` | — | 가게 정보, `menus[]`, `recentOrders[]`(최근 5건) |
+
+- `orderedAt`은 결제 시각, 없으면 주문 생성 시각이다.
+- 로그인 이력의 이메일·IP는 서버에서 가려서 내려준다. 가입하지 않은 이메일은 주소를 저장하지 않아 `null`이다. 운영자가 조회한 사실은 기록하지 않는다.

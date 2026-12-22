@@ -3,6 +3,9 @@ package com.delivery.auth.service;
 import com.delivery.auth.entity.LoginType;
 import com.delivery.auth.vo.LoginAttemptVo;
 import com.delivery.auth.vo.LoginClientInfo;
+import com.delivery.auth.vo.LoginHistoryCountsVo;
+import com.delivery.auth.vo.LoginHistoryItemResponseVo;
+import com.delivery.global.response.PageResponseVo;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -43,6 +46,16 @@ public interface LoginHistoryService {
 
     /** userId의 최근 로그인 시도 limit건(최신순) — 운영자 상세 화면(D4). IP는 원문 그대로 준다. */
     List<LoginAttemptVo> findRecent(Long userId, int limit);
+
+    /**
+     * 운영자 로그인 이력 목록. 이메일·IP는 가려서 담는다.
+     *
+     * @param result SUCCESS | FAIL, 전체면 null
+     * @param q      '@'가 있으면 이메일 정확 검색, 아니면 이름 부분 검색
+     * @param days   1·7·30·90, 전체 기간이면 null
+     */
+    PageResponseVo<LoginHistoryItemResponseVo, LoginHistoryCountsVo> listForAdmin(String result, String q,
+            Integer days, int page);
 
     /**
      * 잠금 계산 기준점 1건.

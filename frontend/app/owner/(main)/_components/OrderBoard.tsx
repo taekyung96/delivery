@@ -2,64 +2,40 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-    useCallback,
     useEffect,
     useLayoutEffect,
-    useRef,
     useState,
     type KeyboardEvent,
 } from "react";
 import { Button } from "@/components/common/Button";
+import { CountPill } from "@/components/common/CountPill";
 import { NoticeBox } from "@/components/common/NoticeBox";
 import { Skeleton, SkeletonGroup } from "@/components/common/Skeleton";
 import { Spinner } from "@/components/common/Spinner";
 import { useToast } from "@/components/common/Toast";
+import { OrderDetailPanel } from "@/components/common/OrderDetailPanel";
+import { useOwnerOrders } from "@/components/layout/OwnerOrdersProvider";
 import { useOwnerStore } from "@/components/layout/OwnerStoreProvider";
 import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useNow } from "@/hooks/useNow";
-import { useOrderSound } from "@/hooks/useOrderSound";
-import { useOrderStream } from "@/hooks/useOrderStream";
+import { useOrderDetail } from "@/hooks/useOrderDetail";
 import { messageOf } from "@/lib/api/client";
 import { fetchMyMenus } from "@/lib/api/menu";
-import { createTestOrder, fetchOrderBoard } from "@/lib/api/order";
-import type { OrderBoard as Board, OrderDetail } from "@/types/order";
+import { createTestOrder } from "@/lib/api/order";
+import type { OrderDetail } from "@/types/order";
 import { CookingOrderCard } from "./CookingOrderCard";
 import { DoneOrderRow } from "./DoneOrderRow";
 import { NewOrderCard } from "./NewOrderCard";
-import {
-    CountPill,
-    ORDER_COLUMNS,
-    OrderColumn,
-    type OrderColumnKey,
-} from "./OrderColumn";
-import { OrderDetailPanel } from "./OrderDetailPanel";
+import { ORDER_COLUMNS, OrderColumn, type OrderColumnKey } from "./OrderColumn";
+import { OrderActionButtons } from "./OrderActionButtons";
 import { OwnerOnboarding } from "./OwnerOnboarding";
 import { BellIcon, SoundToggle } from "./SoundToggle";
 import { useOrderActions } from "./useOrderActions";
-import { useOrderDetail } from "./useOrderDetail";
 
 const COLUMN_KEYS: OrderColumnKey[] = ["new", "cooking", "done"];
 const DESKTOP_QUERY = "(min-width: 768px)";
-
-/** 동작 결과를 다시 조회하기 전에 보드에 바로 반영한다. */
-function applyOrder(board: Board, order: OrderDetail): Board {
-    const others = (list: Board["newOrders"]) =>
-        list.filter((item) => item.orderId !== order.orderId);
-    const done = order.status === "COMPLETED" || order.status === "CANCELED";
-    return {
-        ...board,
-        newOrders: others(board.newOrders),
-        cookingOrders:
-            order.status === "COOKING"
-                ? [...others(board.cookingOrders), order]
-                : others(board.cookingOrders),
-        doneOrders: done
-            ? [order, ...others(board.doneOrders)]
-            : others(board.doneOrders),
-    };
-}
 
 /** 주문 접수 보드. "/owner" 경로. 태블릿·PC의 상세는 "?orderId=" 옆 패널이다. */
 export function OrderBoard() {
@@ -70,64 +46,20 @@ export function OrderBoard() {
     const { store, loading: storeLoading, error: storeError } = useOwnerStore();
     const storeId = store?.storeId;
     const now = useNow();
-    const sound = useOrderSound();
-    const playSound = sound.play;
-
-    const [board, setBoard] = useState<Board | null>(null);
-    const [boardError, setBoardError] = useState<string | null>(null);
-    const [freshIds, setFreshIds] = useState<number[]>([]);
-    const [announcement, setAnnouncement] = useState("");
-    const sequenceRef = useRef(0);
-    // 이미 본 새 주문. 처음 불러올 때(null)는 소리도 움직임도 없다
-    const knownIdsRef = useRef<Set<number> | null>(null);
-
-    const reload = useCallback(async () => {
-        const sequence = ++sequenceRef.current;
-        try {
-            const result = await fetchOrderBoard();
-            // 더 늦게 보낸 조회가 있으면 이 응답은 버린다
-            if (sequence !== sequenceRef.current) {
-                return;
-            }
-            const ids = result.newOrders.map((order) => order.orderId);
-            const known = knownIdsRef.current;
-            const arrived = known ? ids.filter((id) => !known.has(id)) : [];
-            knownIdsRef.current = new Set([...(known ?? []), ...ids]);
-            setBoard(result);
-            setBoardError(null);
-            if (arrived.length > 0) {
-                setFreshIds((prev) => [...prev, ...arrived]);
-                // 같은 문구는 다시 읽히지 않아 주문 번호를 함께 담는다
-                const numbers = result.newOrders
-                    .filter((order) => arrived.includes(order.orderId))
-                    .map((order) => order.orderNo)
-                    .join(", ");
-                setAnnouncement(`새 주문이 들어왔어요 ${numbers}`);
-                playSound();
-            }
-        } catch (err) {
-            if (sequence === sequenceRef.current) {
-                setBoardError(messageOf(err, "주문을 불러오지 못했어요"));
-            }
-        }
-    }, [playSound]);
-
-    useEffect(() => {
-        // effect 안에서 바로 상태를 바꾸지 않게 다음 차례에 조회한다
-        const timer = setTimeout(reload, 0);
-        return () => clearTimeout(timer);
-    }, [reload]);
+    const {
+        board,
+        error: boardError,
+        disconnected,
+        freshIds,
+        announcement,
+        sound,
+        reload,
+        applyChange: applyBoardChange,
+        clearFresh,
+    } = useOwnerOrders();
 
     // 다시 돌아왔을 때 카드 움직임과 안내가 되풀이되지 않게 비운다
-    useLayoutEffect(
-        () => () => {
-            setFreshIds([]);
-            setAnnouncement("");
-        },
-        [],
-    );
-
-    const { disconnected } = useOrderStream(storeId != null, reload);
+    useLayoutEffect(() => () => clearFresh(), [clearFresh]);
 
     // 첫 사용 안내는 주문이 한 건도 없을 때만 필요해 그때만 메뉴를 확인한다
     const needsMenus = storeId != null && board?.hasAnyOrder === false;
@@ -157,9 +89,8 @@ export function OrderBoard() {
 
     const detail = useOrderDetail(orderId, board);
     function applyChange(order: OrderDetail) {
-        setBoard((prev) => (prev ? applyOrder(prev, order) : prev));
+        applyBoardChange(order);
         detail.apply(order);
-        void reload();
     }
     const { actions, dialogs } = useOrderActions({
         defaultCookMinutes: board?.defaultCookMinutes ?? 30,
@@ -369,12 +300,16 @@ export function OrderBoard() {
                             description={storeError}
                         />
                     )}
-                    {disconnected ? (
+                    {disconnected || boardError ? (
                         <NoticeBox
                             variant="warn"
                             role="status"
                             icon={<Spinner size="md" tone="warning" />}
-                            title="연결이 끊겨 다시 연결하고 있어요"
+                            title={
+                                disconnected
+                                    ? "연결이 끊겨 다시 연결하고 있어요"
+                                    : "주문을 다시 불러오고 있어요"
+                            }
                             description="연결될 때까지 새 주문이 늦게 보일 수 있어요"
                         />
                     ) : (
@@ -422,11 +357,7 @@ export function OrderBoard() {
                                     latest={index === 0}
                                     fresh={freshIds.includes(order.orderId)}
                                     onAnimationEnd={() =>
-                                        setFreshIds((prev) =>
-                                            prev.filter(
-                                                (id) => id !== order.orderId,
-                                            ),
-                                        )
+                                        clearFresh(order.orderId)
                                     }
                                     onOpen={() => openDetail(order.orderId)}
                                     actions={actions}
@@ -469,7 +400,15 @@ export function OrderBoard() {
                     order={detail.order}
                     error={detail.error}
                     now={now}
-                    actions={actions}
+                    footer={
+                        (detail.order?.status === "PAID" ||
+                            detail.order?.status === "COOKING") && (
+                            <OrderActionButtons
+                                order={detail.order}
+                                actions={actions}
+                            />
+                        )
+                    }
                     onClose={closeDetail}
                 />
             )}

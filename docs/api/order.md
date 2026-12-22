@@ -33,3 +33,13 @@
 | `ORDER_NOT_FOUND` | 404 | 없는 주문이거나 다른 가게의 주문 |
 | `ORDER_ALREADY_CHANGED` | 409 | 이미 처리된 주문이거나 허용되지 않는 상태 변경 |
 | `INVALID_INPUT` | 400 | 조리 시간·거절 사유가 목록에 없거나, 테스트 주문을 만들 판매 중 메뉴가 없다 |
+
+## 사장님 지난 주문
+
+`GET /api/owner/orders/history?status=COMPLETED|CLOSED&q=&days=&page=` (`OWNER`)
+
+- 대상: 결제 시각이 있는 주문 중 조리 완료 또는 거절·취소. 자동 취소(`canceled_by=SYSTEM`)는 뺀다. 본인 가게 주문만 나온다.
+- `q`는 주문번호 일부, `days`는 1·7·30·90(없으면 전체), 한 쪽 20건.
+- 응답: `{ items, page, totalPages, totalCount, counts: { all, completed, closed }, sales: { count, amount } }`
+- `sales`는 조리 완료 건수·합계다. **테스트 주문과 거절·취소는 뺀다.** 기간만 적용하고 상태 필터·검색어는 적용하지 않는다.
+- 상세는 기존 `GET /api/owner/orders/{orderId}`를 쓴다.

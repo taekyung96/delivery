@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Badge } from "@/components/common/Badge";
+import { ListCard } from "@/components/common/ListCard";
 import {
     OWNER_STATUS_BADGE_VARIANT,
     OWNER_STATUS_LABEL,
@@ -23,10 +23,9 @@ export function OwnerCardList({ items }: { items: OwnerListItem[] }) {
     return (
         <div className="flex flex-col gap-3 md:hidden">
             {items.map((item) => (
-                <Link
+                <ListCard
                     key={item.userId}
                     href={`/admin/owners/${item.userId}`}
-                    className="flex flex-col gap-2 rounded-xl border border-border-default p-4 text-text-primary"
                 >
                     <span className="flex items-center justify-between gap-2">
                         <strong className="text-body font-bold">
@@ -46,7 +45,7 @@ export function OwnerCardList({ items }: { items: OwnerListItem[] }) {
                     <span className="text-caption text-text-tertiary">
                         {summaryLine(item)}
                     </span>
-                </Link>
+                </ListCard>
             ))}
         </div>
     );

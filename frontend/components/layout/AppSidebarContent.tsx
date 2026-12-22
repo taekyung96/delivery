@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CountPill } from "@/components/common/CountPill";
 import { Logo, type LogoSize } from "@/components/common/Logo";
 import {
     isMenuActive,
@@ -13,6 +14,8 @@ const MENU_ICON_PATHS: Record<AppMenuIcon, string[]> = {
     store: ["M4 10l1.5-5h13L20 10", "M5 10v10h14V10", "M4 10h16"],
     list: ["M4 6h16M4 12h16M4 18h10"],
     mail: ["M4 6h16v12H4z", "M4 7l8 6 8-6"],
+    shop: ["M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6"],
+    history: ["M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4"],
     person: [
         "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M17 3.5a4 4 0 0 1 0 7M22 21v-1a6 6 0 0 0-4-5.6",
     ],
@@ -20,6 +23,8 @@ const MENU_ICON_PATHS: Record<AppMenuIcon, string[]> = {
 
 interface AppSidebarContentProps {
     menu: AppMenuItem[];
+    /** 메뉴 옆에 보여줄 건수(href → 건수). 0이면 그리지 않는다. */
+    badges?: Record<string, number>;
     pathname: string;
     /** 로고 아래에 보여줄 한 줄(예: "사장님 · 김민준"). 비우면 그리지 않는다(운영자 — 계정 카드가 대신 보여준다). */
     subtitle?: string;
@@ -42,6 +47,7 @@ interface AppSidebarContentProps {
  */
 export function AppSidebarContent({
     menu,
+    badges,
     pathname,
     subtitle,
     logoSize = "small",
@@ -66,6 +72,7 @@ export function AppSidebarContent({
             <nav aria-label={navLabel} className="flex flex-col gap-1">
                 {menu.map((item) => {
                     const active = isMenuActive(item, pathname);
+                    const badge = badges?.[item.href] ?? 0;
                     return (
                         <Link
                             key={item.href}
@@ -91,7 +98,8 @@ export function AppSidebarContent({
                                     <path key={d} d={d} />
                                 ))}
                             </svg>
-                            {item.label}
+                            <span className="flex-1">{item.label}</span>
+                            {badge > 0 && <CountPill count={badge} highlight />}
                         </Link>
                     );
                 })}

@@ -1,21 +1,27 @@
 package com.delivery.order.service.impl;
 
 import com.delivery.code.service.CodeService;
-import com.delivery.code.vo.CodeResponseVo;
 import com.delivery.global.config.ClockConfig;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
+import com.delivery.global.response.PageResponseVo;
+import com.delivery.global.util.PeriodUtils;
+import com.delivery.global.util.SqlUtils;
 import com.delivery.menu.service.MenuService;
 import com.delivery.menu.vo.MenuItemResponseVo;
-import com.delivery.order.entity.CanceledBy;
 import com.delivery.order.entity.OrderEntity;
 import com.delivery.order.entity.OrderStatus;
 import com.delivery.order.event.OrderEventPublisher;
 import com.delivery.order.event.OrderEventType;
+import com.delivery.order.mapper.OrderMapper;
 import com.delivery.order.repository.OrderRepository;
 import com.delivery.order.service.OrderService;
 import com.delivery.order.vo.OrderBoardResponseVo;
 import com.delivery.order.vo.OrderDetailResponseVo;
+import com.delivery.order.vo.OrderHistoryCountsVo;
+import com.delivery.order.vo.OrderHistoryResponseVo;
+import com.delivery.order.vo.OrderListItemResponseVo;
+import com.delivery.order.vo.OrderSalesVo;
 import com.delivery.order.vo.OrderSummaryResponseVo;
 import com.delivery.store.service.StoreService;
 import com.delivery.store.vo.StoreDetailResponseVo;
@@ -41,8 +47,6 @@ public class OrderServiceImpl implements OrderService {
     private static final Set<Integer> COOK_MINUTES = Set.of(10, 20, 30, 40, 50, 60);
     private static final int DEFAULT_COOK_MINUTES = 30;
     private static final int FINISHED_LIMIT = 50;
-    private static final String REJECT_REASON_GROUP = "REJECT_REASON";
-    private static final String CANCEL_REASON_GROUP = "CANCEL_REASON";
 
     private final OrderRepository orderRepository;
     private final OrderNoGenerator orderNoGenerator;
@@ -50,6 +54,8 @@ public class OrderServiceImpl implements OrderService {
     private final StoreService storeService;
     private final MenuService menuService;
     private final CodeService codeService;
+    private final CancelReasonLabels cancelReasonLabels;
+    private final OrderMapper orderMapper;
     private final Clock clock;
 
     @Override
@@ -59,6 +65,36 @@ public class OrderServiceImpl implements OrderService {
                 .map(store -> findBoardOfStore(store.storeId()))
                 .orElseGet(() -> new OrderBoardResponseVo(List.of(), List.of(), List.of(), DEFAULT_COOK_MINUTES,
                         false));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OrderHistoryResponseVo findHistory(Long ownerUserId, String status, String q, Integer days, int page) {
+        String filter = status == null || status.isBlank() ? null : status;
+        OffsetDateTime since = PeriodUtils.since(days, clock);
+        String keywordLike = q == null || q.isBlank() ? null : SqlUtils.containsPattern(q.trim());
+        int safePage = Math.max(page, 0);
+        Long storeId = storeService.findMyStore(ownerUserId).map(StoreDetailResponseVo::storeId).orElse(null);
+        OrderHistoryCountsVo counts = storeId == null
+                ? new OrderHistoryCountsVo(0, 0, 0)
+                : orderMapper.countHistories(storeId, keywordLike, since);
+        long totalCount = filter == null ? counts.all() : switch (filter) {
+            case "COMPLETED" -> counts.completed();
+            case "CLOSED" -> counts.closed();
+            default -> throw new BusinessException(ErrorCode.INVALID_INPUT, "상태 값이 올바르지 않아요");
+        };
+        if (storeId == null) {
+            return new OrderHistoryResponseVo(PageResponseVo.of(List.of(), safePage, 0, counts),
+                    new OrderSalesVo(0, 0));
+        }
+        List<OrderListItemResponseVo> items = orderMapper
+                .findHistories(storeId, filter, keywordLike, since, (long) safePage * PageResponseVo.PAGE_SIZE,
+                        PageResponseVo.PAGE_SIZE)
+                .stream()
+                .map(OrderListItemResponseVo::from)
+                .toList();
+        return new OrderHistoryResponseVo(PageResponseVo.of(items, safePage, totalCount, counts),
+                orderMapper.sumSales(storeId, since));
     }
 
     @Override
@@ -89,7 +125,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public OrderDetailResponseVo reject(Long ownerUserId, Long orderId, String reasonCode) {
         OrderEntity order = requireOrder(ownerUserId, orderId);
-        if (!codeService.isActiveCode(REJECT_REASON_GROUP, reasonCode)) {
+        if (!codeService.isActiveCode(CancelReasonLabels.REJECT_REASON_GROUP, reasonCode)) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "거절 사유를 다시 선택해 주세요");
         }
         order.reject(reasonCode, now());
@@ -169,19 +205,6 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private OrderDetailResponseVo toDetail(OrderEntity order) {
-        return OrderDetailResponseVo.of(order, findCancelReasonLabel(order));
-    }
-
-    /** 취소 주체에 맞는 코드 그룹에서 사유 문구를 찾는다. 취소되지 않았으면 null. */
-    private String findCancelReasonLabel(OrderEntity order) {
-        if (order.getCancelReasonCode() == null) {
-            return null;
-        }
-        String group = order.getCanceledBy() == CanceledBy.OWNER ? REJECT_REASON_GROUP : CANCEL_REASON_GROUP;
-        return codeService.findCodes(group).stream()
-                .filter(code -> code.code().equals(order.getCancelReasonCode()))
-                .map(CodeResponseVo::codeName)
-                .findFirst()
-                .orElse(null);
+        return OrderDetailResponseVo.of(order, cancelReasonLabels.find(order));
     }
 }

@@ -11,6 +11,10 @@ export function loginFailureLabel(failureReason: string | null): string {
             return "잠김 중 시도";
         case "PASSWORD_CHANGE_MISMATCH":
             return "현재 비밀번호 틀림(변경)";
+        case "SUSPENDED":
+            return "정지된 계정";
+        case "SOCIAL_ERROR":
+            return "간편 로그인 오류";
         default:
             return failureReason ?? "";
     }

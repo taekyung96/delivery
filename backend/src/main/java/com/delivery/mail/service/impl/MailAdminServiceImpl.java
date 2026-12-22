@@ -6,7 +6,9 @@ import com.delivery.global.crypto.CryptoProperties;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.util.CryptoUtils;
+import com.delivery.global.response.PageResponseVo;
 import com.delivery.global.util.MaskingUtils;
+import com.delivery.global.util.PeriodUtils;
 import com.delivery.global.util.SqlUtils;
 import com.delivery.mail.entity.MailTemplateEntity;
 import com.delivery.mail.entity.MailTemplateVariable;
@@ -52,7 +54,6 @@ import java.util.stream.Collectors;
 public class MailAdminServiceImpl implements MailAdminService {
 
     private static final int HISTORY_PAGE_SIZE = 20;
-    private static final Set<Integer> HISTORY_DAYS = Set.of(7, 30, 90);
     /** 동작하지 않는 예시 링크 — 미리보기·테스트 발송에서는 실제 토큰을 만들지 않는다. */
     private static final String SAMPLE_SETUP_PATH = "/owner/password/setup?token=example-preview";
 
@@ -157,10 +158,7 @@ public class MailAdminServiceImpl implements MailAdminService {
     @Transactional(readOnly = true)
     public MailHistoryListResponseVo listHistories(String result, String q, Integer days, int page) {
         Boolean success = parseResult(result);
-        if (days != null && !HISTORY_DAYS.contains(days)) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "기간 값이 올바르지 않아요");
-        }
-        OffsetDateTime since = days == null ? null : OffsetDateTime.now(clock).minusDays(days);
+        OffsetDateTime since = PeriodUtils.since(days, clock);
         String emailHash = null;
         String nameLike = null;
         String keyword = q == null ? "" : q.trim();
@@ -178,7 +176,7 @@ public class MailAdminServiceImpl implements MailAdminService {
                 .stream()
                 .map(this::toHistoryItem)
                 .toList();
-        int totalPages = (int) ((totalCount + HISTORY_PAGE_SIZE - 1) / HISTORY_PAGE_SIZE);
+        int totalPages = PageResponseVo.totalPages(totalCount, HISTORY_PAGE_SIZE);
         return new MailHistoryListResponseVo(items, safePage, totalPages, totalCount, counts);
     }
 

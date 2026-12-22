@@ -9,6 +9,10 @@ import { AppSidebarContent } from "@/components/layout/AppSidebarContent";
 import { MobileTopBarProvider } from "@/components/layout/MobileTopBarContext";
 import { OwnerProfileMenu } from "@/components/layout/OwnerProfileMenu";
 import {
+    OwnerOrdersProvider,
+    useOwnerOrders,
+} from "@/components/layout/OwnerOrdersProvider";
+import {
     OwnerStoreProvider,
     useOwnerStore,
 } from "@/components/layout/OwnerStoreProvider";
@@ -39,9 +43,11 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
     // 관리 화면이 이 값을 함께 본다(O1)
     return (
         <OwnerStoreProvider>
-            <OwnerLayoutShell userName={user.userName}>
-                {children}
-            </OwnerLayoutShell>
+            <OwnerOrdersProvider>
+                <OwnerLayoutShell userName={user.userName}>
+                    {children}
+                </OwnerLayoutShell>
+            </OwnerOrdersProvider>
         </OwnerStoreProvider>
     );
 }
@@ -55,6 +61,9 @@ function OwnerLayoutShell({
     children: ReactNode;
 }) {
     const { store } = useOwnerStore();
+    const { board } = useOwnerOrders();
+    const newOrderCount = board?.newOrders.length ?? 0;
+    const badges = { "/owner": newOrderCount };
     const pathname = usePathname();
     const [drawerOpen, setDrawerOpen] = useState(false);
     const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -79,12 +88,18 @@ function OwnerLayoutShell({
                     onMenuOpen={() => setDrawerOpen(true)}
                     menuButtonRef={menuButtonRef}
                     drawerId={DRAWER_ID}
+                    alert={
+                        newOrderCount > 0 && pathname !== "/owner"
+                            ? `새 주문 ${newOrderCount}건`
+                            : undefined
+                    }
                 />
                 <AppMobileDrawer
                     open={drawerOpen}
                     onClose={() => setDrawerOpen(false)}
                     menuButtonRef={menuButtonRef}
                     menu={OWNER_MENU}
+                    badges={badges}
                     pathname={pathname}
                     subtitle={subtitle}
                     bottomSlot={bottomSlot}
@@ -96,6 +111,7 @@ function OwnerLayoutShell({
                 <aside className="sticky top-0 z-20 hidden h-screen w-50 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-subtle px-3 py-5 md:flex lg:w-60 xl:w-70">
                     <AppSidebarContent
                         menu={OWNER_MENU}
+                        badges={badges}
                         pathname={pathname}
                         subtitle={subtitle}
                         bottomSlot={bottomSlot}

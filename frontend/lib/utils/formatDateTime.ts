@@ -45,3 +45,8 @@ export function minutesBetween(isoDateTime: string, now: number): number {
         Math.floor((now - new Date(isoDateTime).getTime()) / 60000),
     );
 }
+
+/** ISO 날짜·시각 문자열을 "yyyy-MM-dd HH:mm:ss" 형태로 바꾼다. 로그인 이력에 쓴다. */
+export function formatFullDateTimeSeconds(isoDateTime: string): string {
+    return `${formatFullDateTime(isoDateTime)}:${pad2(new Date(isoDateTime).getSeconds())}`;
+}

@@ -1,0 +1,24 @@
+package com.delivery.auth.mapper;
+
+import com.delivery.auth.vo.LoginHistoryCountsVo;
+import com.delivery.auth.vo.LoginHistoryRowVo;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * 운영자 로그인 이력 조회. 조회 전용.
+ */
+@Mapper
+public interface LoginHistoryMapper {
+
+    /** 최근 시도순. 조건이 null이면 걸지 않는다. */
+    List<LoginHistoryRowVo> findHistories(@Param("success") Boolean success, @Param("emailHash") String emailHash,
+            @Param("nameLike") String nameLike, @Param("since") OffsetDateTime since, @Param("offset") long offset,
+            @Param("limit") int limit);
+
+    LoginHistoryCountsVo countHistories(@Param("emailHash") String emailHash, @Param("nameLike") String nameLike,
+            @Param("since") OffsetDateTime since);
+}

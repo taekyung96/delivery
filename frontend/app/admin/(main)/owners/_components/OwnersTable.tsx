@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { Badge } from "@/components/common/Badge";
-import { TD_CLASS, TH_CLASS } from "@/components/common/tableClass";
+import {
+    TABLE_WRAP_CLASS,
+    TD_CLASS,
+    TH_CLASS,
+} from "@/components/common/tableClass";
 import {
     OWNER_STATUS_BADGE_VARIANT,
     OWNER_STATUS_LABEL,
@@ -13,7 +17,7 @@ import type { OwnerListItem } from "@/types/adminOwner";
  */
 export function OwnersTable({ items }: { items: OwnerListItem[] }) {
     return (
-        <div className="hidden overflow-x-auto rounded-xl border border-border-default md:block">
+        <div className={TABLE_WRAP_CLASS}>
             <table className="w-full border-collapse">
                 <thead>
                     <tr>

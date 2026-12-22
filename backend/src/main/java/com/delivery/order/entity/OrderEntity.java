@@ -171,7 +171,12 @@ public class OrderEntity extends BaseTimeEntity {
 
     /** 화면 상태 문구. 같은 CANCELED라도 가게가 거절했으면 "거절됨"이다. */
     public String getStatusLabel() {
-        return canceledBy == CanceledBy.OWNER ? "거절됨" : orderStatus.getLabel();
+        return statusLabel(orderStatus, canceledBy);
+    }
+
+    /** {@link #getStatusLabel()}과 같은 규칙. Entity 없이 조회한 목록에 쓴다. */
+    public static String statusLabel(OrderStatus status, CanceledBy canceledBy) {
+        return canceledBy == CanceledBy.OWNER ? "거절됨" : status.getLabel();
     }
 
     /** 조리 완료 또는 취소 일시. 진행 중이면 null. */

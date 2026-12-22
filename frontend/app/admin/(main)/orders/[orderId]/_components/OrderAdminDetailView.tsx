@@ -1,0 +1,194 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo } from "react";
+import { DetailState } from "@/components/common/DetailState";
+import { InfoList } from "@/components/common/InfoList";
+import { OrderBadges } from "@/components/common/OrderBadges";
+import { SectionCard } from "@/components/common/SectionCard";
+import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
+import { PageBody } from "@/components/layout/PageBody";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { useLoad } from "@/hooks/useLoad";
+import { fetchAdminOrder } from "@/lib/api/adminQuery";
+import { formatFullDateTime } from "@/lib/utils/formatDateTime";
+import { formatPrice } from "@/lib/utils/formatPrice";
+import type { OrderProgress } from "@/types/adminQuery";
+
+/** 진행 기록 단계별 점 색. */
+const DOT_CLASS: Record<OrderProgress["type"], string> = {
+    RECEIVED: "bg-text-tertiary",
+    ACCEPTED: "bg-primary",
+    COMPLETED: "bg-success",
+    CANCELED: "bg-danger-text",
+};
+
+const LINE_CLASS = "flex justify-between gap-4 text-body-sm";
+
+/** 운영자 주문 상세. "/admin/orders/{orderId}" 경로. 조회만 한다. */
+export function OrderAdminDetailView({ orderId }: { orderId: number }) {
+    const {
+        data: order,
+        error,
+        reload,
+    } = useLoad(
+        String(orderId),
+        () => fetchAdminOrder(orderId),
+        "주문을 불러오지 못했어요",
+    );
+
+    const orderNo = order?.orderNo;
+    const status = order?.status;
+    const statusLabel = order?.statusLabel;
+    const testOrder = order?.testOrder ?? false;
+    const title = useMemo(
+        () =>
+            orderNo && status && statusLabel ? (
+                <>
+                    {orderNo}
+                    <OrderBadges
+                        status={status}
+                        statusLabel={statusLabel}
+                        testOrder={testOrder}
+                    />
+                </>
+            ) : undefined,
+        [orderNo, status, statusLabel, testOrder],
+    );
+    useMobileTopBar({ backHref: "/admin/orders", title });
+
+    return (
+        <>
+            <PageHeader
+                title={title}
+                back={{
+                    href: "/admin/orders",
+                    label: "주문 조회로 돌아가기",
+                }}
+            />
+            {!order ? (
+                <DetailState
+                    error={error}
+                    errorTitle="주문을 불러오지 못했어요"
+                    onRetry={reload}
+                />
+            ) : (
+                <PageBody>
+                    {/* 모바일은 한 줄로 진행 기록 → 주문 내용 → 주문 정보 → 결제, PC는 두 칸이다 */}
+                    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
+                        <div className="contents lg:flex lg:flex-col lg:gap-4">
+                            <SectionCard title="주문 내용" className="order-2">
+                                {order.items.map((item, index) => (
+                                    <p key={index} className={LINE_CLASS}>
+                                        <span>
+                                            {item.menuName}{" "}
+                                            <span className="text-text-tertiary">
+                                                {item.quantity}개
+                                            </span>
+                                        </span>
+                                        <span className="tabular-nums">
+                                            {formatPrice(item.lineAmount)}
+                                        </span>
+                                    </p>
+                                ))}
+                                <div className="h-px bg-border-default" />
+                                <p className={LINE_CLASS}>
+                                    <span>배달팁</span>
+                                    <span className="tabular-nums">
+                                        {formatPrice(order.deliveryFee)}
+                                    </span>
+                                </p>
+                                <p className={`${LINE_CLASS} font-bold`}>
+                                    <span>합계</span>
+                                    <span className="tabular-nums">
+                                        {formatPrice(order.totalAmount)}
+                                    </span>
+                                </p>
+                            </SectionCard>
+                            <SectionCard title="결제" className="order-4">
+                                <InfoList
+                                    rows={[
+                                        [
+                                            "결제 금액",
+                                            formatPrice(order.totalAmount),
+                                        ],
+                                        [
+                                            "결제 상태",
+                                            order.testOrder
+                                                ? "테스트 주문이라 결제가 없어요"
+                                                : "아직 결제를 연결하지 않았어요",
+                                        ],
+                                    ]}
+                                />
+                            </SectionCard>
+                        </div>
+                        <div className="contents lg:flex lg:flex-col lg:gap-4">
+                            <SectionCard title="진행 기록" className="order-1">
+                                {order.progress.length === 0 ? (
+                                    <p className="text-body-sm text-text-secondary">
+                                        아직 진행 기록이 없어요.
+                                    </p>
+                                ) : (
+                                    <ol className="flex flex-col gap-3">
+                                        {order.progress.map((step) => (
+                                            <li
+                                                key={step.type}
+                                                className="flex gap-3 text-body-sm"
+                                            >
+                                                <span
+                                                    aria-hidden="true"
+                                                    className={`mt-1.5 size-2.5 shrink-0 rounded-full ${DOT_CLASS[step.type]}`}
+                                                />
+                                                <span className="flex min-w-0 flex-1 flex-col">
+                                                    <strong>
+                                                        {step.title}
+                                                    </strong>
+                                                    {step.detail && (
+                                                        <span className="text-text-secondary">
+                                                            {step.detail}
+                                                        </span>
+                                                    )}
+                                                </span>
+                                                <span className="shrink-0 text-label text-text-tertiary tabular-nums">
+                                                    {formatFullDateTime(
+                                                        step.at,
+                                                    )}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ol>
+                                )}
+                            </SectionCard>
+                            <SectionCard title="주문 정보" className="order-3">
+                                <InfoList
+                                    rows={[
+                                        [
+                                            "가게",
+                                            <Link
+                                                key="store"
+                                                href={`/admin/stores/${order.storeId}`}
+                                                className="font-bold text-primary underline"
+                                            >
+                                                {order.storeName}
+                                            </Link>,
+                                        ],
+                                        ["손님", order.customerName ?? "—"],
+                                        ["연락처", order.phone],
+                                        ["배송지", order.address],
+                                        [
+                                            "요청사항",
+                                            order.requestMemo || "없음",
+                                        ],
+                                    ]}
+                                />
+                                <p className="text-caption text-text-tertiary">
+                                    손님 정보는 운영자에게도 가려서 보여 줘요.
+                                </p>
+                            </SectionCard>
+                        </div>
+                    </div>
+                </PageBody>
+            )}
+        </>
+    );
+}

@@ -14,6 +14,8 @@ interface AppMobileTopBarProps {
     menuButtonRef: RefObject<HTMLButtonElement | null>;
     /** 서랍 dialog의 id(`AppMobileDrawer`의 id와 맞춘다) */
     drawerId: string;
+    /** 메뉴 버튼에 빨간 점으로 알릴 내용(예: "새 주문 2건"). 없으면 점을 그리지 않는다. */
+    alert?: string;
 }
 
 /**
@@ -27,6 +29,7 @@ export function AppMobileTopBar({
     onMenuOpen,
     menuButtonRef,
     drawerId,
+    alert,
 }: AppMobileTopBarProps) {
     const config = useMobileTopBarConfig();
     const resolvedTitle = config?.title ?? title;
@@ -57,10 +60,10 @@ export function AppMobileTopBar({
                     ref={menuButtonRef}
                     type="button"
                     onClick={onMenuOpen}
-                    aria-label="메뉴 열기"
+                    aria-label={alert ? `메뉴 열기, ${alert}` : "메뉴 열기"}
                     aria-expanded={open}
                     aria-controls={drawerId}
-                    className="flex size-11 shrink-0 items-center justify-center text-text-primary"
+                    className="relative flex size-11 shrink-0 items-center justify-center text-text-primary"
                 >
                     <svg
                         viewBox="0 0 24 24"
@@ -73,6 +76,9 @@ export function AppMobileTopBar({
                     >
                         <path d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
+                    {alert && (
+                        <span className="absolute top-2 right-2 size-2.5 rounded-full border-2 border-white bg-danger" />
+                    )}
                 </button>
             )}
             <h1 className="flex flex-1 items-center gap-2 text-subheading font-bold text-text-primary">

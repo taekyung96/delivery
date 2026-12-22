@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { OrderStatusBadge } from "@/components/common/OrderStatusBadge";
 import { PageLoading } from "@/components/common/PageLoading";
 import type { OrderDetail } from "@/types/order";
-import { OrderActionButtons } from "./OrderActionButtons";
 import { OrderDetailContent } from "./OrderDetailContent";
-import type { OrderActions } from "./useOrderActions";
 
 /** 화면에 보이는 대화상자가 있는지. 숨겨진 화면에 남은 것은 세지 않는다. */
 function hasOpenDialog(): boolean {
@@ -19,16 +17,17 @@ interface OrderDetailPanelProps {
     order: OrderDetail | null;
     error: string | null;
     now: number;
-    actions: OrderActions;
+    /** 아래에 붙일 동작 버튼. 보기만 하는 화면은 넘기지 않는다. */
+    footer?: ReactNode;
     onClose: () => void;
 }
 
-/** 태블릿·PC의 오른쪽 주문 상세 패널(400px). 보드는 그대로 쓸 수 있다. */
+/** 태블릿·PC의 오른쪽 주문 상세 패널(400px). 뒤의 화면은 그대로 쓸 수 있다. */
 export function OrderDetailPanel({
     order,
     error,
     now,
-    actions,
+    footer,
     onClose,
 }: OrderDetailPanelProps) {
     const panelRef = useRef<HTMLElement>(null);
@@ -106,12 +105,11 @@ export function OrderDetailPanel({
                     <PageLoading message="주문을 불러오고 있어요" />
                 )}
             </div>
-            {order &&
-                (order.status === "PAID" || order.status === "COOKING") && (
-                    <div className="border-t border-bg-muted px-6 pt-4 pb-6">
-                        <OrderActionButtons order={order} actions={actions} />
-                    </div>
-                )}
+            {footer && (
+                <div className="border-t border-bg-muted px-6 pt-4 pb-6">
+                    {footer}
+                </div>
+            )}
         </aside>
     );
 }

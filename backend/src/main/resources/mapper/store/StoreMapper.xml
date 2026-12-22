@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.delivery.store.mapper.StoreMapper">
+
+    <sql id="searchFilter">
+        s.use_yn = 'Y'
+        <if test="nameLike != null">
+            AND (s.store_name ILIKE #{nameLike} ESCAPE '\' OR u.user_name ILIKE #{nameLike} ESCAPE '\')
+        </if>
+    </sql>
+
+    <!-- 분류와 메뉴 수는 하위 쿼리로 센다. 함께 JOIN하면 건수가 곱해진다 -->
+    <select id="findStores" resultType="com.delivery.store.vo.StoreAdminListRowVo">
+        SELECT
+            s.store_id AS store_id,
+            s.store_name AS store_name,
+            (SELECT string_agg(c.category_code, ',' ORDER BY c.category_code)
+               FROM tb_store_category c WHERE c.store_id = s.store_id) AS category_codes,
+            u.user_id AS owner_user_id,
+            u.user_name AS owner_name,
+            (s.open_yn = 'Y') AS open,
+            (SELECT COUNT(*) FROM tb_menu m WHERE m.store_id = s.store_id AND m.use_yn = 'Y') AS menu_count,
+            s.created_at AS created_at
+        FROM tb_store s
+        JOIN tb_user u ON u.user_id = s.owner_user_id
+        WHERE <include refid="searchFilter"/>
+        <if test="status == 'OPEN'">
+            AND s.open_yn = 'Y'
+        </if>
+        <if test="status == 'CLOSED'">
+            AND s.open_yn = 'N'
+        </if>
+        ORDER BY s.created_at DESC, s.store_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countStores" resultType="com.delivery.store.vo.StoreAdminCountsVo">
+        SELECT
+            COUNT(*) AS "all",
+            COUNT(*) FILTER (WHERE s.open_yn = 'Y') AS open,
+            COUNT(*) FILTER (WHERE s.open_yn = 'N') AS closed
+        FROM tb_store s
+        JOIN tb_user u ON u.user_id = s.owner_user_id
+        WHERE <include refid="searchFilter"/>
+    </select>
+
+</mapper>

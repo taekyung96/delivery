@@ -3,11 +3,20 @@
 import { useState } from "react";
 import { Badge } from "@/components/common/Badge";
 import { FilterChips } from "@/components/common/FilterChips";
+import { ListCard } from "@/components/common/ListCard";
 import { ListSkeleton } from "@/components/common/ListSkeleton";
+import { ListToolbar } from "@/components/common/ListToolbar";
 import { Pagination } from "@/components/common/Pagination";
+import {
+    PeriodSelect,
+    type PeriodDays,
+} from "@/components/common/PeriodSelect";
 import { SearchField } from "@/components/common/SearchField";
-import { TD_CLASS, TH_CLASS } from "@/components/common/tableClass";
-import { FIELD_CLASS } from "@/components/common/TextField";
+import {
+    TABLE_WRAP_CLASS,
+    TD_CLASS,
+    TH_CLASS,
+} from "@/components/common/tableClass";
 import { useLoad } from "@/hooks/useLoad";
 import { fetchMailHistories } from "@/lib/api/adminMail";
 import { mailFailureLabel } from "@/lib/constants/mailFailure";
@@ -20,14 +29,6 @@ const RESULT_FILTERS = [
     { value: "SUCCESS", label: "보냄", countKey: "success" },
     { value: "FAIL", label: "실패", countKey: "fail" },
 ] as const;
-
-/** 기간 선택. 0은 전체 기간. */
-const PERIODS = [
-    { days: 7, label: "최근 7일" },
-    { days: 30, label: "최근 30일" },
-    { days: 90, label: "최근 90일" },
-    { days: 0, label: "전체 기간" },
-];
 
 function ResultBadges({ item }: { item: MailHistoryItem }) {
     return (
@@ -43,7 +44,7 @@ function ResultBadges({ item }: { item: MailHistoryItem }) {
 /** 발송 이력 목록. 결과·기간·검색으로 좁힌다. */
 export function HistoriesPage() {
     const [result, setResult] = useState<MailSendResult | null>(null);
-    const [days, setDays] = useState(30);
+    const [days, setDays] = useState<PeriodDays>(30);
     const [q, setQ] = useState("");
     const [page, setPage] = useState(0);
     const { data, loading, error } = useLoad(
@@ -61,36 +62,33 @@ export function HistoriesPage() {
 
     return (
         <MailSection>
-            <div className="flex flex-col-reverse gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <FilterChips<MailSendResult | null>
-                    label="결과"
-                    options={RESULT_FILTERS.map((filter) => ({
-                        value: filter.value,
-                        label: filter.label,
-                        count: data?.counts[filter.countKey],
-                    }))}
-                    value={result}
-                    onChange={(next) => {
-                        setResult(next);
-                        setPage(0);
-                    }}
-                />
-                <div className="flex flex-col gap-2 md:flex-row">
-                    <select
-                        aria-label="기간"
-                        value={days}
-                        onChange={(event) => {
-                            setDays(Number(event.target.value));
+            <ListToolbar
+                filters={
+                    <FilterChips<MailSendResult | null>
+                        label="결과"
+                        options={RESULT_FILTERS.map((filter) => ({
+                            value: filter.value,
+                            label: filter.label,
+                            count: data?.counts[filter.countKey],
+                        }))}
+                        value={result}
+                        onChange={(next) => {
+                            setResult(next);
                             setPage(0);
                         }}
-                        className={`${FIELD_CLASS} border-border-default`}
-                    >
-                        {PERIODS.map((period) => (
-                            <option key={period.days} value={period.days}>
-                                {period.label}
-                            </option>
-                        ))}
-                    </select>
+                    />
+                }
+                period={
+                    <PeriodSelect
+                        options={[7, 30, 90, 0]}
+                        value={days}
+                        onChange={(next) => {
+                            setDays(next);
+                            setPage(0);
+                        }}
+                    />
+                }
+                search={
                     <SearchField
                         label="받는 사람 이름 또는 이메일 검색"
                         placeholder="받는 사람 이름 또는 이메일로 찾기"
@@ -99,8 +97,8 @@ export function HistoriesPage() {
                             setPage(0);
                         }}
                     />
-                </div>
-            </div>
+                }
+            />
             {error && (
                 <p role="alert" className="text-body-sm text-danger-text">
                     {error}
@@ -114,7 +112,7 @@ export function HistoriesPage() {
             )}
             {items && items.length > 0 && (
                 <>
-                    <div className="hidden overflow-x-auto rounded-xl border border-border-default md:block">
+                    <div className={TABLE_WRAP_CLASS}>
                         <table className="w-full border-collapse">
                             <thead>
                                 <tr>
@@ -177,10 +175,7 @@ export function HistoriesPage() {
                     </div>
                     <div className="flex flex-col gap-3 md:hidden">
                         {items.map((item) => (
-                            <div
-                                key={item.historyId}
-                                className="flex flex-col gap-2 rounded-xl border border-border-default p-4"
-                            >
+                            <ListCard key={item.historyId}>
                                 <span className="flex items-center justify-between gap-2">
                                     <strong className="text-body">
                                         {item.userName}
@@ -205,7 +200,7 @@ export function HistoriesPage() {
                                         </span>
                                     )}
                                 </span>
-                            </div>
+                            </ListCard>
                         ))}
                     </div>
                 </>

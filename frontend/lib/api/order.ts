@@ -1,4 +1,9 @@
 import { apiFetch } from "@/lib/api/client";
+import { queryString } from "@/lib/api/queryString";
+import type {
+    OrderHistoryFilter,
+    OrderHistoryResult,
+} from "@/types/adminQuery";
 import type { OrderBoard, OrderDetail } from "@/types/order";
 
 /** 주문 알림 SSE 주소. EventSource는 같은 출처의 쿠키를 그대로 보낸다. */
@@ -40,4 +45,16 @@ export function completeOrder(orderId: number): Promise<OrderDetail> {
 
 export function createTestOrder(): Promise<OrderDetail> {
     return apiFetch<OrderDetail>("/api/owner/orders/test", { method: "POST" });
+}
+
+/** 끝난 주문 목록. 합계는 기간만 반영한다. */
+export function fetchOrderHistory(params: {
+    status?: OrderHistoryFilter;
+    q?: string;
+    days?: number;
+    page: number;
+}): Promise<OrderHistoryResult> {
+    return apiFetch<OrderHistoryResult>(
+        `/api/owner/orders/history?${queryString(params)}`,
+    );
 }

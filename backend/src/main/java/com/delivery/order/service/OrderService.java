@@ -2,6 +2,7 @@ package com.delivery.order.service;
 
 import com.delivery.order.vo.OrderBoardResponseVo;
 import com.delivery.order.vo.OrderDetailResponseVo;
+import com.delivery.order.vo.OrderHistoryResponseVo;
 
 /**
  * 사장님 주문 조회·수락·거절·조리 완료·테스트 주문. 로그인한 사장님 가게의 주문만 다룬다 — 가게가 없으면
@@ -11,6 +12,15 @@ public interface OrderService {
 
     /** 신규·조리 중 전부와 오늘(한국 시간) 끝난 주문 최근 50건. 가게가 없으면 빈 보드. */
     OrderBoardResponseVo findBoard(Long ownerUserId);
+
+    /**
+     * 내 가게의 끝난(조리 완료·거절·취소) 주문. 가게가 없으면 빈 목록.
+     *
+     * @param status COMPLETED | CLOSED(거절·취소), 전체면 null
+     * @param q      주문번호 부분 검색
+     * @param days   1·7·30·90, 전체 기간이면 null. 합계는 기간만 반영한다
+     */
+    OrderHistoryResponseVo findHistory(Long ownerUserId, String status, String q, Integer days, int page);
 
     OrderDetailResponseVo findOrder(Long ownerUserId, Long orderId);
 

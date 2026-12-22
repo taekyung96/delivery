@@ -1,5 +1,6 @@
 package com.delivery.mail.service.impl;
 
+import com.delivery.global.response.PageResponseVo;
 import com.delivery.global.config.ClockConfig;
 import com.delivery.global.crypto.CryptoProperties;
 import com.delivery.global.exception.BusinessException;
@@ -485,6 +486,6 @@ public class MailCampaignServiceImpl implements MailCampaignService {
     }
 
     private static int totalPages(long total) {
-        return (int) ((total + PAGE_SIZE - 1) / PAGE_SIZE);
+        return PageResponseVo.totalPages(total, PAGE_SIZE);
     }
 }

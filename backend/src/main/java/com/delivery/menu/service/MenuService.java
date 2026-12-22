@@ -15,6 +15,9 @@ public interface MenuService {
     /** 로그인한 사장님 가게의 메뉴 목록. 삭제 제외, 등록순(menu_id 오름차순) (D2). */
     List<MenuItemResponseVo> findMyMenus(Long ownerUserId);
 
+    /** 가게의 메뉴 목록(삭제 제외, 등록순). 소유 확인이 없어 운영자 조회에서만 쓴다. */
+    List<MenuItemResponseVo> findMenusByStore(Long storeId);
+
     /** 새 메뉴를 만든다. 이름·설명·가격을 검증한다 (D7). */
     MenuItemResponseVo createMenu(Long ownerUserId, MenuSaveRequestVo request);
 

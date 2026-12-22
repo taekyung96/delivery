@@ -1,13 +1,24 @@
 import type { ReactNode } from "react";
-import { formatHourMinute, minutesBetween } from "@/lib/utils/formatDateTime";
+import {
+    formatFullDate,
+    formatFullDateTime,
+    formatHourMinute,
+    minutesBetween,
+} from "@/lib/utils/formatDateTime";
 import { formatPrice } from "@/lib/utils/formatPrice";
 import type { OrderDetail } from "@/types/order";
 
 /** 접수부터 지금(또는 끝)까지의 시각 줄. */
 function timeline(order: OrderDetail, now: number): string {
-    const parts = [`${formatHourMinute(order.paidAt)} 접수`];
+    // 오늘 주문은 시각만, 지난 날의 주문은 연도까지 보여준다
+    const format =
+        formatFullDate(order.paidAt) ===
+        formatFullDate(new Date(now).toISOString())
+            ? formatHourMinute
+            : formatFullDateTime;
+    const parts = [`${format(order.paidAt)} 접수`];
     if (order.acceptedAt) {
-        parts.push(`${formatHourMinute(order.acceptedAt)} 수락`);
+        parts.push(`${format(order.acceptedAt)} 수락`);
     }
     if (order.status === "PAID") {
         const waited = minutesBetween(order.paidAt, now);
@@ -17,7 +28,7 @@ function timeline(order: OrderDetail, now: number): string {
         parts.push(`조리 ${minutesBetween(order.acceptedAt, now)}분째`);
     }
     if (order.finishedAt) {
-        const finished = `${formatHourMinute(order.finishedAt)} ${order.statusLabel}`;
+        const finished = `${format(order.finishedAt)} ${order.statusLabel}`;
         parts.push(
             order.status === "COMPLETED" && order.acceptedAt
                 ? `${finished} (조리 ${minutesBetween(order.acceptedAt, new Date(order.finishedAt).getTime())}분)`

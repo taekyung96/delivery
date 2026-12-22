@@ -36,7 +36,12 @@ public class MenuServiceImpl implements MenuService {
     @Override
     @Transactional(readOnly = true)
     public List<MenuItemResponseVo> findMyMenus(Long ownerUserId) {
-        Long storeId = requireStoreId(ownerUserId);
+        return findMenusByStore(requireStoreId(ownerUserId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MenuItemResponseVo> findMenusByStore(Long storeId) {
         return menuRepository.findActiveByStoreIdOrderByMenuIdAsc(storeId).stream()
                 .map(this::toResponse)
                 .toList();

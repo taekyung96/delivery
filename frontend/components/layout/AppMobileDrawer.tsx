@@ -11,6 +11,8 @@ interface AppMobileDrawerProps {
     /** 닫힐 때 포커스를 돌려줄 메뉴 버튼 */
     menuButtonRef: RefObject<HTMLButtonElement | null>;
     menu: AppMenuItem[];
+    /** 메뉴 옆 건수 — `AppSidebarContent`와 같다. */
+    badges?: Record<string, number>;
     pathname: string;
     subtitle?: string;
     /** 로고 크기 — `AppSidebarContent`와 같다. */
@@ -32,6 +34,7 @@ export function AppMobileDrawer({
     onClose,
     menuButtonRef,
     menu,
+    badges,
     pathname,
     subtitle,
     logoSize,
@@ -89,6 +92,7 @@ export function AppMobileDrawer({
             >
                 <AppSidebarContent
                     menu={menu}
+                    badges={badges}
                     pathname={pathname}
                     subtitle={subtitle}
                     logoSize={logoSize}

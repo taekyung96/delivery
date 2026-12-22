@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.delivery.order.mapper.OrderMapper">
+
+    <!-- 목록 1행. 첫 메뉴와 줄 수를 함께 읽어 주문마다 추가 쿼리가 나가지 않게 한다 -->
+    <sql id="listSelect">
+        SELECT
+            o.order_id AS order_id,
+            o.order_no AS order_no,
+            s.store_name AS store_name,
+            i.menu_name AS first_menu_name,
+            COALESCE(i.quantity, 0) AS first_quantity,
+            COALESCE(i.line_count, 0) AS line_count,
+            o.total_amount AS total_amount,
+            o.order_status AS order_status,
+            o.canceled_by AS canceled_by,
+            (o.test_order_yn = 'Y') AS test_order,
+            COALESCE(o.paid_at, o.created_at) AS ordered_at
+        FROM tb_order o
+        JOIN tb_store s ON s.store_id = o.store_id
+        LEFT JOIN LATERAL (
+            SELECT menu_name, quantity, COUNT(*) OVER () AS line_count
+            FROM tb_order_item
+            WHERE order_id = o.order_id
+            ORDER BY order_item_id
+            LIMIT 1
+        ) i ON true
+    </sql>
+
+    <sql id="adminFilter">
+        <if test="keywordLike != null">
+            AND (o.order_no ILIKE #{keywordLike} ESCAPE '\' OR s.store_name ILIKE #{keywordLike} ESCAPE '\')
+        </if>
+        <if test="since != null">
+            AND o.created_at &gt;= #{since}
+        </if>
+    </sql>
+
+    <select id="findOrders" resultType="com.delivery.order.vo.OrderListRowVo">
+        <include refid="listSelect"/>
+        <where>
+            <choose>
+                <when test="status == 'CLOSED'">AND o.order_status IN ('CANCELED', 'FAILED')</when>
+                <when test="status != null">AND o.order_status = #{status}</when>
+            </choose>
+            <if test="storeId != null">
+                AND o.store_id = #{storeId}
+            </if>
+            <include refid="adminFilter"/>
+        </where>
+        ORDER BY o.created_at DESC, o.order_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countOrders" resultType="com.delivery.order.vo.OrderAdminCountsVo">
+        SELECT
+            COUNT(*) AS "all",
+            COUNT(*) FILTER (WHERE o.order_status = 'PAID') AS paid,
+            COUNT(*) FILTER (WHERE o.order_status = 'COOKING') AS cooking,
+            COUNT(*) FILTER (WHERE o.order_status = 'COMPLETED') AS completed,
+            COUNT(*) FILTER (WHERE o.order_status IN ('CANCELED', 'FAILED')) AS closed
+        FROM tb_order o
+        JOIN tb_store s ON s.store_id = o.store_id
+        <where>
+            <include refid="adminFilter"/>
+        </where>
+    </select>
+
+    <!-- 사장님에게 보이는 끝난 주문: 조리 완료, 그리고 결제된 뒤 시스템이 아닌 주체가 취소한 주문 -->
+    <sql id="historyFilter">
+        o.store_id = #{storeId}
+        AND o.paid_at IS NOT NULL
+        AND (o.order_status = 'COMPLETED' OR (o.order_status = 'CANCELED' AND o.canceled_by &lt;&gt; 'SYSTEM'))
+        <if test="since != null">
+            AND o.paid_at &gt;= #{since}
+        </if>
+    </sql>
+
+    <select id="findHistories" resultType="com.delivery.order.vo.OrderListRowVo">
+        <include refid="listSelect"/>
+        WHERE <include refid="historyFilter"/>
+        <if test="status == 'COMPLETED'">
+            AND o.order_status = 'COMPLETED'
+        </if>
+        <if test="status == 'CLOSED'">
+            AND o.order_status = 'CANCELED'
+        </if>
+        <if test="keywordLike != null">
+            AND o.order_no ILIKE #{keywordLike} ESCAPE '\'
+        </if>
+        ORDER BY o.paid_at DESC, o.order_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countHistories" resultType="com.delivery.order.vo.OrderHistoryCountsVo">
+        SELECT
+            COUNT(*) AS "all",
+            COUNT(*) FILTER (WHERE o.order_status = 'COMPLETED') AS completed,
+            COUNT(*) FILTER (WHERE o.order_status = 'CANCELED') AS closed
+        FROM tb_order o
+        WHERE <include refid="historyFilter"/>
+        <if test="keywordLike != null">
+            AND o.order_no ILIKE #{keywordLike} ESCAPE '\'
+        </if>
+    </select>
+
+    <select id="sumSales" resultType="com.delivery.order.vo.OrderSalesVo">
+        SELECT COUNT(*) AS count, COALESCE(SUM(o.total_amount), 0)::bigint AS amount
+        FROM tb_order o
+        WHERE <include refid="historyFilter"/>
+          AND o.order_status = 'COMPLETED'
+          AND o.test_order_yn = 'N'
+    </select>
+
+</mapper>

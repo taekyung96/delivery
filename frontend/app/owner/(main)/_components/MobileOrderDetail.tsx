@@ -1,56 +1,51 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useMemo } from "react";
 import { NoticeBox } from "@/components/common/NoticeBox";
+import { OrderDetailContent } from "@/components/common/OrderDetailContent";
 import { OrderStatusBadge } from "@/components/common/OrderStatusBadge";
 import { PageLoading } from "@/components/common/PageLoading";
 import { useToastBottomOffset } from "@/components/common/Toast";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
+import { useOwnerOrders } from "@/components/layout/OwnerOrdersProvider";
 import { PageBody } from "@/components/layout/PageBody";
 import { useDesktopRedirect } from "@/hooks/useDesktopRedirect";
 import { useNow } from "@/hooks/useNow";
-import { useOrderStream } from "@/hooks/useOrderStream";
-import { fetchOrderBoard } from "@/lib/api/order";
+import { useOrderDetail } from "@/hooks/useOrderDetail";
+import type { OrderDetail } from "@/types/order";
 import { OrderActionButtons } from "./OrderActionButtons";
-import { OrderDetailContent } from "./OrderDetailContent";
 import { useOrderActions } from "./useOrderActions";
-import { useOrderDetail } from "./useOrderDetail";
 
 /** 기본 조리 시간을 못 받았을 때의 값(백엔드 기본값과 같다). */
 const FALLBACK_COOK_MINUTES = 30;
 
-/** 모바일 주문 상세. 768px 이상이면 보드의 옆 패널로 보낸다. */
+/** 모바일 주문 상세. 768px 이상이면 온 화면(보드·지난 주문)의 옆 패널로 보낸다. */
 export function MobileOrderDetail({ orderId }: { orderId: number }) {
-    useDesktopRedirect(`/owner?orderId=${orderId}`);
+    // 지난 주문에서 왔으면 ?from=history가 붙어 있다
+    const originPath =
+        useSearchParams().get("from") === "history"
+            ? "/owner/orders"
+            : "/owner";
+    useDesktopRedirect(`${originPath}?orderId=${orderId}`);
     const now = useNow();
-    const [refreshKey, setRefreshKey] = useState(0);
-    const refresh = () => setRefreshKey((key) => key + 1);
-    const { order, error, apply } = useOrderDetail(orderId, refreshKey);
-    const { disconnected } = useOrderStream(order !== null, refresh);
+    const {
+        board,
+        disconnected,
+        reload,
+        applyChange: applyBoardChange,
+    } = useOwnerOrders();
+    // 보드가 새로 조회될 때마다(알림·재연결) 상세도 다시 조회한다
+    const { order, error, apply } = useOrderDetail(orderId, board);
 
-    const [defaultCookMinutes, setDefaultCookMinutes] = useState(
-        FALLBACK_COOK_MINUTES,
-    );
-    useEffect(() => {
-        let active = true;
-        fetchOrderBoard()
-            .then((board) => {
-                if (active) {
-                    setDefaultCookMinutes(board.defaultCookMinutes);
-                }
-            })
-            .catch(() => {
-                // 기본값을 그대로 쓴다
-            });
-        return () => {
-            active = false;
-        };
-    }, []);
-
+    function applyChange(changed: OrderDetail) {
+        applyBoardChange(changed);
+        apply(changed);
+    }
     const { actions, dialogs } = useOrderActions({
-        defaultCookMinutes,
-        onChanged: apply,
-        onStale: refresh,
+        defaultCookMinutes: board?.defaultCookMinutes ?? FALLBACK_COOK_MINUTES,
+        onChanged: applyChange,
+        onStale: () => void reload(),
     });
 
     const hasFooter = order?.status === "PAID" || order?.status === "COOKING";
@@ -67,7 +62,11 @@ export function MobileOrderDetail({ orderId }: { orderId: number }) {
             ) : undefined,
         [status, statusLabel],
     );
-    useMobileTopBar({ title: "주문 상세", backHref: "/owner", action: badge });
+    useMobileTopBar({
+        title: "주문 상세",
+        backHref: originPath,
+        action: badge,
+    });
 
     if (!order) {
         return (
