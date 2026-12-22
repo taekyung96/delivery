@@ -12,17 +12,34 @@ import { useOwnerStore } from "@/components/layout/OwnerStoreProvider";
 import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
+import { useOrderSave } from "@/hooks/useOrderSave";
 import { useOptimisticToggle } from "@/hooks/useOptimisticToggle";
 import { PHOTO_FAILED_MESSAGE, saveWithPhoto } from "@/hooks/usePhotoUpload";
-import { messageOf } from "@/lib/api/client";
+import { ApiError, messageOf } from "@/lib/api/client";
 import {
     changeMenuSoldOut,
     createMenu,
-    fetchMyMenus,
+    fetchMenuBoard,
+    saveMenuCategoryOrder,
+    saveMenuOrder,
     updateMenu,
     uploadMenuImage,
 } from "@/lib/api/menu";
-import type { MenuItem, MenuSaveRequest } from "@/types/menu";
+import {
+    applyLayout,
+    groupMenus,
+    layoutOf,
+    moveItem,
+    uncategorize,
+    upsertMenu,
+} from "@/lib/utils/menuOrder";
+import type {
+    MenuCategory,
+    MenuItem,
+    MenuOrderGroup,
+    MenuSaveRequest,
+} from "@/types/menu";
+import { CategoryManageDialog } from "./CategoryManageDialog";
 import { DeleteMenuDialog } from "./DeleteMenuDialog";
 import { MenuEditForm } from "./MenuEditForm";
 import { MenuList } from "./MenuList";
@@ -69,6 +86,8 @@ export function MenuPageView() {
     } = useOwnerStore();
     const storeId = store?.storeId;
     const [menus, setMenus] = useState<MenuItem[]>([]);
+    const [categories, setCategories] = useState<MenuCategory[]>([]);
+    const [manageOpen, setManageOpen] = useState(false);
     const [menusLoading, setMenusLoading] = useState(true);
     const [menusError, setMenusError] = useState<string | null>(null);
     const [reloadToken, setReloadToken] = useState(0);
@@ -92,10 +111,11 @@ export function MenuPageView() {
             return undefined;
         }
         let active = true;
-        fetchMyMenus()
-            .then((result) => {
+        fetchMenuBoard()
+            .then(([nextMenus, nextCategories]) => {
                 if (active) {
-                    setMenus(result);
+                    setMenus(nextMenus);
+                    setCategories(nextCategories);
                 }
             })
             .catch((err: unknown) => {
@@ -125,6 +145,49 @@ export function MenuPageView() {
         setReloadToken((token) => token + 1);
     }
 
+    /** 화면을 유지한 채 메뉴·카테고리를 다시 불러온다. */
+    function reload() {
+        setMenusError(null);
+        setReloadToken((token) => token + 1);
+    }
+
+    const saveOrder = useOrderSave<MenuOrderGroup[]>({
+        send: saveMenuOrder,
+        apply: (layout) => setMenus((prev) => applyLayout(prev, layout)),
+        reload,
+    });
+    const saveCategoryOrder = useOrderSave<number[]>({
+        send: saveMenuCategoryOrder,
+        apply: (ids) =>
+            setCategories((prev) => {
+                const rank = (c: MenuCategory) => {
+                    const index = ids.indexOf(c.menuCategoryId);
+                    return index < 0 ? ids.length : index;
+                };
+                return [...prev].sort((a, b) => rank(a) - rank(b));
+            }),
+        reload,
+    });
+    const groups = groupMenus(optimisticMenus, categories);
+
+    function handleMenuMove(
+        menuId: number,
+        toKey: number | null,
+        index: number,
+    ) {
+        saveOrder(
+            layoutOf(groups),
+            layoutOf(moveItem(groups, menuId, toKey, index)),
+        );
+    }
+
+    function handleCategoryMove(menuCategoryId: number, index: number) {
+        const before = categories.map((c) => c.menuCategoryId);
+        const next = before.filter((id) => id !== menuCategoryId);
+        next.splice(index, 0, menuCategoryId);
+        saveCategoryOrder(before, next);
+    }
+
     const selectedMenu =
         menuIdParam && menuIdParam !== "new"
             ? (optimisticMenus.find((m) => String(m.menuId) === menuIdParam) ??
@@ -143,8 +206,13 @@ export function MenuPageView() {
             () => setOptimisticSoldOut({ menuId: menu.menuId, soldOut }),
             async () => {
                 const result = await changeMenuSoldOut(menu.menuId, soldOut);
+                // 순서 저장과 겹쳐도 화면의 배치는 그대로 두고 품절 여부만 반영한다
                 setMenus((prev) =>
-                    prev.map((m) => (m.menuId === result.menuId ? result : m)),
+                    prev.map((m) =>
+                        m.menuId === result.menuId
+                            ? { ...m, soldOut: result.soldOut }
+                            : m,
+                    ),
                 );
             },
             "품절 상태를 바꾸지 못했어요",
@@ -173,12 +241,7 @@ export function MenuPageView() {
                 return;
             }
             const { saved, photoFailed } = outcome;
-            setMenus((prev) => {
-                const exists = prev.some((m) => m.menuId === saved.menuId);
-                return exists
-                    ? prev.map((m) => (m.menuId === saved.menuId ? saved : m))
-                    : [...prev, saved];
-            });
+            setMenus((prev) => upsertMenu(prev, saved));
             showToast(
                 photoFailed
                     ? { variant: "error", message: PHOTO_FAILED_MESSAGE }
@@ -187,6 +250,13 @@ export function MenuPageView() {
             // 추가 직후에는 같은 패널을 그대로 수정 모드로 전환한다 (D4)
             router.replace(`/owner/menu?menuId=${saved.menuId}`);
         } catch (err) {
+            // 다른 오류에서는 다시 부르지 않는다 — 조회까지 실패하면 입력하던 폼이 사라진다
+            if (
+                err instanceof ApiError &&
+                err.code === "MENU_CATEGORY_NOT_FOUND"
+            ) {
+                reload();
+            }
             showToast({
                 variant: "error",
                 message: messageOf(err, "저장하지 못했어요"),
@@ -251,17 +321,26 @@ export function MenuPageView() {
                 title="메뉴 관리"
                 actions={
                     store ? (
-                        <Button
-                            variant="primary"
-                            size="medium"
-                            data-leave=""
-                            onClick={() =>
-                                router.push("/owner/menu?menuId=new")
-                            }
-                        >
-                            <PlusIcon size={20} />
-                            메뉴 추가
-                        </Button>
+                        <div className="flex shrink-0 gap-2">
+                            <Button
+                                variant="outline"
+                                size="medium"
+                                onClick={() => setManageOpen(true)}
+                            >
+                                카테고리 관리
+                            </Button>
+                            <Button
+                                variant="primary"
+                                size="medium"
+                                data-leave=""
+                                onClick={() =>
+                                    router.push("/owner/menu?menuId=new")
+                                }
+                            >
+                                <PlusIcon size={20} />
+                                메뉴 추가
+                            </Button>
+                        </div>
                     ) : undefined
                 }
             />
@@ -300,18 +379,29 @@ export function MenuPageView() {
                     )}
                     {store && !loadError && (
                         <>
-                            <p className="text-caption text-text-tertiary md:hidden">
-                                메뉴를 누르면 수정 화면이 열려요. 스위치를 끄면
-                                품절로 보여요
-                            </p>
+                            <div className="flex items-center gap-3 md:hidden">
+                                <p className="flex-1 text-caption text-text-tertiary">
+                                    메뉴를 누르면 수정해요. 손잡이를 끌면 순서가
+                                    바뀌어요
+                                </p>
+                                <Button
+                                    variant="outline"
+                                    size="medium"
+                                    className="shrink-0"
+                                    onClick={() => setManageOpen(true)}
+                                >
+                                    카테고리 관리
+                                </Button>
+                            </div>
                             <div className="md:grid md:grid-cols-[6fr_5fr] md:items-start md:gap-4">
-                                {optimisticMenus.length === 0 ? (
+                                {groups.length === 0 ? (
                                     <p className="text-body-sm text-text-secondary">
                                         아직 메뉴가 없어요. 메뉴를 추가해
                                         주세요.
                                     </p>
                                 ) : (
                                     <MenuList
+                                        groups={groups}
                                         items={optimisticMenus}
                                         selectedMenuId={
                                             selectedMenu?.menuId ?? null
@@ -327,6 +417,7 @@ export function MenuPageView() {
                                             )
                                         }
                                         onSoldOutChange={handleSoldOutChange}
+                                        onMove={handleMenuMove}
                                     />
                                 )}
                                 <section
@@ -363,6 +454,7 @@ export function MenuPageView() {
                                                         ? selectedMenu
                                                         : null
                                                 }
+                                                categories={categories}
                                                 savePending={saveAction.pending}
                                                 onSubmit={handleFormSubmit}
                                                 onMenuChanged={(updated) =>
@@ -370,7 +462,11 @@ export function MenuPageView() {
                                                         prev.map((m) =>
                                                             m.menuId ===
                                                             updated.menuId
-                                                                ? updated
+                                                                ? {
+                                                                      ...updated,
+                                                                      menuCategoryId:
+                                                                          m.menuCategoryId,
+                                                                  }
                                                                 : m,
                                                         ),
                                                     )
@@ -408,6 +504,32 @@ export function MenuPageView() {
                     )}
                 </div>
             </PageBody>
+            <CategoryManageDialog
+                open={manageOpen}
+                onClose={() => setManageOpen(false)}
+                categories={categories}
+                menus={menus}
+                onCreated={(category) =>
+                    setCategories((prev) => [...prev, category])
+                }
+                onRenamed={(category) =>
+                    setCategories((prev) =>
+                        prev.map((c) =>
+                            c.menuCategoryId === category.menuCategoryId
+                                ? category
+                                : c,
+                        ),
+                    )
+                }
+                onDeleted={(menuCategoryId) => {
+                    setCategories((prev) =>
+                        prev.filter((c) => c.menuCategoryId !== menuCategoryId),
+                    );
+                    setMenus((prev) => uncategorize(prev, menuCategoryId));
+                }}
+                onMove={handleCategoryMove}
+                onStale={reload}
+            />
             <DeleteMenuDialog
                 open={deleteOpen}
                 onClose={() => setDeleteOpen(false)}

@@ -11,14 +11,14 @@ import { PageBody } from "@/components/layout/PageBody";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useDesktopRedirect } from "@/hooks/useDesktopRedirect";
 import { PHOTO_FAILED_MESSAGE, saveWithPhoto } from "@/hooks/usePhotoUpload";
-import { messageOf } from "@/lib/api/client";
+import { ApiError, messageOf } from "@/lib/api/client";
 import {
     createMenu,
-    fetchMyMenus,
+    fetchMenuBoard,
     updateMenu,
     uploadMenuImage,
 } from "@/lib/api/menu";
-import type { MenuItem, MenuSaveRequest } from "@/types/menu";
+import type { MenuCategory, MenuItem, MenuSaveRequest } from "@/types/menu";
 import { DeleteMenuDialog } from "./DeleteMenuDialog";
 import { MenuEditForm } from "./MenuEditForm";
 
@@ -46,20 +46,19 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
             : `/owner/menu?menuId=${menuId}`,
     );
 
-    const [menus, setMenus] = useState<MenuItem[] | null>(
-        mode === "add" ? [] : null,
-    );
+    const [menus, setMenus] = useState<MenuItem[] | null>(null);
+    const [categories, setCategories] = useState<MenuCategory[]>([]);
+    // 저장 때 카테고리가 지워졌으면 다시 불러온다
+    const [reloadToken, setReloadToken] = useState(0);
     const [loadError, setLoadError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (mode !== "edit") {
-            return;
-        }
         let active = true;
-        fetchMyMenus()
-            .then((result) => {
+        fetchMenuBoard()
+            .then(([nextMenus, nextCategories]) => {
                 if (active) {
-                    setMenus(result);
+                    setMenus(nextMenus);
+                    setCategories(nextCategories);
                 }
             })
             .catch((err: unknown) => {
@@ -72,7 +71,7 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
         return () => {
             active = false;
         };
-    }, [mode]);
+    }, [reloadToken]);
 
     const menu =
         mode === "edit"
@@ -115,6 +114,12 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
                 router.push("/owner/menu");
             }
         } catch (err) {
+            if (
+                err instanceof ApiError &&
+                err.code === "MENU_CATEGORY_NOT_FOUND"
+            ) {
+                setReloadToken((token) => token + 1);
+            }
             showToast({
                 variant: "error",
                 message: messageOf(err, "저장하지 못했어요"),
@@ -180,6 +185,7 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
                     key={formKey}
                     formId={FORM_ID}
                     menu={menu}
+                    categories={categories}
                     savePending={saveAction.pending}
                     onSubmit={handleSubmit}
                     onMenuChanged={(updated) =>

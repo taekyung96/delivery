@@ -107,7 +107,7 @@ class OrderOwnerApiIntegrationTest {
 
     private Cookie ownerWithMenu() {
         Long ownerId = createOwnerWithStore();
-        menuService.createMenu(ownerId, new MenuSaveRequestVo("후라이드", null, 15000L));
+        menuService.createMenu(ownerId, new MenuSaveRequestVo("후라이드", null, 15000L, null));
         return cookie(ownerId, UserRole.OWNER);
     }
 
@@ -315,7 +315,7 @@ class OrderOwnerApiIntegrationTest {
     void testOrder_noSellableMenu_rejected() throws Exception {
         Long ownerId = createOwnerWithStore();
         Cookie access = cookie(ownerId, UserRole.OWNER);
-        Long menuId = menuService.createMenu(ownerId, new MenuSaveRequestVo("품절 메뉴", null, 1000L)).menuId();
+        Long menuId = menuService.createMenu(ownerId, new MenuSaveRequestVo("품절 메뉴", null, 1000L, null)).menuId();
         menuService.changeSoldOut(ownerId, menuId, true);
 
         send(access, "/api/owner/orders/test", null)

@@ -7,6 +7,7 @@ import {
     PhotoPickButton,
 } from "@/components/common/PhotoPickButton";
 import { PictureFrame } from "@/components/common/PictureFrame";
+import { SelectField } from "@/components/common/SelectField";
 import { Switch } from "@/components/common/Switch";
 import { TextAreaField } from "@/components/common/TextAreaField";
 import { TextField } from "@/components/common/TextField";
@@ -14,7 +15,7 @@ import { useOptimisticToggle } from "@/hooks/useOptimisticToggle";
 import { usePhotoUpload } from "@/hooks/usePhotoUpload";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { changeMenuSoldOut, uploadMenuImage } from "@/lib/api/menu";
-import type { MenuItem, MenuSaveRequest } from "@/types/menu";
+import type { MenuCategory, MenuItem, MenuSaveRequest } from "@/types/menu";
 
 /** 서버 검증과 같은 범위 (D7). 클라이언트에서 먼저 걸러 불필요한 요청을 줄인다. */
 const MENU_PRICE_MAX = 1_000_000;
@@ -52,6 +53,7 @@ interface MenuEditFormProps {
     formId: string;
     /** 수정 모드일 때 현재 값. 추가 모드면 null — 품절 스위치를 잠그고, 고른 사진은 저장할 때 함께 올린다. */
     menu: MenuItem | null;
+    categories: MenuCategory[];
     /** 저장 요청 처리 중 — 입력을 잠근다(부모의 useAsyncAction에서 받는다). */
     savePending: boolean;
     /**
@@ -72,6 +74,7 @@ interface MenuEditFormProps {
 export function MenuEditForm({
     formId,
     menu,
+    categories,
     savePending,
     onSubmit,
     onMenuChanged,
@@ -84,6 +87,22 @@ export function MenuEditForm({
         menu?.menuPrice ?? null,
     );
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+    // undefined면 선택칸을 건드리지 않은 상태 — 목록에서 끌어 옮기면 선택칸도 따라 바뀐다
+    const [pickedCategoryId, setPickedCategoryId] = useState<
+        number | null | undefined
+    >(undefined);
+    const savedCategoryId = menu?.menuCategoryId ?? null;
+    // 고른 값이 저장됐거나 그 카테고리가 지워졌으면 다시 건드리지 않은 상태로 돌린다
+    if (
+        pickedCategoryId !== undefined &&
+        (pickedCategoryId === savedCategoryId ||
+            (pickedCategoryId !== null &&
+                !categories.some((c) => c.menuCategoryId === pickedCategoryId)))
+    ) {
+        setPickedCategoryId(undefined);
+    }
+    const categoryId =
+        pickedCategoryId === undefined ? savedCategoryId : pickedCategoryId;
 
     const photo = usePhotoUpload(
         menu ? (file: File) => uploadMenuImage(menu.menuId, file) : null,
@@ -91,6 +110,7 @@ export function MenuEditForm({
     );
     useUnsavedGuard(
         photo.file !== null ||
+            categoryId !== savedCategoryId ||
             menuName.trim() !== (menu?.menuName ?? "") ||
             menuDescription.trim() !== (menu?.menuDescription ?? "") ||
             menuPrice !== (menu?.menuPrice ?? null),
@@ -115,6 +135,7 @@ export function MenuEditForm({
                 menuName: menuName.trim(),
                 menuDescription: trimmedDescription || null,
                 menuPrice: menuPrice as number,
+                menuCategoryId: categoryId,
             },
             photo.file,
         );
@@ -166,6 +187,26 @@ export function MenuEditForm({
                     {photo.error}
                 </p>
             )}
+            <SelectField
+                label="카테고리"
+                value={categoryId ?? ""}
+                onChange={(event) =>
+                    setPickedCategoryId(
+                        event.target.value ? Number(event.target.value) : null,
+                    )
+                }
+                disabled={savePending}
+            >
+                <option value="">분류 없음</option>
+                {categories.map((category) => (
+                    <option
+                        key={category.menuCategoryId}
+                        value={category.menuCategoryId}
+                    >
+                        {category.menuCategoryName}
+                    </option>
+                ))}
+            </SelectField>
             <TextField
                 label="메뉴 이름"
                 value={menuName}

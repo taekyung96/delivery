@@ -1,8 +1,13 @@
 import { apiFetch } from "@/lib/api/client";
-import type { MenuItem, MenuSaveRequest } from "@/types/menu";
+import type {
+    MenuCategory,
+    MenuItem,
+    MenuOrderGroup,
+    MenuSaveRequest,
+} from "@/types/menu";
 
 /**
- * 로그인한 사장님 가게의 메뉴 목록을 가져온다(등록순, 삭제된 메뉴 제외).
+ * 로그인한 사장님 가게의 메뉴 목록을 가져온다(화면 순서, 삭제된 메뉴 제외).
  */
 export function fetchMyMenus(): Promise<MenuItem[]> {
     return apiFetch<MenuItem[]>("/api/owner/menus");
@@ -61,4 +66,55 @@ export function uploadMenuImage(menuId: number, file: File): Promise<MenuItem> {
  */
 export function deleteMenu(menuId: number): Promise<void> {
     return apiFetch<void>(`/api/owner/menus/${menuId}`, { method: "DELETE" });
+}
+
+/** 메뉴 전체 배치(카테고리·순서)를 저장한다. */
+export function saveMenuOrder(groups: MenuOrderGroup[]): Promise<MenuItem[]> {
+    return apiFetch<MenuItem[]>("/api/owner/menus/order", {
+        method: "PUT",
+        body: JSON.stringify({ groups }),
+    });
+}
+
+/** 메뉴와 카테고리를 함께 가져온다. */
+export function fetchMenuBoard(): Promise<[MenuItem[], MenuCategory[]]> {
+    return Promise.all([
+        fetchMyMenus(),
+        apiFetch<MenuCategory[]>("/api/owner/menu-categories"),
+    ]);
+}
+
+export function createMenuCategory(
+    menuCategoryName: string,
+): Promise<MenuCategory> {
+    return apiFetch<MenuCategory>("/api/owner/menu-categories", {
+        method: "POST",
+        body: JSON.stringify({ menuCategoryName }),
+    });
+}
+
+export function renameMenuCategory(
+    menuCategoryId: number,
+    menuCategoryName: string,
+): Promise<MenuCategory> {
+    return apiFetch<MenuCategory>(
+        `/api/owner/menu-categories/${menuCategoryId}`,
+        { method: "PUT", body: JSON.stringify({ menuCategoryName }) },
+    );
+}
+
+export function deleteMenuCategory(menuCategoryId: number): Promise<void> {
+    return apiFetch<void>(`/api/owner/menu-categories/${menuCategoryId}`, {
+        method: "DELETE",
+    });
+}
+
+/** 카테고리 전체 순서를 저장한다. */
+export function saveMenuCategoryOrder(
+    menuCategoryIds: number[],
+): Promise<MenuCategory[]> {
+    return apiFetch<MenuCategory[]>("/api/owner/menu-categories/order", {
+        method: "PUT",
+        body: JSON.stringify({ menuCategoryIds }),
+    });
 }

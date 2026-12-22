@@ -7,6 +7,7 @@ import com.delivery.menu.entity.MenuEntity;
  */
 public record MenuItemResponseVo(
         Long menuId,
+        Long menuCategoryId,
         String menuName,
         String menuDescription,
         long menuPrice,
@@ -17,7 +18,7 @@ public record MenuItemResponseVo(
 
     public static MenuItemResponseVo of(MenuEntity menu, Long activeImageFileId) {
         String imageUrl = activeImageFileId == null ? null : FILE_URL_PREFIX + activeImageFileId;
-        return new MenuItemResponseVo(menu.getMenuId(), menu.getMenuName(), menu.getMenuDescription(),
+        return new MenuItemResponseVo(menu.getMenuId(), menu.getMenuCategoryId(), menu.getMenuName(), menu.getMenuDescription(),
                 menu.getMenuPrice(), menu.isSoldOut(), imageUrl);
     }
 }

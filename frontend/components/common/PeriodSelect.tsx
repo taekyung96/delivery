@@ -1,4 +1,4 @@
-import { FIELD_CLASS } from "@/components/common/TextField";
+import { SelectField } from "@/components/common/SelectField";
 
 /** 기간 값별 문구. 0은 전체 기간이다. */
 const PERIOD_LABEL = {
@@ -22,19 +22,19 @@ export function PeriodSelect({
     onChange: (days: PeriodDays) => void;
 }) {
     return (
-        <select
+        <SelectField
             aria-label="기간"
             value={value}
             onChange={(event) =>
                 onChange(Number(event.target.value) as PeriodDays)
             }
-            className={`${FIELD_CLASS} shrink-0 border-border-default`}
+            className="shrink-0"
         >
             {options.map((days) => (
                 <option key={days} value={days}>
                     {PERIOD_LABEL[days]}
                 </option>
             ))}
-        </select>
+        </SelectField>
     );
 }

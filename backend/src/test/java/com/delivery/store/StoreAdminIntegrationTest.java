@@ -26,9 +26,9 @@ class StoreAdminIntegrationTest extends AdminQueryIntegrationSupport {
     void list_countsMenusWithoutMultiplyingByCategories() throws Exception {
         Long ownerId = createOwner("사장" + marker);
         Long storeId = createStore(ownerId, marker + " 치킨", "CHICKEN", "SNACK");
-        menuService.createMenu(ownerId, new MenuSaveRequestVo("후라이드", null, 15000L));
-        menuService.createMenu(ownerId, new MenuSaveRequestVo("양념", null, 16000L));
-        Long deleted = menuService.createMenu(ownerId, new MenuSaveRequestVo("삭제", null, 1000L)).menuId();
+        menuService.createMenu(ownerId, new MenuSaveRequestVo("후라이드", null, 15000L, null));
+        menuService.createMenu(ownerId, new MenuSaveRequestVo("양념", null, 16000L, null));
+        Long deleted = menuService.createMenu(ownerId, new MenuSaveRequestVo("삭제", null, 1000L, null)).menuId();
         menuService.deleteMenu(ownerId, deleted);
 
         fetch(adminCookie(), "/api/admin/stores?q={q}", marker)

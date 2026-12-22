@@ -1,5 +1,7 @@
 package com.delivery.store.service;
 
+import com.delivery.global.exception.BusinessException;
+import com.delivery.global.exception.ErrorCode;
 import com.delivery.store.vo.StoreDetailResponseVo;
 import com.delivery.store.vo.StoreSaveRequestVo;
 import org.springframework.web.multipart.MultipartFile;
@@ -14,6 +16,13 @@ public interface StoreService {
 
     /** 로그인한 사장님의 가게. 아직 만들지 않았으면 빈 값 — 컨트롤러는 data:null로 응답한다 (D1). */
     Optional<StoreDetailResponseVo> findMyStore(Long ownerUserId);
+
+    /** 로그인한 사장님의 가게 ID. 가게가 없으면 STORE_NOT_FOUND. */
+    default Long requireMyStoreId(Long ownerUserId) {
+        return findMyStore(ownerUserId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.STORE_NOT_FOUND))
+                .storeId();
+    }
 
     /** 가게가 없으면 생성하고 있으면 수정한다 (D1). 분류·금액·이름을 검증한다. */
     StoreDetailResponseVo saveMyStore(Long ownerUserId, StoreSaveRequestVo request);

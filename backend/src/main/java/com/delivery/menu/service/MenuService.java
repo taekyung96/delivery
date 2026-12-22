@@ -1,6 +1,7 @@
 package com.delivery.menu.service;
 
 import com.delivery.menu.vo.MenuItemResponseVo;
+import com.delivery.menu.vo.MenuOrderRequestVo;
 import com.delivery.menu.vo.MenuSaveRequestVo;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -12,11 +13,14 @@ import java.util.List;
  */
 public interface MenuService {
 
-    /** 로그인한 사장님 가게의 메뉴 목록. 삭제 제외, 등록순(menu_id 오름차순) (D2). */
+    /** 로그인한 사장님 가게의 메뉴 목록. 삭제 제외, 화면 순서. */
     List<MenuItemResponseVo> findMyMenus(Long ownerUserId);
 
-    /** 가게의 메뉴 목록(삭제 제외, 등록순). 소유 확인이 없어 운영자 조회에서만 쓴다. */
+    /** 가게의 메뉴 목록(삭제 제외, 화면 순서). 소유 확인이 없어 운영자 조회에서만 쓴다. */
     List<MenuItemResponseVo> findMenusByStore(Long storeId);
+
+    /** 메뉴 전체 배치(카테고리·순서)를 저장한다. 지금 메뉴 집합과 다르면 MENU_LIST_CHANGED. */
+    List<MenuItemResponseVo> reorderMenus(Long ownerUserId, MenuOrderRequestVo request);
 
     /** 새 메뉴를 만든다. 이름·설명·가격을 검증한다 (D7). */
     MenuItemResponseVo createMenu(Long ownerUserId, MenuSaveRequestVo request);

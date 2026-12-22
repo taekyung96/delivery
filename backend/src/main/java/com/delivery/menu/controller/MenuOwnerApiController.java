@@ -5,6 +5,7 @@ import com.delivery.global.idempotency.Idempotent;
 import com.delivery.global.response.ApiResponse;
 import com.delivery.menu.service.MenuService;
 import com.delivery.menu.vo.MenuItemResponseVo;
+import com.delivery.menu.vo.MenuOrderRequestVo;
 import com.delivery.menu.vo.MenuSaveRequestVo;
 import com.delivery.menu.vo.MenuSoldOutRequestVo;
 import jakarta.validation.Valid;
@@ -44,6 +45,12 @@ public class MenuOwnerApiController {
     public ApiResponse<MenuItemResponseVo> createMenu(@AuthenticationPrincipal AuthUser owner,
                                                         @Valid @RequestBody MenuSaveRequestVo request) {
         return ApiResponse.success(menuService.createMenu(owner.userId(), request));
+    }
+
+    @PutMapping("/order")
+    public ApiResponse<List<MenuItemResponseVo>> reorderMenus(@AuthenticationPrincipal AuthUser owner,
+                                                                @Valid @RequestBody MenuOrderRequestVo request) {
+        return ApiResponse.success(menuService.reorderMenus(owner.userId(), request));
     }
 
     @PutMapping("/{menuId}")

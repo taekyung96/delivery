@@ -1,6 +1,10 @@
 package com.delivery.menu;
 
 import com.delivery.auth.jwt.JwtProvider;
+import com.delivery.global.exception.BusinessException;
+import com.delivery.menu.service.MenuCategoryService;
+import com.delivery.menu.service.MenuService;
+import com.delivery.menu.vo.MenuSaveRequestVo;
 import com.delivery.store.service.StoreService;
 import com.delivery.store.vo.StoreSaveRequestVo;
 import com.delivery.support.TestTags;
@@ -24,6 +28,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import javax.imageio.ImageIO;
 import java.awt.Color;
@@ -33,8 +39,11 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -95,6 +104,7 @@ class MenuOwnerApiIntegrationTest {
                                 + "WHERE store_id = ? AND image_attach_file_group_id IS NOT NULL",
                         Long.class, storeId));
                 jdbcTemplate.update("DELETE FROM tb_menu WHERE store_id = ?", storeId);
+                jdbcTemplate.update("DELETE FROM tb_menu_category WHERE store_id = ?", storeId);
             }
             for (Long groupId : groupIds) {
                 jdbcTemplate.update("DELETE FROM tb_attach_file WHERE attach_file_group_id = ?", groupId);
@@ -366,6 +376,194 @@ class MenuOwnerApiIntegrationTest {
                         .file(fake).with(csrf()).cookie(access))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_FILE_TYPE"));
+    }
+
+    @Autowired
+    private MenuCategoryService menuCategoryService;
+
+    @Autowired
+    private MenuService menuService;
+
+    private ResultActions send(MockHttpServletRequestBuilder request, Cookie access, String body) throws Exception {
+        return mockMvc.perform(request.with(csrf()).cookie(access)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private long createCategory(Cookie access, String name) throws Exception {
+        MvcResult result = send(post("/api/owner/menu-categories"), access,
+                "{\"menuCategoryName\":\"%s\"}".formatted(name)).andExpect(status().isOk()).andReturn();
+        return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.data.menuCategoryId"))
+                .longValue();
+    }
+
+    private void saveMenu(Cookie access, long menuId, Long categoryId) throws Exception {
+        send(put("/api/owner/menus/" + menuId), access,
+                "{\"menuName\":\"메뉴\",\"menuPrice\":1000,\"menuCategoryId\":" + categoryId + "}")
+                .andExpect(status().isOk());
+    }
+
+    /** "카테고리ID:메뉴ID" 형태로 목록 순서를 읽는다. */
+    private List<String> menuLayout(Cookie access) throws Exception {
+        String json = mockMvc.perform(get("/api/owner/menus").cookie(access)).andReturn()
+                .getResponse().getContentAsString();
+        List<Map<String, Object>> menus = JsonPath.read(json, "$.data");
+        return menus.stream().map(menu -> menu.get("menuCategoryId") + ":" + menu.get("menuId")).toList();
+    }
+
+    @Test
+    void categories_createRenameReorderList() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+        long first = createCategory(access, "  치킨 ");
+        long second = createCategory(access, "사이드");
+
+        send(put("/api/owner/menu-categories/" + first), access, "{\"menuCategoryName\":\"대표\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.menuCategoryName").value("대표"));
+        send(put("/api/owner/menu-categories/order"), access,
+                "{\"menuCategoryIds\":[%d,%d]}".formatted(second, first))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].menuCategoryId").value((int) second));
+        mockMvc.perform(get("/api/owner/menu-categories").cookie(access))
+                .andExpect(jsonPath("$.data[0].menuCategoryName").value("사이드"))
+                .andExpect(jsonPath("$.data[1].menuCategoryName").value("대표"));
+
+        for (String ids : List.of("[%d]".formatted(first), "[%d,%d]".formatted(first, first),
+                "[%d,%d,999999999]".formatted(first, second))) {
+            send(put("/api/owner/menu-categories/order"), access, "{\"menuCategoryIds\":" + ids + "}")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("MENU_LIST_CHANGED"));
+        }
+    }
+
+    @Test
+    void category_nameAndCountRules() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+        long first = createCategory(access, "치킨");
+        createCategory(access, "가".repeat(20));
+        for (String name : List.of("   ", "가".repeat(21))) {
+            send(post("/api/owner/menu-categories"), access, "{\"menuCategoryName\":\"%s\"}".formatted(name))
+                    .andExpect(status().isBadRequest());
+        }
+        send(post("/api/owner/menu-categories"), access, "{\"menuCategoryName\":\" 치킨 \"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("MENU_CATEGORY_DUPLICATED"));
+        send(put("/api/owner/menu-categories/" + first), access,
+                "{\"menuCategoryName\":\"%s\"}".formatted("가".repeat(20)))
+                .andExpect(status().isConflict());
+        for (int i = 3; i <= 20; i++) {
+            createCategory(access, "분류" + i);
+        }
+        send(post("/api/owner/menu-categories"), access, "{\"menuCategoryName\":\"스물하나\"}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void menus_appendMoveReorderAndCategoryDelete() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+        long loose = createMenu(access, "콜라");
+        long a = createMenu(access, "가");
+        long b = createMenu(access, "나");
+        long deleted = createMenu(access, "삭제될 메뉴");
+        long category = createCategory(access, "치킨");
+        saveMenu(access, a, category);
+        saveMenu(access, b, category);
+        saveMenu(access, deleted, category);
+        send(delete("/api/owner/menus/" + deleted), access, "").andExpect(status().isOk());
+        assertThat(menuLayout(access)).containsExactly(category + ":" + a, category + ":" + b, "null:" + loose);
+
+        send(put("/api/owner/menus/order"), access, """
+                {"groups":[{"menuCategoryId":%d,"menuIds":[%d,%d]},{"menuCategoryId":null,"menuIds":[%d]}]}"""
+                .formatted(category, b, loose, a)).andExpect(status().isOk());
+        List<String> saved = List.of(category + ":" + b, category + ":" + loose, "null:" + a);
+        assertThat(menuLayout(access)).isEqualTo(saved);
+
+        // 카테고리가 그대로인 저장은 순서를 바꾸지 않는다
+        saveMenu(access, b, category);
+        assertThat(menuLayout(access)).isEqualTo(saved);
+
+        long other = createMenu(access, "다");
+        send(delete("/api/owner/menu-categories/" + category), access, "").andExpect(status().isOk());
+        assertThat(menuLayout(access)).containsExactly("null:" + a, "null:" + other, "null:" + b, "null:" + loose);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT menu_category_id FROM tb_menu WHERE menu_id = ?", Long.class, deleted)).isNull();
+    }
+
+    @Test
+    void menuOrder_mismatchChangesNothing() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+        long a = createMenu(access, "가");
+        long b = createMenu(access, "나");
+        Cookie other = loginOwner(createOwnerWithStore());
+        long others = createMenu(other, "남의 메뉴");
+        long othersCategory = createCategory(other, "남의 분류");
+        List<String> before = menuLayout(access);
+
+        String group = "{\"menuCategoryId\":%s,\"menuIds\":[%s]}";
+        for (String groups : List.of(
+                group.formatted("null", b + ""),
+                group.formatted("null", b + "," + a + "," + a),
+                group.formatted("null", b + "," + a + "," + others),
+                group.formatted("null", b + "," + others),
+                group.formatted("null", b + "") + "," + group.formatted("null", a + ""),
+                group.formatted(othersCategory, b + "," + a))) {
+            send(put("/api/owner/menus/order"), access, "{\"groups\":[" + groups + "]}")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("MENU_LIST_CHANGED"));
+        }
+        assertThat(menuLayout(access)).isEqualTo(before);
+    }
+
+    @Test
+    void otherOwnersCategory_returnsNotFound() throws Exception {
+        Cookie owner = loginOwner(createOwnerWithStore());
+        long category = createCategory(owner, "치킨");
+        Cookie other = loginOwner(createOwnerWithStore());
+        long menuId = createMenu(other, "메뉴");
+
+        for (ResultActions result : List.of(
+                send(put("/api/owner/menu-categories/" + category), other, "{\"menuCategoryName\":\"x\"}"),
+                send(delete("/api/owner/menu-categories/" + category), other, ""),
+                send(put("/api/owner/menus/" + menuId), other,
+                        "{\"menuName\":\"메뉴\",\"menuPrice\":1,\"menuCategoryId\":" + category + "}"),
+                send(post("/api/owner/menus"), other,
+                        "{\"menuName\":\"새\",\"menuPrice\":1,\"menuCategoryId\":" + category + "}"))) {
+            result.andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("MENU_CATEGORY_NOT_FOUND"));
+        }
+    }
+
+    /** 카테고리 삭제와 메뉴 저장, 같은 이름 추가가 겹쳐도 업무 예외 외의 오류가 나지 않는다. */
+    @Test
+    void category_concurrentRequests_neverFailUnexpectedly() throws Exception {
+        Long ownerId = createOwnerWithStore();
+        Long menuId = createMenu(loginOwner(ownerId), "메뉴");
+        for (int i = 0; i < 10; i++) {
+            Long category = menuCategoryService.createCategory(ownerId, "경합" + i).menuCategoryId();
+            String name = "같은 이름" + i;
+            runTogether(() -> menuCategoryService.deleteCategory(ownerId, category),
+                    () -> menuService.updateMenu(ownerId, menuId,
+                            new MenuSaveRequestVo("메뉴", null, 1000L, category)));
+            runTogether(() -> menuCategoryService.createCategory(ownerId, name),
+                    () -> menuCategoryService.createCategory(ownerId, name));
+        }
+    }
+
+    private void runTogether(Runnable first, Runnable second) {
+        CompletableFuture.allOf(Stream.of(first, second).map(task -> CompletableFuture.runAsync(() -> {
+            try {
+                task.run();
+            } catch (BusinessException expected) {
+                // 늦은 쪽의 404·409
+            }
+        })).toArray(CompletableFuture[]::new)).join();
+    }
+
+    @Test
+    void customerAndAdmin_cannotAccessCategoryApi() throws Exception {
+        Long userId = createOwner();
+        for (UserRole role : List.of(UserRole.CUSTOMER, UserRole.ADMIN)) {
+            mockMvc.perform(get("/api/owner/menu-categories").cookie(accessCookieFor(userId, role)))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     @Test

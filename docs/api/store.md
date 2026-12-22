@@ -42,13 +42,22 @@
 
 | 메서드·경로 | 요청 | 응답 `data` |
 | --- | --- | --- |
-| `GET /api/owner/menus` | — | `[MenuItem]` — 삭제 제외, 등록순 |
-| `POST /api/owner/menus` | `{ menuName, menuDescription, menuPrice }` + `Idempotency-Key` 헤더(ADR 0021) | `MenuItem` |
+| `GET /api/owner/menus` | — | `[MenuItem]` — 삭제 제외, 화면 순서(카테고리 순 → 분류 없음 → 메뉴 순) |
+| `POST /api/owner/menus` | `{ menuName, menuDescription, menuPrice, menuCategoryId }` + `Idempotency-Key` 헤더(ADR 0021) | `MenuItem` |
 | `PUT /api/owner/menus/{menuId}` | 위와 같음 | `MenuItem` |
 | `PATCH /api/owner/menus/{menuId}/sold-out` | `{ soldOut }` | `MenuItem` |
 | `PUT /api/owner/menus/{menuId}/image` | multipart `file` (가게 사진과 같은 규칙) | `MenuItem` |
 | `DELETE /api/owner/menus/{menuId}` | — | `null` — 숨김 처리(`use_yn = 'N'`), 주문 내역은 남는다 |
+| `PUT /api/owner/menus/order` | `{ groups: [{ menuCategoryId \| null, menuIds }] }` 메뉴 전체 | `[MenuItem]` |
+| `GET /api/owner/menu-categories` | — | `[{ menuCategoryId, menuCategoryName }]` — 화면 순서 |
+| `POST /api/owner/menu-categories` | `{ menuCategoryName }` + `Idempotency-Key` | 만든 카테고리(맨 뒤) |
+| `PUT /api/owner/menu-categories/{menuCategoryId}` | `{ menuCategoryName }` | 바뀐 카테고리 |
+| `DELETE /api/owner/menu-categories/{menuCategoryId}` | — | `null` — 메뉴는 남고 "분류 없음"의 맨 뒤로 |
+| `PUT /api/owner/menu-categories/order` | `{ menuCategoryIds }` 카테고리 전체 | 카테고리 목록 |
 
-- `MenuItem` = `{ menuId, menuName, menuDescription, menuPrice, soldOut, imageUrl }`.
+- `MenuItem` = `{ menuId, menuName, menuDescription, menuPrice, soldOut, imageUrl, menuCategoryId }`. `menuCategoryId`는 선택이며 없으면 "분류 없음"이다.
+- 새 메뉴와 카테고리를 바꾼 메뉴는 그 카테고리의 맨 뒤로 간다. 카테고리가 그대로면 순서도 그대로다.
+- 카테고리 이름은 앞뒤 공백 제거 후 1~20자, 가게 안 중복 불가(409 `MENU_CATEGORY_DUPLICATED`), 가게당 20개까지(400). 남의·없는 카테고리는 404 `MENU_CATEGORY_NOT_FOUND`.
+- 순서 저장은 전체 배치를 받는다. 지금 메뉴(카테고리) 집합과 다르면(누락·추가·중복·남의 것, 같은 묶음 두 번, 지워진 카테고리) 아무것도 바꾸지 않고 409 `MENU_LIST_CHANGED`. 메뉴가 없는 카테고리는 `groups`에서 빠져도 된다.
 - 검증: 이름 1~50자, 설명 0~100자(비면 `null`), 가격 0 ~ 1,000,000원. 가게가 없으면 `STORE_NOT_FOUND`, 남의 메뉴·삭제된 메뉴는 `MENU_NOT_FOUND`(404 — 있는지 드러내지 않는다).
 - 메뉴 추가는 멱등 키가 필수다. 같은 키로 다시 오면 처음 응답을 그대로 돌려주고 새로 만들지 않는다. 키가 없으면 `IDEMPOTENCY_KEY_REQUIRED`(400), 처리 중이면 `REQUEST_IN_PROGRESS`(409).
