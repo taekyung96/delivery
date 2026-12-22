@@ -39,7 +39,7 @@ dependencies {
     runtimeOnly "com.twelvemonkeys.imageio:imageio-webp:3.12.0"
     implementation "org.springframework.boot:spring-boot-starter-flyway"
     implementation "org.flywaydb:flyway-database-postgresql"
-    runtimeOnly "org.postgresql:postgresql"
+    implementation "org.postgresql:postgresql"
     // 실행 위치(backend/)의 .env를 읽는다. 실제 환경 변수가 있으면 그 값이 먼저 적용된다. (ADR 0013)
     implementation platform("me.paulschwarz:spring-dotenv-bom:5.1.0")
     implementation "me.paulschwarz:springboot4-dotenv"

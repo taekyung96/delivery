@@ -10,6 +10,8 @@ import com.delivery.menu.vo.MenuItemResponseVo;
 import com.delivery.order.entity.CanceledBy;
 import com.delivery.order.entity.OrderEntity;
 import com.delivery.order.entity.OrderStatus;
+import com.delivery.order.event.OrderEventPublisher;
+import com.delivery.order.event.OrderEventType;
 import com.delivery.order.repository.OrderRepository;
 import com.delivery.order.service.OrderService;
 import com.delivery.order.vo.OrderBoardResponseVo;
@@ -44,6 +46,7 @@ public class OrderServiceImpl implements OrderService {
 
     private final OrderRepository orderRepository;
     private final OrderNoGenerator orderNoGenerator;
+    private final OrderEventPublisher eventPublisher;
     private final StoreService storeService;
     private final MenuService menuService;
     private final CodeService codeService;
@@ -65,6 +68,12 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Long findStoreId(Long ownerUserId) {
+        return requireStore(ownerUserId).storeId();
+    }
+
+    @Override
     @Transactional
     public OrderDetailResponseVo accept(Long ownerUserId, Long orderId, int cookMinutes) {
         if (!COOK_MINUTES.contains(cookMinutes)) {
@@ -72,6 +81,7 @@ public class OrderServiceImpl implements OrderService {
         }
         OrderEntity order = requireOrder(ownerUserId, orderId);
         order.accept(cookMinutes, now());
+        publish(order, OrderEventType.ORDER_ACCEPTED);
         return toDetail(order);
     }
 
@@ -83,6 +93,7 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "거절 사유를 다시 선택해 주세요");
         }
         order.reject(reasonCode, now());
+        publish(order, OrderEventType.ORDER_CANCELED);
         return toDetail(order);
     }
 
@@ -91,6 +102,7 @@ public class OrderServiceImpl implements OrderService {
     public OrderDetailResponseVo complete(Long ownerUserId, Long orderId) {
         OrderEntity order = requireOrder(ownerUserId, orderId);
         order.complete(now());
+        publish(order, OrderEventType.ORDER_COMPLETED);
         return toDetail(order);
     }
 
@@ -105,7 +117,12 @@ public class OrderServiceImpl implements OrderService {
                         "판매 중인 메뉴가 있어야 테스트 주문을 보낼 수 있어요"));
         OrderEntity order = orderRepository.save(OrderEntity.createTest(orderNoGenerator.generate(), ownerUserId,
                 store.storeId(), menu.menuId(), menu.menuName(), menu.menuPrice(), store.deliveryFee(), now()));
+        publish(order, OrderEventType.ORDER_PAID);
         return toDetail(order);
+    }
+
+    private void publish(OrderEntity order, OrderEventType type) {
+        eventPublisher.publish(order.getStoreId(), order.getOrderId(), type);
     }
 
     private OrderBoardResponseVo findBoardOfStore(Long storeId) {

@@ -14,6 +14,9 @@ public interface OrderService {
 
     OrderDetailResponseVo findOrder(Long ownerUserId, Long orderId);
 
+    /** 알림을 구독할 내 가게 ID. 가게가 없으면 STORE_NOT_FOUND. */
+    Long findStoreId(Long ownerUserId);
+
     /** 조리 시간(10~60분, 10분 단위)을 정해 수락한다. */
     OrderDetailResponseVo accept(Long ownerUserId, Long orderId, int cookMinutes);
 
