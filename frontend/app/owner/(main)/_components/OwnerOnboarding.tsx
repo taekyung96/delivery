@@ -86,11 +86,9 @@ export function OwnerOnboarding({
                         <span
                             aria-hidden="true"
                             className={`flex size-8 shrink-0 items-center justify-center rounded-full text-label font-bold ${
-                                step.done
-                                    ? "bg-success text-text-on-primary"
-                                    : index === current
-                                      ? "bg-primary text-text-on-primary"
-                                      : "border-2 border-border-strong text-text-placeholder"
+                                step.done || index === current
+                                    ? "bg-primary text-text-on-primary"
+                                    : "border-2 border-border-strong text-text-placeholder"
                             }`}
                         >
                             {step.done ? "✓" : index + 1}

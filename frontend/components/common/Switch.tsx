@@ -1,6 +1,6 @@
 "use client";
 
-export type SwitchTone = "success" | "danger";
+export type SwitchTone = "primary" | "danger";
 
 interface SwitchProps {
     checked: boolean;
@@ -8,13 +8,13 @@ interface SwitchProps {
     /** 스크린리더용 이름 (aria-label). 화면에 보이는 라벨이 따로 있을 때도 넣는다. */
     label: string;
     disabled?: boolean;
-    /** on일 때 색 — success(기본, 가게 영업 상태) | danger(품절처럼 켜짐이 부정적인 상태). */
+    /** on일 때 색 — primary(기본, 가게 영업 상태) | danger(품절처럼 켜짐이 부정적인 상태). */
     tone?: SwitchTone;
 }
 
 /** tone별 on 색. off는 항상 같은 회색(border-strong)이다. */
 const TONE_ON_CLASS: Record<SwitchTone, string> = {
-    success: "bg-success",
+    primary: "bg-primary",
     danger: "bg-danger",
 };
 
@@ -27,7 +27,7 @@ export function Switch({
     onChange,
     label,
     disabled,
-    tone = "success",
+    tone = "primary",
 }: SwitchProps) {
     return (
         <button
