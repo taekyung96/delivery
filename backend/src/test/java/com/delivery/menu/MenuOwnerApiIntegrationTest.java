@@ -13,7 +13,10 @@ import com.delivery.user.entity.UserRole;
 import com.delivery.user.service.UserService;
 import com.delivery.user.vo.OwnerRegisterResponseVo;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.persistence.EntityManagerFactory;
 import jakarta.servlet.http.Cookie;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -84,6 +87,9 @@ class MenuOwnerApiIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
 
     private final List<Long> createdUserIds = new ArrayList<>();
 
@@ -468,6 +474,49 @@ class MenuOwnerApiIntegrationTest {
 
         mockMvc.perform(get(firstImageUrl)).andExpect(status().isNotFound());
         mockMvc.perform(get(secondImageUrl)).andExpect(status().isOk());
+    }
+
+    @Test
+    void getMyMenus_mapsActiveImagePerMenu_withSameQueryCount() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+        Long firstId = createMenu(access, "후라이드");
+        uploadImage(access, firstId, Color.RED);
+        String firstImageUrl = uploadImage(access, firstId, Color.BLUE);
+        createMenu(access, "사진 없는 메뉴");
+        long queriesWithOneImage = countQueriesOfMenuList(access);
+
+        String secondImageUrl = uploadImage(access, createMenu(access, "양념치킨"), Color.GREEN);
+        String thirdImageUrl = uploadImage(access, createMenu(access, "간장치킨"), Color.YELLOW);
+
+        assertThat(countQueriesOfMenuList(access)).isEqualTo(queriesWithOneImage);
+        mockMvc.perform(get("/api/owner/menus").cookie(access))
+                .andExpect(jsonPath("$.data[0].imageUrl").value(firstImageUrl))
+                .andExpect(jsonPath("$.data[1].imageUrl").isEmpty())
+                .andExpect(jsonPath("$.data[2].imageUrl").value(secondImageUrl))
+                .andExpect(jsonPath("$.data[3].imageUrl").value(thirdImageUrl));
+    }
+
+    /** 메뉴 사진을 올리고 응답의 사진 주소를 돌려준다. */
+    private String uploadImage(Cookie access, Long menuId, Color color) throws Exception {
+        MockMultipartFile image = new MockMultipartFile("file", "menu.jpg", "image/jpeg", jpegBytes(color, 100, 100));
+        MvcResult result = mockMvc.perform(multipart(HttpMethod.PUT, "/api/owner/menus/" + menuId + "/image")
+                        .file(image).with(csrf()).cookie(access))
+                .andExpect(status().isOk())
+                .andReturn();
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.data.imageUrl");
+    }
+
+    /** 메뉴 목록을 한 번 조회할 때 JPA가 보내는 SQL 수를 센다. */
+    private long countQueriesOfMenuList(Cookie access) throws Exception {
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        try {
+            statistics.clear();
+            mockMvc.perform(get("/api/owner/menus").cookie(access)).andExpect(status().isOk());
+            return statistics.getPrepareStatementCount();
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
     }
 
     @Test

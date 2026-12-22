@@ -55,8 +55,15 @@ public class MenuServiceImpl implements MenuService {
     @Override
     @Transactional(readOnly = true)
     public List<MenuItemResponseVo> findMenusByStore(Long storeId) {
-        return menuRepository.findActiveByStoreIdInDisplayOrder(storeId).stream()
-                .map(this::toResponse)
+        List<MenuEntity> menus = menuRepository.findActiveByStoreIdInDisplayOrder(storeId);
+        Map<Long, Long> activeFileIds = fileService.findActiveFileIds(menus.stream()
+                .map(MenuEntity::getImageAttachFileGroupId)
+                .filter(Objects::nonNull)
+                .toList());
+        return menus.stream()
+                .map(menu -> MenuItemResponseVo.of(menu, menu.getImageAttachFileGroupId() == null
+                        ? null
+                        : activeFileIds.get(menu.getImageAttachFileGroupId())))
                 .toList();
     }
 

@@ -15,8 +15,11 @@ import org.springframework.web.multipart.MultipartFile;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * 이미지 업로드·조회 구현. 저장 순서는 ① 검증·리사이즈(메모리) → ② 파일 저장(디스크) →
@@ -62,6 +65,18 @@ public class FileServiceImpl implements FileService {
         return attachFileRepository.findActiveByGroupIdOrderBySortOrder(groupId).stream()
                 .findFirst()
                 .map(AttachFileEntity::getAttachFileId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, Long> findActiveFileIds(Collection<Long> groupIds) {
+        if (groupIds.isEmpty()) {
+            return Map.of();
+        }
+        // 표시 순서대로 읽으므로 그룹마다 먼저 나온 파일이 대표다
+        return attachFileRepository.findActiveByGroupIdsOrderBySortOrder(groupIds).stream()
+                .collect(Collectors.toMap(AttachFileEntity::getAttachFileGroupId, AttachFileEntity::getAttachFileId,
+                        (first, second) -> first));
     }
 
     @Override
