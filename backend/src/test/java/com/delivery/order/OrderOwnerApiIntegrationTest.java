@@ -156,7 +156,7 @@ class OrderOwnerApiIntegrationTest {
         board(access)
                 .andExpect(jsonPath("$.data.newOrders[0].orderId").value(orderId))
                 .andExpect(jsonPath("$.data.newOrders[0].statusLabel").value("새 주문"))
-                .andExpect(jsonPath("$.data.newOrders[0].itemSummary").value("후라이드 1개"))
+                .andExpect(jsonPath("$.data.newOrders[0].itemSummary").value("후라이드 1"))
                 .andExpect(jsonPath("$.data.newOrders[0].totalAmount").value(18000))
                 .andExpect(jsonPath("$.data.newOrders[0].address").value("테스트시 연습구 가짜로 000 · 테스트 주문용 주소"))
                 .andExpect(jsonPath("$.data.newOrders[0].requestMemo").value("테스트 주문이에요"))
@@ -186,6 +186,18 @@ class OrderOwnerApiIntegrationTest {
         complete(access, orderId)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("ORDER_ALREADY_CHANGED"));
+    }
+
+    @Test
+    void itemSummary_multipleItems_joinedByMiddleDot() throws Exception {
+        Cookie access = ownerWithMenu();
+        long orderId = createTestOrder(access);
+        jdbcTemplate.update("""
+                INSERT INTO tb_order_item (order_id, menu_id, menu_name, unit_price, quantity)
+                SELECT order_id, menu_id, '치즈볼', 0, 2 FROM tb_order_item WHERE order_id = ?
+                """, orderId);
+
+        board(access).andExpect(jsonPath("$.data.newOrders[0].itemSummary").value("후라이드 1 · 치즈볼 2"));
     }
 
     @Test

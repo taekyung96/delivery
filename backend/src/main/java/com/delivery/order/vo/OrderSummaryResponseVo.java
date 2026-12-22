@@ -29,8 +29,8 @@ public record OrderSummaryResponseVo(
                 ? order.getDeliveryAddress()
                 : order.getDeliveryAddress() + " · " + order.getDeliveryAddressDetail();
         String itemSummary = order.getItems().stream()
-                .map(item -> item.getMenuName() + " " + item.getQuantity() + "개")
-                .collect(Collectors.joining(", "));
+                .map(item -> item.getMenuName() + " " + item.getQuantity())
+                .collect(Collectors.joining(" · "));
         return new OrderSummaryResponseVo(order.getOrderId(), order.getOrderNo(), order.getOrderStatus(),
                 order.getStatusLabel(), itemSummary, order.getTotalAmount(),
                 order.isInProgress() ? address : MaskingUtils.maskAddress(address), order.getRequestMemo(),
