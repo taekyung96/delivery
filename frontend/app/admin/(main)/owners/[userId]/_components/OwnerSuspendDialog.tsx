@@ -5,7 +5,7 @@ import { Dialog } from "@/components/common/Dialog";
 import { useToast } from "@/components/common/Toast";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { suspendOwner } from "@/lib/api/adminOwner";
-import { ApiError } from "@/lib/api/client";
+import { messageOf } from "@/lib/api/client";
 
 interface OwnerSuspendDialogProps {
     open: boolean;
@@ -14,10 +14,6 @@ interface OwnerSuspendDialogProps {
     userName: string;
     /** 정지 처리가 끝나면(성공) 알린다 — 상세 정보를 다시 불러오도록. */
     onSuspended: () => void;
-}
-
-function messageOf(err: unknown, fallback: string): string {
-    return err instanceof ApiError ? err.message : fallback;
 }
 
 /**

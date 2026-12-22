@@ -4,7 +4,7 @@ import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
 import { useToast } from "@/components/common/Toast";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
-import { ApiError } from "@/lib/api/client";
+import { messageOf } from "@/lib/api/client";
 import { deleteMenu } from "@/lib/api/menu";
 import { objectParticle } from "@/lib/utils/koreanParticle";
 import type { MenuItem } from "@/types/menu";
@@ -16,10 +16,6 @@ interface DeleteMenuDialogProps {
     menu: MenuItem | null;
     /** 삭제에 성공하면 알린다. */
     onDeleted: (menuId: number) => void;
-}
-
-function messageOf(err: unknown, fallback: string): string {
-    return err instanceof ApiError ? err.message : fallback;
 }
 
 /**

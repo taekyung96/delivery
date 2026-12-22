@@ -9,7 +9,7 @@ import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { fetchOwners } from "@/lib/api/adminOwner";
-import { ApiError } from "@/lib/api/client";
+import { messageOf } from "@/lib/api/client";
 import type {
     OwnerListResult,
     OwnerStatus,
@@ -41,10 +41,6 @@ function countFor(
         return counts.pending;
     }
     return counts.suspended;
-}
-
-function messageOf(err: unknown, fallback: string): string {
-    return err instanceof ApiError ? err.message : fallback;
 }
 
 /**

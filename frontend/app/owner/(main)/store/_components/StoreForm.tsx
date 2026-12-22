@@ -16,7 +16,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { useOwnerStore } from "@/components/layout/OwnerStoreProvider";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCodes } from "@/hooks/useCodes";
-import { ApiError } from "@/lib/api/client";
+import { messageOf } from "@/lib/api/client";
 import { saveMyStore, uploadStoreImage } from "@/lib/api/store";
 
 /** 서버 검증과 같은 범위 (D9). 클라이언트에서 먼저 걸러 불필요한 요청을 줄인다. */
@@ -65,11 +65,6 @@ function validate(
         errors.deliveryFee = "배달팁은 0~100,000원이에요";
     }
     return errors;
-}
-
-/** 서버가 내려준 ApiError 메시지를 그대로 보여주고, 아니면 공용 문구로 대신한다. */
-function messageOf(err: unknown, fallback: string): string {
-    return err instanceof ApiError ? err.message : fallback;
 }
 
 /** 카드 하나(제목 + 내용)의 공통 틀. 이 화면 안 4개 카드가 모양을 그대로 공유한다. */

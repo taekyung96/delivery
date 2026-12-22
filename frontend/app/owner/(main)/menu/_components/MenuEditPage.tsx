@@ -10,17 +10,13 @@ import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useDesktopRedirect } from "@/hooks/useDesktopRedirect";
-import { ApiError } from "@/lib/api/client";
+import { messageOf } from "@/lib/api/client";
 import { createMenu, fetchMyMenus, updateMenu } from "@/lib/api/menu";
 import type { MenuItem, MenuSaveRequest } from "@/types/menu";
 import { DeleteMenuDialog } from "./DeleteMenuDialog";
 import { MenuEditForm } from "./MenuEditForm";
 
 const FORM_ID = "owner-menu-mobile-form";
-
-function messageOf(err: unknown, fallback: string): string {
-    return err instanceof ApiError ? err.message : fallback;
-}
 
 interface MenuEditPageProps {
     mode: "add" | "edit";

@@ -26,6 +26,11 @@ export class ApiError extends Error {
     }
 }
 
+/** 화면에 보여줄 오류 문구. 서버가 준 문구가 없는 오류는 fallback을 쓴다. */
+export function messageOf(err: unknown, fallback: string): string {
+    return err instanceof ApiError ? err.message : fallback;
+}
+
 const CSRF_COOKIE = "XSRF-TOKEN";
 const CSRF_HEADER = "X-XSRF-TOKEN";
 const IDEMPOTENCY_HEADER = "Idempotency-Key";

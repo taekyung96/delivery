@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 export type NoticeBoxVariant = "warn" | "info";
 
 interface NoticeBoxProps {
@@ -5,6 +7,11 @@ interface NoticeBoxProps {
     variant: NoticeBoxVariant;
     title: string;
     description: string;
+    /** 왼쪽 아이콘과 오른쪽 동작 버튼 (선택). */
+    icon?: ReactNode;
+    action?: ReactNode;
+    /** 기본값(warn=alert, info=status) 대신 쓸 role. */
+    role?: "alert" | "status";
 }
 
 /** 변형별 배경·글자색. warn은 warning 토큰, info는 primary-surface 톤(파란 안내 상자)을 쓴다. */
@@ -25,19 +32,32 @@ const VARIANT_CLASS: Record<
 };
 
 /**
- * 로그인 잠금·계정 정지 경고, 비밀번호 변경 사유 안내에 쓰는 상자.
+ * 로그인 잠금·계정 정지 경고, 비밀번호 변경 사유 안내, 주문 보드의 연결·알림음 안내에 쓰는 상자.
  */
-export function NoticeBox({ variant, title, description }: NoticeBoxProps) {
+export function NoticeBox({
+    variant,
+    title,
+    description,
+    icon,
+    action,
+    role = variant === "warn" ? "alert" : "status",
+}: NoticeBoxProps) {
     const classes = VARIANT_CLASS[variant];
     return (
         <div
-            role={variant === "warn" ? "alert" : "status"}
-            className={`flex flex-col gap-1 rounded-md px-4 py-3 ${classes.box}`}
+            role={role}
+            className={`flex items-center gap-3 rounded-md px-4 py-3 ${classes.box}`}
         >
-            <strong className={`text-label ${classes.title}`}>{title}</strong>
-            <span className={`text-caption ${classes.description}`}>
-                {description}
+            {icon}
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <strong className={`text-label ${classes.title}`}>
+                    {title}
+                </strong>
+                <span className={`text-caption ${classes.description}`}>
+                    {description}
+                </span>
             </span>
+            {action}
         </div>
     );
 }

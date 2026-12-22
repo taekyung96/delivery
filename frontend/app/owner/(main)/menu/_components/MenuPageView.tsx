@@ -13,7 +13,7 @@ import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useOptimisticToggle } from "@/hooks/useOptimisticToggle";
-import { ApiError } from "@/lib/api/client";
+import { messageOf } from "@/lib/api/client";
 import {
     changeMenuSoldOut,
     createMenu,
@@ -43,10 +43,6 @@ function PlusIcon({ size }: { size: number }) {
             <path d="M12 5v14M5 12h14" />
         </svg>
     );
-}
-
-function messageOf(err: unknown, fallback: string): string {
-    return err instanceof ApiError ? err.message : fallback;
 }
 
 /**

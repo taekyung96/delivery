@@ -10,13 +10,9 @@ import {
     type ReactNode,
 } from "react";
 import { useOptimisticToggle } from "@/hooks/useOptimisticToggle";
-import { ApiError } from "@/lib/api/client";
+import { messageOf } from "@/lib/api/client";
 import { changeStoreOpen, fetchMyStore } from "@/lib/api/store";
 import type { StoreDetail } from "@/types/store";
-
-function messageOf(err: unknown, fallback: string): string {
-    return err instanceof ApiError ? err.message : fallback;
-}
 
 interface OwnerStoreContextValue {
     /** 가게 정보(영업 상태는 옵티미스틱 값 — 전환 중에는 바로 바뀐 값을 보여준다). */

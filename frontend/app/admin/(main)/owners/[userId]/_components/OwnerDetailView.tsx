@@ -16,7 +16,7 @@ import {
     fetchOwnerDetail,
     reissuePasswordSetupLink,
 } from "@/lib/api/adminOwner";
-import { ApiError } from "@/lib/api/client";
+import { messageOf } from "@/lib/api/client";
 import {
     OWNER_STATUS_BADGE_VARIANT,
     OWNER_STATUS_LABEL,
@@ -30,10 +30,6 @@ import { formatPrice } from "@/lib/utils/formatPrice";
 import { loginFailureLabel } from "@/lib/utils/loginFailureLabel";
 import type { OwnerDetail } from "@/types/adminOwner";
 import { OwnerSuspendDialog } from "./OwnerSuspendDialog";
-
-function messageOf(err: unknown, fallback: string): string {
-    return err instanceof ApiError ? err.message : fallback;
-}
 
 /** 카드 하나(제목 + 내용)의 공통 틀. 이 화면 안 4개 카드가 모양을 그대로 공유한다. */
 function SectionCard({

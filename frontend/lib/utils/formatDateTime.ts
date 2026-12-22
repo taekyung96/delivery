@@ -45,3 +45,19 @@ export function formatShortDate(isoDateTime: string): string {
 export function formatShortDateTime(isoDateTime: string): string {
     return `${formatShortDate(isoDateTime)} ${formatHourMinute(isoDateTime)}`;
 }
+
+/** 시각(ms)을 "오후 7:42" 형태로 바꾼다. 조리 완료 예상 시각에 쓴다. */
+export function formatKoreanTime(time: number): string {
+    return new Date(time).toLocaleTimeString("ko-KR", {
+        hour: "numeric",
+        minute: "2-digit",
+    });
+}
+
+/** 기준 시각까지 지난 분. 기기 시계가 서버보다 느려 음수가 되면 0으로 본다. */
+export function minutesBetween(isoDateTime: string, now: number): number {
+    return Math.max(
+        0,
+        Math.floor((now - new Date(isoDateTime).getTime()) / 60000),
+    );
+}

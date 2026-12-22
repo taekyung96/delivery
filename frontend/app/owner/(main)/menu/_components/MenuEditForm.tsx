@@ -14,7 +14,7 @@ import { TextAreaField } from "@/components/common/TextAreaField";
 import { TextField } from "@/components/common/TextField";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useOptimisticToggle } from "@/hooks/useOptimisticToggle";
-import { ApiError } from "@/lib/api/client";
+import { messageOf } from "@/lib/api/client";
 import { changeMenuSoldOut, uploadMenuImage } from "@/lib/api/menu";
 import type { MenuItem, MenuSaveRequest } from "@/types/menu";
 
@@ -27,10 +27,6 @@ interface FieldErrors {
     menuName?: string;
     menuDescription?: string;
     menuPrice?: string;
-}
-
-function messageOf(err: unknown, fallback: string): string {
-    return err instanceof ApiError ? err.message : fallback;
 }
 
 /**
