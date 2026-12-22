@@ -16,6 +16,7 @@ interface AppMobileDrawerProps {
     /** 메뉴 옆 건수 — `AppSidebarContent`와 같다. */
     badges?: Record<string, number>;
     pathname: string;
+    homeHref: string;
     /** 내 가게 카드 — `AppSidebarContent`와 같다. */
     storeCard?: ReactNode;
     bottomSlot: ReactNode;
@@ -37,6 +38,7 @@ export function AppMobileDrawer({
     menu,
     badges,
     pathname,
+    homeHref,
     storeCard,
     bottomSlot,
     navLabel,
@@ -94,6 +96,7 @@ export function AppMobileDrawer({
                     menu={menu}
                     badges={badges}
                     pathname={pathname}
+                    homeHref={homeHref}
                     storeCard={storeCard}
                     bottomSlot={bottomSlot}
                     navLabel={navLabel}

@@ -64,6 +64,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                     menuButtonRef={menuButtonRef}
                     menu={ADMIN_MENU}
                     pathname={pathname}
+                    homeHref="/admin"
                     bottomSlot={bottomSlot}
                     navLabel="운영자 메뉴"
                     drawerId={DRAWER_ID}
@@ -72,6 +73,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                 <AppSidebar
                     menu={ADMIN_MENU}
                     pathname={pathname}
+                    homeHref="/admin"
                     bottomSlot={bottomSlot}
                     navLabel="운영자 메뉴"
                 />

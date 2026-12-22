@@ -14,7 +14,7 @@ export default function OwnerPasswordPage() {
             roleLabel="사장님"
             expectedRole="OWNER"
             loginPath={LOGIN_PATH.OWNER}
-            continuePath="/owner"
+            continuePath="/owner/home"
         />
     );
 }

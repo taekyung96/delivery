@@ -17,6 +17,7 @@ import { OrderDetailPanel } from "@/components/common/OrderDetailPanel";
 import { useOwnerOrders } from "@/components/layout/OwnerOrdersProvider";
 import { useOwnerStore } from "@/components/layout/OwnerStoreProvider";
 import { PageBody } from "@/components/layout/PageBody";
+import { OwnerOnboarding } from "@/components/common/OwnerOnboarding";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useNow } from "@/hooks/useNow";
@@ -30,7 +31,6 @@ import { DoneOrderRow } from "./DoneOrderRow";
 import { NewOrderCard } from "./NewOrderCard";
 import { ORDER_COLUMNS, OrderColumn, type OrderColumnKey } from "./OrderColumn";
 import { OrderActionButtons } from "./OrderActionButtons";
-import { OwnerOnboarding } from "./OwnerOnboarding";
 import { BellIcon, SoundToggle } from "./SoundToggle";
 import { useOrderActions } from "./useOrderActions";
 

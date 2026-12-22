@@ -18,6 +18,9 @@ const MENU_ICON_PATHS: Record<AppMenuIcon, string[]> = {
     mail: ["M4 6h16v12H4z", "M4 7l8 6 8-6"],
     shop: ["M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6"],
     history: ["M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4"],
+    home: ["M4 11l8-7 8 7v9h-5v-6H9v6H4z"],
+    chart: ["M4 20h16M7 16v-5M12 16V6M17 16v-8"],
+    card: ["M4 6h16v13H4zM4 10h16M15 15h2"],
     person: [
         "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M17 3.5a4 4 0 0 1 0 7M22 21v-1a6 6 0 0 0-4-5.6",
     ],
@@ -35,6 +38,8 @@ export interface AppSidebarContentProps {
     /** 메뉴 옆에 보여줄 건수(href → 건수). 0이면 그리지 않는다. */
     badges?: Record<string, number>;
     pathname: string;
+    /** 로고를 누르면 가는 역할별 첫 화면. */
+    homeHref: string;
     /** 로고 칸 아래의 내 가게 카드(사장님). 접으면 숨긴다. */
     storeCard?: ReactNode;
     /** 메뉴 아래 영역. 기본은 로그아웃 버튼만이지만, 운영자처럼 계정 표시를 함께 보여줄 때 커스텀한다. */
@@ -58,6 +63,7 @@ export function AppSidebarContent({
     menu,
     badges,
     pathname,
+    homeHref,
     storeCard,
     bottomSlot,
     navLabel,
@@ -78,7 +84,14 @@ export function AppSidebarContent({
                           : "px-6"
                 }`}
             >
-                {collapsed ? <Logo markOnly /> : <Logo size="sidebar" />}
+                <Link
+                    href={homeHref}
+                    aria-label="홈으로 이동"
+                    onClick={onNavigate}
+                    className={`flex items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${collapsed ? "size-12 justify-center" : "min-h-12"}`}
+                >
+                    {collapsed ? <Logo markOnly /> : <Logo size="sidebar" />}
+                </Link>
                 {headerEnd}
             </div>
             {/* 접고 펼쳐도 버튼이 다시 만들어지지 않아 포커스가 남도록 같은 자리에 그리고 위치만 바꾼다 */}
@@ -105,20 +118,20 @@ export function AppSidebarContent({
                     return (
                         <Fragment key={item.href}>
                             {groupStart &&
-                                (collapsed ? (
-                                    index > 0 && (
-                                        <span
-                                            aria-hidden="true"
-                                            className="my-1.5 h-px w-8 shrink-0 bg-border-default"
-                                        />
-                                    )
-                                ) : (
-                                    <p
-                                        className={`px-3 text-micro font-bold text-text-tertiary ${index > 0 ? "pt-3" : ""}`}
-                                    >
-                                        {item.group}
-                                    </p>
-                                ))}
+                                (collapsed
+                                    ? index > 0 && (
+                                          <span
+                                              aria-hidden="true"
+                                              className="my-1.5 h-px w-8 shrink-0 bg-border-default"
+                                          />
+                                      )
+                                    : item.group && (
+                                          <p
+                                              className={`px-3 text-micro font-bold text-text-tertiary ${index > 0 ? "pt-3" : ""}`}
+                                          >
+                                              {item.group}
+                                          </p>
+                                      ))}
                             <Link
                                 href={item.href}
                                 aria-current={active ? "page" : undefined}

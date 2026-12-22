@@ -50,3 +50,52 @@ export function minutesBetween(isoDateTime: string, now: number): number {
 export function formatFullDateTimeSeconds(isoDateTime: string): string {
     return `${formatFullDateTime(isoDateTime)}:${pad2(new Date(isoDateTime).getSeconds())}`;
 }
+
+/* 아래 함수의 date는 서버가 주는 "yyyy-MM-dd" 달력 날짜다. 기기 시간대의 영향을 받지 않게 UTC로만 다룬다. */
+
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+/** 0(일)~6(토). */
+export function dayOfWeek(date: string): number {
+    return new Date(`${date}T00:00:00Z`).getUTCDay();
+}
+
+export function weekdayLabel(date: string): string {
+    return WEEKDAYS[dayOfWeek(date)];
+}
+
+/** "2026년 12월 19일 토요일" */
+export function formatKoreanDate(date: string): string {
+    const [year, month, day] = date.split("-").map(Number);
+    return `${year}년 ${month}월 ${day}일 ${weekdayLabel(date)}요일`;
+}
+
+export function addDays(date: string, days: number): string {
+    const time = new Date(`${date}T00:00:00Z`).getTime() + days * 86_400_000;
+    return new Date(time).toISOString().slice(0, 10);
+}
+
+/** "yyyy-MM" 달에 delta개월을 더한다. */
+export function addMonths(month: string, delta: number): string {
+    const [year, value] = month.split("-").map(Number);
+    return new Date(Date.UTC(year, value - 1 + delta, 1))
+        .toISOString()
+        .slice(0, 7);
+}
+
+export function lastDayOfMonth(month: string): string {
+    return addDays(`${addMonths(month, 1)}-01`, -1);
+}
+
+/** "yyyy-MM-dd" 형식의 실제로 있는 날짜인지 확인한다. */
+export function isDate(value: string): boolean {
+    const time = Date.parse(`${value}T00:00:00Z`);
+    return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value)
+        ? value.length === 10
+        : false;
+}
+
+/** from부터 to까지의 날 수(양 끝 포함). */
+export function dayCount(from: string, to: string): number {
+    return (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+}

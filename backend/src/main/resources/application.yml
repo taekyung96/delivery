@@ -96,6 +96,10 @@ app:
     seed:
         local-sample:
             enabled: false
+    # 정산 수수료(%) — 화면에 계산해 보여 주기 위한 예시 값
+    settlement:
+        brokerage-fee-percent: 5
+        payment-fee-percent: 3
     mail:
         from: dohwanm@gmail.com
         from-name: Delivery

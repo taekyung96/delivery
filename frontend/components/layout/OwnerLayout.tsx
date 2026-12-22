@@ -117,6 +117,7 @@ function OwnerLayoutShell({
                     menu={OWNER_MENU}
                     badges={badges}
                     pathname={pathname}
+                    homeHref="/owner/home"
                     storeCard={storeCard}
                     bottomSlot={bottomSlot}
                     navLabel="사장님 메뉴"
@@ -127,6 +128,7 @@ function OwnerLayoutShell({
                     menu={OWNER_MENU}
                     badges={badges}
                     pathname={pathname}
+                    homeHref="/owner/home"
                     storeCard={storeCard}
                     bottomSlot={bottomSlot}
                     navLabel="사장님 메뉴"

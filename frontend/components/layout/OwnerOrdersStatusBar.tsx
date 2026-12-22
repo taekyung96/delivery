@@ -7,7 +7,7 @@ import { OwnerStatusQuickChange } from "@/components/layout/OwnerStatusQuickChan
 import { useOwnerStore } from "@/components/layout/OwnerStoreProvider";
 
 /**
- * 주문 접수 화면의 모바일 위쪽 바 오른쪽 영업 상태 표시(O5). 누르면 빠른 변경(O4, 바텀시트)을 연다.
+ * 주문 접수·홈·매출·정산 화면의 모바일 위쪽 바 오른쪽 영업 상태 표시(O5). 누르면 빠른 변경(O4, 바텀시트)을 연다.
  * 가게가 없으면 아무것도 보여주지 않는다.
  */
 export function OwnerOrdersStatusBar() {
