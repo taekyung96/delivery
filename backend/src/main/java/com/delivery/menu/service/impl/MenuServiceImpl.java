@@ -38,6 +38,9 @@ public class MenuServiceImpl implements MenuService {
     private static final int MENU_DESCRIPTION_MAX_LENGTH = 100;
     private static final long MENU_PRICE_MAX = 1_000_000;
 
+    /** 가게당 대표 메뉴 수(ADR 0028). */
+    private static final int SIGNATURE_MAX_COUNT = 10;
+
     private final MenuRepository menuRepository;
     private final MenuCategoryRepository menuCategoryRepository;
     private final StoreService storeService;
@@ -96,6 +99,26 @@ public class MenuServiceImpl implements MenuService {
     public MenuItemResponseVo changeSoldOut(Long ownerUserId, Long menuId, boolean soldOut) {
         MenuEntity menu = requireMenu(ownerUserId, menuId);
         menu.changeSoldOut(soldOut);
+        return toResponse(menu);
+    }
+
+    @Override
+    @Transactional
+    public MenuItemResponseVo changeSignature(Long ownerUserId, Long menuId, boolean signature) {
+        Long storeId = storeService.requireMyStoreId(ownerUserId);
+        // 동시에 두 메뉴를 켜도 10개를 넘지 않게 가게의 메뉴를 모두 잠근 뒤 센다
+        List<MenuEntity> menus = menuRepository.lockAllByStoreId(storeId).stream()
+                .filter(MenuEntity::isUse)
+                .toList();
+        MenuEntity menu = menus.stream()
+                .filter(candidate -> candidate.getMenuId().equals(menuId))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.MENU_NOT_FOUND));
+        if (signature && !menu.isSignature()
+                && menus.stream().filter(MenuEntity::isSignature).count() >= SIGNATURE_MAX_COUNT) {
+            throw new BusinessException(ErrorCode.MENU_SIGNATURE_LIMIT);
+        }
+        menu.changeSignature(signature);
         return toResponse(menu);
     }
 

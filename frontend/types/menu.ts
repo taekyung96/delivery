@@ -9,6 +9,7 @@ export interface MenuItem {
     menuDescription: string | null;
     menuPrice: number;
     soldOut: boolean;
+    signature: boolean;
     imageUrl: string | null;
 }
 

@@ -1,6 +1,6 @@
 # DB 스키마
 
-- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019) + `V3`~`V6`(로그인 보안·메일, ADR 0020) + `V7`(사장님 1명당 가게 1개) + `V8`(메뉴 설명) + `V9`(멱등 키, ADR 0021) + `V10`(주문 접수, ADR 0023) + `V11`(가게 분류 여러 개, ADR 0024) + `V14`(조회용 인덱스: `tb_user_login_history.created_at`, `tb_order.created_at`, `tb_order (store_id, paid_at)`) + `V15`(로그인 실패 사유에 `SUSPENDED` 추가, 컬럼 설명만 변경) + `V16`(메뉴 카테고리·순서, ADR 0027). 위치 `backend/src/main/resources/db/migration/`
+- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019) + `V3`~`V6`(로그인 보안·메일, ADR 0020) + `V7`(사장님 1명당 가게 1개) + `V8`(메뉴 설명) + `V9`(멱등 키, ADR 0021) + `V10`(주문 접수, ADR 0023) + `V11`(가게 분류 여러 개, ADR 0024) + `V14`(조회용 인덱스: `tb_user_login_history.created_at`, `tb_order.created_at`, `tb_order (store_id, paid_at)`) + `V15`(로그인 실패 사유에 `SUSPENDED` 추가, 컬럼 설명만 변경) + `V16`(메뉴 카테고리·순서, ADR 0027) + `V17`(대표 메뉴 표시 `tb_menu.signature_yn`, ADR 0028). 위치 `backend/src/main/resources/db/migration/`
 - 컬럼 상세는 DB 코멘트(`COMMENT ON`)가 원본이다. 이 문서는 전체 구조를 보는 용도다.
 - 스키마를 바꾸는 마이그레이션을 추가하면 이 문서의 표·ERD도 같이 고친다.
 - 이름 규칙은 `.claude/rules/db.md`와 ADR 0019를 따른다 (`tb_` 접두어, 풀네임 컬럼, `{테이블}_id` 기본키, `_yn` 여부, `_at` 일시).
@@ -28,7 +28,7 @@
 | `tb_store`             | 가게                                  | FK·UK → `tb_user`(`owner_user_id`, 사장님 1명당 1개), FK → `tb_attach_file_group`, 금액 ≥ 0, `open_yn`·`use_yn` CHECK           |
 | `tb_store_category`    | 가게가 고른 분류 (1~3개, ADR 0024)     | PK (`store_id`, `category_code`), FK → `tb_store` |
 | `tb_menu_category`     | 메뉴 카테고리 (가게당 최대 20개)       | FK → `tb_store`, UK (`store_id`, `menu_category_name`). `sort_order` 표시 순서 |
-| `tb_menu`              | 메뉴 (`menu_description` 선택 설명)   | FK → `tb_store`·`tb_attach_file_group`·`tb_menu_category`(NULL = 분류 없음), 가격 ≥ 0, `sold_out_yn`·`use_yn` CHECK, `sort_order` |
+| `tb_menu`              | 메뉴 (`menu_description` 선택 설명)   | FK → `tb_store`·`tb_attach_file_group`·`tb_menu_category`(NULL = 분류 없음), 가격 ≥ 0, `sold_out_yn`·`signature_yn`(대표 메뉴)·`use_yn` CHECK, `sort_order` |
 | `tb_order`             | 주문                                  | UK `order_no`, FK → `tb_user`·`tb_store`, 총액 = 메뉴 금액 + 배달팁. 취소 주체 `canceled_by`로 사유 코드 그룹 결정. 결제·수락·완료 시각과 조리 예상 시간, 테스트 주문 표시 `test_order_yn`(V10) |
 | `tb_order_item`        | 주문 메뉴 (주문 시점 이름·가격)       | FK → `tb_order`·`tb_menu`, 수량 ≥ 1                                                                                |
 | `tb_payment`           | 결제 승인 결과                        | UK `order_id`(주문당 결제 1건), UK `payment_key`, FK → `tb_order`                                                  |

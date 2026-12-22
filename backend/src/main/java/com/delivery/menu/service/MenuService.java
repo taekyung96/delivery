@@ -31,6 +31,9 @@ public interface MenuService {
     /** 품절 상태를 즉시 전환한다. */
     MenuItemResponseVo changeSoldOut(Long ownerUserId, Long menuId, boolean soldOut);
 
+    /** 대표 메뉴 표시를 즉시 전환한다. 이미 10개인데 새로 켜면 MENU_SIGNATURE_LIMIT. */
+    MenuItemResponseVo changeSignature(Long ownerUserId, Long menuId, boolean signature);
+
     /** 대표 사진을 올려 즉시 교체한다. 파일 검증은 FileService가 한다. */
     MenuItemResponseVo changeImage(Long ownerUserId, Long menuId, MultipartFile file);
 

@@ -46,6 +46,7 @@
 | `POST /api/owner/menus` | `{ menuName, menuDescription, menuPrice, menuCategoryId }` + `Idempotency-Key` 헤더(ADR 0021) | `MenuItem` |
 | `PUT /api/owner/menus/{menuId}` | 위와 같음 | `MenuItem` |
 | `PATCH /api/owner/menus/{menuId}/sold-out` | `{ soldOut }` | `MenuItem` |
+| `PATCH /api/owner/menus/{menuId}/signature` | `{ signature }` | `MenuItem` — 대표 메뉴 표시 |
 | `PUT /api/owner/menus/{menuId}/image` | multipart `file` (가게 사진과 같은 규칙) | `MenuItem` |
 | `DELETE /api/owner/menus/{menuId}` | — | `null` — 숨김 처리(`use_yn = 'N'`), 주문 내역은 남는다 |
 | `PUT /api/owner/menus/order` | `{ groups: [{ menuCategoryId \| null, menuIds }] }` 메뉴 전체 | `[MenuItem]` |
@@ -55,7 +56,8 @@
 | `DELETE /api/owner/menu-categories/{menuCategoryId}` | — | `null` — 메뉴는 남고 "분류 없음"의 맨 뒤로 |
 | `PUT /api/owner/menu-categories/order` | `{ menuCategoryIds }` 카테고리 전체 | 카테고리 목록 |
 
-- `MenuItem` = `{ menuId, menuName, menuDescription, menuPrice, soldOut, imageUrl, menuCategoryId }`. `menuCategoryId`는 선택이며 없으면 "분류 없음"이다.
+- `MenuItem` = `{ menuId, menuName, menuDescription, menuPrice, soldOut, signature, imageUrl, menuCategoryId }`. `menuCategoryId`는 선택이며 없으면 "분류 없음"이다.
+- 대표 메뉴는 가게당 10개까지(삭제된 메뉴는 세지 않고 품절 메뉴는 센다). 10개일 때 새로 켜면 409 `MENU_SIGNATURE_LIMIT`, 이미 켜진 메뉴를 다시 켜는 요청은 성공한다(ADR 0028). 추가·수정 요청에는 `signature`가 없고, 품절·카테고리 이동·순서 저장은 대표 여부를 바꾸지 않는다.
 - 새 메뉴와 카테고리를 바꾼 메뉴는 그 카테고리의 맨 뒤로 간다. 카테고리가 그대로면 순서도 그대로다.
 - 카테고리 이름은 앞뒤 공백 제거 후 1~20자, 가게 안 중복 불가(409 `MENU_CATEGORY_DUPLICATED`), 가게당 20개까지(400). 남의·없는 카테고리는 404 `MENU_CATEGORY_NOT_FOUND`.
 - 순서 저장은 전체 배치를 받는다. 지금 메뉴(카테고리) 집합과 다르면(누락·추가·중복·남의 것, 같은 묶음 두 번, 지워진 카테고리) 아무것도 바꾸지 않고 409 `MENU_LIST_CHANGED`. 메뉴가 없는 카테고리는 `groups`에서 빠져도 된다.

@@ -28,6 +28,7 @@ public enum ErrorCode {
     MENU_NOT_FOUND(HttpStatus.NOT_FOUND, "메뉴를 찾을 수 없어요"),
     MENU_CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "카테고리를 찾을 수 없어요"),
     MENU_CATEGORY_DUPLICATED(HttpStatus.CONFLICT, "같은 이름의 카테고리가 있어요"),
+    MENU_SIGNATURE_LIMIT(HttpStatus.CONFLICT, "대표 메뉴는 10개까지 고를 수 있어요"),
     MENU_LIST_CHANGED(HttpStatus.CONFLICT, "메뉴가 바뀌었어요. 다시 불러올게요"),
     ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "주문을 찾을 수 없어요"),
     ORDER_ALREADY_CHANGED(HttpStatus.CONFLICT, "이미 처리된 주문이에요"),

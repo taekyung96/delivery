@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Badge } from "@/components/common/Badge";
 import { PictureFrame } from "@/components/common/PictureFrame";
 import { Switch } from "@/components/common/Switch";
 import { formatPrice } from "@/lib/utils/formatPrice";
@@ -63,9 +64,17 @@ export function MenuList({
                         shape="square"
                         className="size-14 shrink-0"
                     />
-                    <div className="flex min-w-0 flex-col">
-                        <span className="truncate text-body-sm font-bold text-text-primary">
-                            {menu.menuName}
+                    <div className="flex min-w-0 flex-1 flex-col">
+                        {/* 자리가 좁으면 배지만 다음 줄로 내린다 */}
+                        <span className="flex min-w-0 flex-wrap items-center gap-x-1">
+                            <span className="max-w-max min-w-0 grow basis-10 truncate text-body-sm font-bold text-text-primary">
+                                {menu.menuName}
+                            </span>
+                            {menu.signature && (
+                                <Badge variant="primary" size="small">
+                                    대표
+                                </Badge>
+                            )}
                         </span>
                         <span className="text-label text-text-secondary tabular-nums">
                             {formatPrice(menu.menuPrice)}

@@ -55,6 +55,10 @@ public class MenuEntity extends BaseTimeEntity {
     @Column(name = "sold_out_yn", nullable = false)
     private boolean soldOut;
 
+    @Convert(converter = YesNoConverter.class)
+    @Column(name = "signature_yn", nullable = false)
+    private boolean signature;
+
     @Column(name = "image_attach_file_group_id")
     private Long imageAttachFileGroupId;
 
@@ -90,6 +94,11 @@ public class MenuEntity extends BaseTimeEntity {
     /** 품절 여부를 즉시 전환한다 (D3). 저장 버튼과 무관하다. */
     public void changeSoldOut(boolean soldOut) {
         this.soldOut = soldOut;
+    }
+
+    /** 대표 메뉴 표시를 켜거나 끈다. 가게당 개수 제한은 서비스가 확인한다. */
+    public void changeSignature(boolean signature) {
+        this.signature = signature;
     }
 
     /** 처음 대표 사진을 올릴 때 첨부파일 그룹을 연결한다. 이후 교체는 그룹 ID가 그대로라 다시 부를 필요가 없다. */

@@ -12,6 +12,7 @@ public record MenuItemResponseVo(
         String menuDescription,
         long menuPrice,
         boolean soldOut,
+        boolean signature,
         String imageUrl) {
 
     private static final String FILE_URL_PREFIX = "/api/files/";
@@ -19,6 +20,6 @@ public record MenuItemResponseVo(
     public static MenuItemResponseVo of(MenuEntity menu, Long activeImageFileId) {
         String imageUrl = activeImageFileId == null ? null : FILE_URL_PREFIX + activeImageFileId;
         return new MenuItemResponseVo(menu.getMenuId(), menu.getMenuCategoryId(), menu.getMenuName(), menu.getMenuDescription(),
-                menu.getMenuPrice(), menu.isSoldOut(), imageUrl);
+                menu.getMenuPrice(), menu.isSoldOut(), menu.isSignature(), imageUrl);
     }
 }

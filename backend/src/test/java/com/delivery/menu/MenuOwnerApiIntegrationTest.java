@@ -248,6 +248,111 @@ class MenuOwnerApiIntegrationTest {
                 .andExpect(jsonPath("$.data[0].soldOut").value(true));
     }
 
+    private ResultActions changeSignature(Cookie access, long menuId, boolean signature) throws Exception {
+        return send(patch("/api/owner/menus/" + menuId + "/signature"), access, "{\"signature\":" + signature + "}");
+    }
+
+    /** 메뉴를 count개 만들고 모두 대표로 켠다. */
+    private List<Long> createSignatureMenus(Cookie access, int count) throws Exception {
+        List<Long> menuIds = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            Long menuId = createMenu(access, "대표" + i);
+            changeSignature(access, menuId, true).andExpect(status().isOk());
+            menuIds.add(menuId);
+        }
+        return menuIds;
+    }
+
+    private long signatureCount(Cookie access) throws Exception {
+        String json = mockMvc.perform(get("/api/owner/menus").cookie(access)).andReturn()
+                .getResponse().getContentAsString();
+        List<Boolean> flags = JsonPath.read(json, "$.data[*].signature");
+        return flags.stream().filter(Boolean::booleanValue).count();
+    }
+
+    @Test
+    void signature_turnOnAndOff_reflectedInList() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+        Long menuId = createMenu(access, "후라이드");
+        assertThat(signatureCount(access)).isZero();
+
+        changeSignature(access, menuId, true)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.signature").value(true));
+        assertThat(signatureCount(access)).isEqualTo(1);
+
+        changeSignature(access, menuId, false)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.signature").value(false));
+        assertThat(signatureCount(access)).isZero();
+    }
+
+    @Test
+    void signature_limitTen_deleteFreesSlot() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+        List<Long> menuIds = createSignatureMenus(access, 10);
+        Long extra = createMenu(access, "열한번째");
+
+        changeSignature(access, extra, true)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("MENU_SIGNATURE_LIMIT"))
+                .andExpect(jsonPath("$.error.message").value("대표 메뉴는 10개까지 고를 수 있어요"));
+        // 이미 켜진 메뉴를 다시 켜는 요청은 성공한다
+        changeSignature(access, menuIds.get(0), true).andExpect(status().isOk());
+        // 품절 메뉴도 센다
+        send(patch("/api/owner/menus/" + menuIds.get(1) + "/sold-out"), access, "{\"soldOut\":true}")
+                .andExpect(status().isOk());
+        changeSignature(access, extra, true).andExpect(status().isConflict());
+
+        send(delete("/api/owner/menus/" + menuIds.get(0)), access, "").andExpect(status().isOk());
+        changeSignature(access, extra, true).andExpect(status().isOk());
+        assertThat(signatureCount(access)).isEqualTo(10);
+    }
+
+    @Test
+    void signature_concurrentTurnOn_neverExceedsTen() throws Exception {
+        Long ownerId = createOwnerWithStore();
+        Cookie access = loginOwner(ownerId);
+        createSignatureMenus(access, 9);
+        Long first = createMenu(access, "경합1");
+        Long second = createMenu(access, "경합2");
+
+        for (int i = 0; i < 10; i++) {
+            runTogether(() -> menuService.changeSignature(ownerId, first, true),
+                    () -> menuService.changeSignature(ownerId, second, true));
+            assertThat(signatureCount(access)).isEqualTo(10);
+            menuService.changeSignature(ownerId, first, false);
+            menuService.changeSignature(ownerId, second, false);
+        }
+    }
+
+    @Test
+    void signature_keptAfterEditSoldOutAndReorder() throws Exception {
+        Cookie access = loginOwner(createOwnerWithStore());
+        long menuId = createMenu(access, "후라이드");
+        long category = createCategory(access, "치킨");
+        changeSignature(access, menuId, true).andExpect(status().isOk());
+
+        saveMenu(access, menuId, category);
+        send(patch("/api/owner/menus/" + menuId + "/sold-out"), access, "{\"soldOut\":true}")
+                .andExpect(status().isOk());
+        send(put("/api/owner/menus/order"), access,
+                "{\"groups\":[{\"menuCategoryId\":null,\"menuIds\":[" + menuId + "]}]}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].signature").value(true));
+    }
+
+    @Test
+    void signature_otherOwnersMenuNotFound_customerForbidden() throws Exception {
+        Cookie owner = loginOwner(createOwnerWithStore());
+        Long menuId = createMenu(owner, "후라이드");
+        Long otherId = createOwnerWithStore();
+
+        changeSignature(loginOwner(otherId), menuId, true)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("MENU_NOT_FOUND"));
+        changeSignature(accessCookieFor(otherId, UserRole.CUSTOMER), menuId, true)
+                .andExpect(status().isForbidden());
+        assertThat(signatureCount(owner)).isZero();
+    }
+
     @Test
     void deleteMenu_excludedFromList() throws Exception {
         Cookie access = loginOwner(createOwnerWithStore());

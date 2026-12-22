@@ -49,6 +49,17 @@ export function changeMenuSoldOut(
     });
 }
 
+/** 대표 메뉴 표시를 전환한다. 누르는 즉시 반영된다. */
+export function changeMenuSignature(
+    menuId: number,
+    signature: boolean,
+): Promise<MenuItem> {
+    return apiFetch<MenuItem>(`/api/owner/menus/${menuId}/signature`, {
+        method: "PATCH",
+        body: JSON.stringify({ signature }),
+    });
+}
+
 /**
  * 메뉴 사진을 올려 바로 교체한다. 새 메뉴는 저장해 menuId가 생긴 뒤에 부른다 (D4).
  */

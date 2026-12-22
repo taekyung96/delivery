@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useOptimistic, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
 import { Skeleton, SkeletonGroup } from "@/components/common/Skeleton";
@@ -13,11 +13,10 @@ import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useOrderSave } from "@/hooks/useOrderSave";
-import { useOptimisticToggle } from "@/hooks/useOptimisticToggle";
+import { useMenuSwitches } from "@/hooks/useMenuSwitches";
 import { PHOTO_FAILED_MESSAGE, saveWithPhoto } from "@/hooks/usePhotoUpload";
 import { ApiError, messageOf } from "@/lib/api/client";
 import {
-    changeMenuSoldOut,
     createMenu,
     fetchMenuBoard,
     saveMenuCategoryOrder,
@@ -94,16 +93,8 @@ export function MenuPageView() {
     // 가게가 없으면 메뉴를 부르지 않으므로 메뉴 로딩은 기다리지 않는다 (D10)
     const loading = storeLoading || (storeId != null && menusLoading);
     const loadError = storeError ?? menusError;
-    // 판매 스위치는 누르는 즉시 바뀐 값을 보여준다(옵티미스틱, F5). 실패하면 menus가 그대로라 자동으로 되돌아간다
-    const [optimisticMenus, setOptimisticSoldOut] = useOptimistic(
-        menus,
-        (state, change: { menuId: number; soldOut: boolean }) =>
-            state.map((m) =>
-                m.menuId === change.menuId
-                    ? { ...m, soldOut: change.soldOut }
-                    : m,
-            ),
-    );
+    const switches = useMenuSwitches(menus, setMenus);
+    const optimisticMenus = switches.menus;
 
     // 가게가 있어야 메뉴를 가져올 수 있다 — 가게가 확인되면 메뉴 목록을 불러온다 (D10)
     useEffect(() => {
@@ -198,26 +189,6 @@ export function MenuPageView() {
 
     const [deleteOpen, setDeleteOpen] = useState(false);
     const saveAction = useAsyncAction();
-    const toggle = useOptimisticToggle();
-
-    function handleSoldOutChange(menu: MenuItem, soldOut: boolean) {
-        toggle(
-            menu.menuId,
-            () => setOptimisticSoldOut({ menuId: menu.menuId, soldOut }),
-            async () => {
-                const result = await changeMenuSoldOut(menu.menuId, soldOut);
-                // 순서 저장과 겹쳐도 화면의 배치는 그대로 두고 품절 여부만 반영한다
-                setMenus((prev) =>
-                    prev.map((m) =>
-                        m.menuId === result.menuId
-                            ? { ...m, soldOut: result.soldOut }
-                            : m,
-                    ),
-                );
-            },
-            "품절 상태를 바꾸지 못했어요",
-        );
-    }
 
     async function handleFormSubmit(
         request: MenuSaveRequest,
@@ -416,7 +387,7 @@ export function MenuPageView() {
                                                     : `/owner/menu/${menu.menuId}`,
                                             )
                                         }
-                                        onSoldOutChange={handleSoldOutChange}
+                                        onSoldOutChange={switches.changeSoldOut}
                                         onMove={handleMenuMove}
                                     />
                                 )}
@@ -457,19 +428,19 @@ export function MenuPageView() {
                                                 categories={categories}
                                                 savePending={saveAction.pending}
                                                 onSubmit={handleFormSubmit}
-                                                onMenuChanged={(updated) =>
-                                                    setMenus((prev) =>
-                                                        prev.map((m) =>
-                                                            m.menuId ===
-                                                            updated.menuId
-                                                                ? {
-                                                                      ...updated,
-                                                                      menuCategoryId:
-                                                                          m.menuCategoryId,
-                                                                  }
-                                                                : m,
-                                                        ),
-                                                    )
+                                                onImageChanged={
+                                                    switches.changeImage
+                                                }
+                                                onSoldOutChange={
+                                                    switches.changeSoldOut
+                                                }
+                                                onSignatureChange={
+                                                    switches.changeSignature
+                                                }
+                                                signatureCount={
+                                                    optimisticMenus.filter(
+                                                        (m) => m.signature,
+                                                    ).length
                                                 }
                                             />
                                             <div className="flex gap-2">

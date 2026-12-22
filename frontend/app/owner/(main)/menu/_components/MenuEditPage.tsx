@@ -10,6 +10,7 @@ import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useDesktopRedirect } from "@/hooks/useDesktopRedirect";
+import { useMenuSwitches } from "@/hooks/useMenuSwitches";
 import { PHOTO_FAILED_MESSAGE, saveWithPhoto } from "@/hooks/usePhotoUpload";
 import { ApiError, messageOf } from "@/lib/api/client";
 import {
@@ -73,9 +74,12 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
         };
     }, [reloadToken]);
 
+    const switches = useMenuSwitches(menus ?? [], (update) =>
+        setMenus((prev) => prev && update(prev)),
+    );
     const menu =
         mode === "edit"
-            ? (menus?.find((m) => m.menuId === menuId) ?? null)
+            ? (switches.menus.find((m) => m.menuId === menuId) ?? null)
             : null;
 
     const saveAction = useAsyncAction();
@@ -188,14 +192,11 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
                     categories={categories}
                     savePending={saveAction.pending}
                     onSubmit={handleSubmit}
-                    onMenuChanged={(updated) =>
-                        setMenus((prev) =>
-                            prev
-                                ? prev.map((m) =>
-                                      m.menuId === updated.menuId ? updated : m,
-                                  )
-                                : prev,
-                        )
+                    onImageChanged={switches.changeImage}
+                    onSoldOutChange={switches.changeSoldOut}
+                    onSignatureChange={switches.changeSignature}
+                    signatureCount={
+                        switches.menus.filter((m) => m.signature).length
                     }
                 />
             </PageBody>

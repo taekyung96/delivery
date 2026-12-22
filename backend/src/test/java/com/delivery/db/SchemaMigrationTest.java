@@ -159,7 +159,7 @@ class SchemaMigrationTest {
                 .hasMessageContaining("tb_code_use_yn_ck");
     }
 
-    /** open_yn·sold_out_yn·revoked_yn은 boolean이 아니라 char(1) Y/N으로 바뀌어야 한다 (N6). */
+    /** open_yn·sold_out_yn·signature_yn·revoked_yn은 boolean이 아니라 char(1) Y/N으로 바뀌어야 한다 (N6). */
     @Test
     void booleanColumns_convertedToYnChar1() {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList("""
@@ -170,12 +170,12 @@ class SchemaMigrationTest {
                 WHERE n.nspname = 'public' AND a.attnum > 0 AND NOT a.attisdropped
                   AND (
                     (c.relname = 'tb_store' AND a.attname = 'open_yn') OR
-                    (c.relname = 'tb_menu' AND a.attname = 'sold_out_yn') OR
+                    (c.relname = 'tb_menu' AND a.attname IN ('sold_out_yn', 'signature_yn')) OR
                     (c.relname = 'tb_refresh_token' AND a.attname = 'revoked_yn')
                   )
                 """);
 
-        assertThat(rows).hasSize(3);
+        assertThat(rows).hasSize(4);
         assertThat(rows).allMatch(row -> "character(1)".equals(row.get("type")));
     }
 

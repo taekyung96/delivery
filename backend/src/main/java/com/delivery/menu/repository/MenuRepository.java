@@ -25,7 +25,7 @@ public interface MenuRepository extends JpaRepository<MenuEntity, Long> {
             """)
     List<MenuEntity> findActiveByStoreIdInDisplayOrder(@Param("storeId") Long storeId);
 
-    /** 순서 저장·카테고리 삭제용. 삭제된 메뉴까지 menu_id 순으로 잠근다. */
+    /** 순서 저장·카테고리 삭제·대표 켜기용. 삭제된 메뉴까지 menu_id 순으로 잠근다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from MenuEntity m where m.storeId = :storeId order by m.menuId")
     List<MenuEntity> lockAllByStoreId(@Param("storeId") Long storeId);
