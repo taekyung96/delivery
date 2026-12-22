@@ -57,3 +57,26 @@ export interface PasswordSetupRequest {
 export interface PasswordSetupResult {
     userName: string;
 }
+
+/** 비밀번호 통과 뒤 남은 2차 인증 단계. backend OtpStep과 짝을 이룬다. */
+export type OtpStep = "CODE" | "SETUP";
+
+/**
+ * 로그인 응답. backend AuthLoginResponseVo와 짝을 이룬다. 2차 인증이 필요하면 user가 null이다.
+ */
+export interface LoginResponse {
+    user: AuthUser | null;
+    otpStep: OtpStep | null;
+}
+
+/** 인증 앱 연결에 쓰는 비밀값. 저장하거나 외부로 보내지 않는다. */
+export interface OtpSetup {
+    otpauthUri: string;
+    secretKey: string;
+}
+
+/** 인증 앱 연결 완료. 복구 코드는 이때 한 번만 받는다. */
+export interface OtpConfirmResult {
+    recoveryCodes: string[];
+    user: AuthUser | null;
+}

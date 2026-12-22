@@ -148,7 +148,7 @@ export interface AuditCounts {
     setting: number;
 }
 
-export type SystemSettingKey = "MAIL_DAILY_LIMIT";
+export type SystemSettingKey = "MAIL_DAILY_LIMIT" | "ADMIN_OTP_ENABLED";
 
 /** 시스템 설정 1건. 처음 값 그대로면 updatedAt·updatedByName이 null이다. */
 export interface SystemSetting {

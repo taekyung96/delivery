@@ -1,5 +1,6 @@
 package com.delivery.auth.jwt;
 
+import com.delivery.global.util.CryptoUtils;
 import com.delivery.user.entity.UserRole;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -13,6 +14,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.HexFormat;
 import java.util.Optional;
 
 /**
@@ -25,12 +27,23 @@ public class JwtProvider {
     /** 비밀번호 변경이 필요한 상태로 발급됐는지 표시하는 클레임 (D3). */
     private static final String PASSWORD_CHANGE_REQUIRED_CLAIM = "pwd_change";
 
+    private static final String PURPOSE_CLAIM = "purpose";
+    private static final String OTP_PENDING_PURPOSE = "otp_pending";
+    private static final String RECOVERY_CLAIM = "recovery";
+    private static final String STAMP_CLAIM = "stamp";
+    /** 2차 인증 대기 토큰 유효 시간. */
+    public static final Duration OTP_PENDING_TTL = Duration.ofMinutes(10);
+
     private final SecretKey key;
+    /** 2차 인증 대기 토큰 전용 키. 서명 키에서 용도를 구분해 만들어, 두 토큰은 서로의 검증을 통과하지 못한다. */
+    private final SecretKey otpPendingKey;
     private final Duration accessTokenTtl;
     private final Clock clock;
 
     public JwtProvider(JwtProperties jwtProperties, Clock clock) {
-        this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtProperties.secret()));
+        byte[] secret = Decoders.BASE64.decode(jwtProperties.secret());
+        this.key = Keys.hmacShaKeyFor(secret);
+        this.otpPendingKey = Keys.hmacShaKeyFor(HexFormat.of().parseHex(CryptoUtils.hmac(OTP_PENDING_PURPOSE, secret)));
         this.accessTokenTtl = jwtProperties.accessTokenTtl();
         this.clock = clock;
     }
@@ -72,6 +85,41 @@ public class JwtProvider {
             Instant issuedAt = claims.getIssuedAt() != null ? claims.getIssuedAt().toInstant() : clock.instant();
             return Optional.of(new AuthUser(Long.valueOf(subject), UserRole.valueOf(role), passwordChangeRequired,
                     issuedAt));
+        } catch (JwtException | IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** 2차 인증 대기 토큰을 만든다. */
+    public String createOtpPendingToken(OtpPending pending) {
+        Instant now = clock.instant();
+        return Jwts.builder()
+                .subject(String.valueOf(pending.userId()))
+                .claim(PURPOSE_CLAIM, OTP_PENDING_PURPOSE)
+                .claim(RECOVERY_CLAIM, pending.recovery())
+                .claim(STAMP_CLAIM, pending.stamp())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plus(OTP_PENDING_TTL)))
+                .signWith(otpPendingKey)
+                .compact();
+    }
+
+    /** 2차 인증 대기 토큰을 검증한다. 없거나 만료됐거나 다른 용도의 토큰이면 빈 값. */
+    public Optional<OtpPending> parseOtpPendingToken(String token) {
+        if (token == null || token.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(otpPendingKey)
+                    .require(PURPOSE_CLAIM, OTP_PENDING_PURPOSE)
+                    .clock(() -> Date.from(clock.instant()))
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+            return Optional.of(new OtpPending(Long.valueOf(claims.getSubject()),
+                    Boolean.TRUE.equals(claims.get(RECOVERY_CLAIM, Boolean.class)),
+                    claims.get(STAMP_CLAIM, String.class)));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }

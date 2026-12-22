@@ -7,6 +7,8 @@ export function loginFailureLabel(failureReason: string | null): string {
         case "BAD_CREDENTIALS":
         case "LOCK_STARTED":
             return "비밀번호 틀림";
+        case "OTP_MISMATCH":
+            return "2차 인증 코드 틀림";
         case "LOCKED":
             return "잠김 중 시도";
         case "PASSWORD_CHANGE_MISMATCH":

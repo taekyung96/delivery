@@ -1,6 +1,7 @@
 package com.delivery.auth.cookie;
 
 import com.delivery.auth.jwt.JwtProperties;
+import com.delivery.auth.jwt.JwtProvider;
 import com.delivery.auth.vo.AuthTokens;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -22,12 +23,23 @@ public class AuthCookieManager {
     /** Refresh 쿠키는 재발급·로그아웃 요청에만 실리게 경로를 제한한다 (ADR 0016). */
     public static final String REFRESH_TOKEN_PATH = "/api/auth";
 
+    /** 비밀번호만 통과한 상태의 임시 토큰. 로그인 쿠키가 아니다. */
+    public static final String OTP_PENDING = "OTP_PENDING";
+
     private final JwtProperties jwtProperties;
     private final AuthCookieProperties authCookieProperties;
 
     public void addTokens(HttpServletResponse response, AuthTokens tokens) {
         addCookie(response, ACCESS_TOKEN, tokens.accessToken(), "/", jwtProperties.accessTokenTtl());
         addCookie(response, REFRESH_TOKEN, tokens.refreshToken(), REFRESH_TOKEN_PATH, jwtProperties.refreshTokenTtl());
+    }
+
+    public void addOtpPending(HttpServletResponse response, String token) {
+        addCookie(response, OTP_PENDING, token, REFRESH_TOKEN_PATH, JwtProvider.OTP_PENDING_TTL);
+    }
+
+    public void clearOtpPending(HttpServletResponse response) {
+        addCookie(response, OTP_PENDING, "", REFRESH_TOKEN_PATH, Duration.ZERO);
     }
 
     public void clear(HttpServletResponse response) {

@@ -7,10 +7,18 @@ import com.delivery.global.exception.ErrorCode;
 public enum SystemSettingKey {
 
     /** 하루 캠페인 메일 발송 한도 (1~2,000). */
-    MAIL_DAILY_LIMIT(1, 2000);
+    MAIL_DAILY_LIMIT(1, 2000),
+    /** 운영자 2차 인증 사용 여부 (Y/N). */
+    ADMIN_OTP_ENABLED;
 
-    private final int min;
-    private final int max;
+    /** 정수 설정의 범위. Y/N 설정은 null. */
+    private final Integer min;
+    private final Integer max;
+
+    SystemSettingKey() {
+        this.min = null;
+        this.max = null;
+    }
 
     SystemSettingKey(int min, int max) {
         this.min = min;
@@ -27,8 +35,15 @@ public enum SystemSettingKey {
         throw new BusinessException(ErrorCode.NOT_FOUND);
     }
 
-    /** 범위 안의 정수면 저장할 표기로 돌려준다. */
+    /** 범위 안의 정수(Y/N 설정은 Y 또는 N)면 저장할 표기로 돌려준다. */
     public String normalize(String raw) {
+        if (min == null) {
+            String flag = raw.strip();
+            if (flag.equals("Y") || flag.equals("N")) {
+                return flag;
+            }
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "Y 또는 N으로 입력해 주세요");
+        }
         try {
             int number = Integer.parseInt(raw.strip());
             if (number >= min && number <= max) {

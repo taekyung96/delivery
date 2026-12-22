@@ -2,6 +2,9 @@ import { apiFetch } from "@/lib/api/client";
 import type {
     AuthUser,
     LoginRequest,
+    LoginResponse,
+    OtpConfirmResult,
+    OtpSetup,
     PasswordChangeRequest,
     PasswordSetupInfo,
     PasswordSetupRequest,
@@ -9,10 +12,10 @@ import type {
 } from "@/types/auth";
 
 /**
- * 이메일 로그인. 성공하면 서버가 토큰 쿠키를 내려준다.
+ * 이메일 로그인. 성공하면 서버가 토큰 쿠키를 내려준다. 2차 인증이 필요하면 otpStep만 온다.
  */
-export function login(request: LoginRequest): Promise<AuthUser> {
-    return apiFetch<AuthUser>("/api/auth/login", {
+export function login(request: LoginRequest): Promise<LoginResponse> {
+    return apiFetch<LoginResponse>("/api/auth/login", {
         method: "POST",
         body: JSON.stringify(request),
     });
@@ -74,4 +77,46 @@ export function fetchMe(): Promise<AuthUser> {
     return apiFetch<AuthUser>("/api/auth/me", undefined, {
         redirectOnUnauthorized: false,
     });
+}
+
+function postOtp<T>(path: string, body?: object): Promise<T> {
+    return apiFetch<T>(path, {
+        method: "POST",
+        body: body && JSON.stringify(body),
+    });
+}
+
+/** 인증 앱 코드로 로그인을 마친다. */
+export function verifyOtp(code: string): Promise<LoginResponse> {
+    return postOtp("/api/auth/otp/verify", { code });
+}
+
+/** 복구 코드 확인. 통과하면 인증 앱을 새로 연결해야 로그인된다. */
+export function recoverOtp(recoveryCode: string): Promise<LoginResponse> {
+    return postOtp("/api/auth/otp/recovery", { recoveryCode });
+}
+
+/** 로그인 중 인증 앱 연결 준비. */
+export function setupLoginOtp(): Promise<OtpSetup> {
+    return postOtp("/api/auth/otp/setup");
+}
+
+/** 로그인 중 인증 앱 연결 완료. 성공하면 서버가 토큰 쿠키를 내려준다. */
+export function confirmLoginOtp(code: string): Promise<OtpConfirmResult> {
+    return postOtp("/api/auth/otp/setup/confirm", { code });
+}
+
+/** 로그인한 운영자의 인증 앱 연결 여부. */
+export function fetchMyOtp(): Promise<{ registered: boolean }> {
+    return apiFetch("/api/admin/otp");
+}
+
+/** 로그인한 운영자의 인증 앱 연결 준비. */
+export function setupMyOtp(): Promise<OtpSetup> {
+    return postOtp("/api/admin/otp/setup");
+}
+
+/** 로그인한 운영자의 인증 앱 연결 완료. */
+export function confirmMyOtp(code: string): Promise<OtpConfirmResult> {
+    return postOtp("/api/admin/otp/confirm", { code });
 }

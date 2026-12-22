@@ -288,8 +288,8 @@ class AdminAuditIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"value\":\"1\"}"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/admin/settings").cookie(admin))
-                .andExpect(jsonPath("$.data[0].settingKey").value("MAIL_DAILY_LIMIT"))
-                .andExpect(jsonPath("$.data[0].settingName").value("하루 메일 발송 한도"));
+                .andExpect(jsonPath("$.data[1].settingKey").value("MAIL_DAILY_LIMIT"))
+                .andExpect(jsonPath("$.data[1].settingName").value("하루 메일 발송 한도"));
     }
 
     private void insertAudit(String action, String target, int daysAgo) {

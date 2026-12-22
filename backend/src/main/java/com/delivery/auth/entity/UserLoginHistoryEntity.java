@@ -28,6 +28,8 @@ public class UserLoginHistoryEntity {
 
     /** 이메일·비밀번호 불일치. */
     public static final String FAILURE_REASON_BAD_CREDENTIALS = "BAD_CREDENTIALS";
+    /** 2차 인증 코드·복구 코드 불일치. 비밀번호 불일치와 합쳐서 잠금을 센다 (T6). */
+    public static final String FAILURE_REASON_OTP_MISMATCH = "OTP_MISMATCH";
     /** 잠금 중 시도(이미 잠긴 상태에서 또 틀렸거나, 맞는 비밀번호였지만 거부됨). */
     public static final String FAILURE_REASON_LOCKED = "LOCKED";
     /** 연속 실패가 5번째에 도달해 이번 실패로 잠금이 시작됨 — 잠금 계산의 기준점이 되는 행. */
@@ -97,7 +99,7 @@ public class UserLoginHistoryEntity {
      * 로그인 실패 이력을 만든다.
      *
      * @param failureReason FAILURE_REASON_BAD_CREDENTIALS | FAILURE_REASON_LOCKED | FAILURE_REASON_LOCK_STARTED
-     *                       | FAILURE_REASON_SOCIAL_ERROR | FAILURE_REASON_SUSPENDED
+     *                       | FAILURE_REASON_SOCIAL_ERROR | FAILURE_REASON_SUSPENDED | FAILURE_REASON_OTP_MISMATCH
      */
     public static UserLoginHistoryEntity failure(Long userId, String userEmailHash, LoginType loginType,
                                                    String failureReason, String clientIp, String userAgent,

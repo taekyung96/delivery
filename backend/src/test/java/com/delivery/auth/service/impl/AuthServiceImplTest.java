@@ -5,9 +5,11 @@ import com.delivery.auth.jwt.JwtProvider;
 import com.delivery.auth.oauth.OAuthUserInfo;
 import com.delivery.auth.repository.PasswordSetupTokenRepository;
 import com.delivery.auth.repository.RefreshTokenRepository;
+import com.delivery.auth.repository.UserOtpRepository;
 import com.delivery.auth.service.LoginHistoryService;
 import com.delivery.auth.vo.AuthTokens;
 import com.delivery.auth.vo.LoginClientInfo;
+import com.delivery.setting.service.SystemSettingService;
 import com.delivery.user.entity.UserRole;
 import com.delivery.user.entity.SocialProvider;
 import com.delivery.user.entity.UserStatus;
@@ -49,7 +51,8 @@ class AuthServiceImplTest {
     private final LoginHistoryService loginHistoryService = mock(LoginHistoryService.class);
     private final AuthServiceImpl authService = new AuthServiceImpl(
             userService, refreshTokenRepository, passwordSetupTokenRepository, jwtProvider, jwtProperties,
-            passwordEncoder, clock, loginHistoryService);
+            passwordEncoder, clock, loginHistoryService, new LoginLockPolicy(loginHistoryService),
+            mock(SystemSettingService.class), mock(UserOtpRepository.class));
 
     /** issueTokens가 참조하는 회원 요약·JWT 발급·Refresh TTL을 세팅한다. loginSocial은 계정 상태도 먼저 본다 (A1). */
     private void stubIssueTokens(Long userId) {

@@ -49,6 +49,8 @@
 | `/owner/orders` (지난 주문) | `OwnerOrderHistory` · 모바일 `OwnerMobileOrderHistory` | 768px 이상은 옆 패널(`?orderId=`), 모바일은 `/owner/orders/{id}?from=history` |
 | `/owner/home` 비밀번호 90일 안내 | `OwnerPasswordSoon`(7일 전부터)·`OwnerPasswordOver`(90일 지남)·`OwnerPasswordLater`(안내에서 들어온 변경 화면) · 모바일 `OwnerMobilePasswordOver` (`mock-idle/`) | 승인 대기. 메모 `oPwRule` |
 | 운영자 자동 로그아웃 (`(main)` 전체, `/admin/login`, `/admin/settings`) | `AdminIdleWarning`·`AdminLoginIdle`·`AdminSettingsIdle`·`AdminSettingsIdleEdit` · 모바일 `AdminMobileIdleWarning`·`AdminMobileSettingsIdle` (`mock-idle/`) | 승인 대기. 1시간, 메모 `aIdleRule` |
+| `/admin/login` 2차 인증 단계 (같은 주소) | `AdminOtpCode`·`AdminOtpCodeError`·`AdminOtpSetup`·`AdminOtpRecoveryCodes`·`AdminOtpRecovery` · 모바일 `AdminMobileOtpSetup`·`AdminMobileOtpCode` (`mock-opt/`) | 코드 → 복구 코드 → 연결 → 복구 코드 보기. 새로고침하면 처음부터. 잠기거나 시간이 지나면 로그인 화면으로 |
+| `/admin/settings` 2차 인증 | `AdminSettings`·`AdminSettingsOtpConfirm` (`mock-opt/`) | 연결 전이면 확인 창 → 연결 창 → 복구 코드 창 → 켜짐. 연결·복구 코드 창과 끄기 확인 창은 시안 없음 |
 | `/admin/notices` (공지·이벤트 목록) | `AdminNotices` · 모바일 `AdminMobileNotices` (`.playwright-mcp/mock-opt/`) | 1280px 미만은 작성자 열 생략, 게시 기간은 두 줄. 모바일은 카드, 추가는 위쪽 바 + |
 | `/admin/notices/new` · `/{noticeId}` (작성·수정) | `AdminNoticeEdit` · 모바일 `AdminMobileNoticeEdit` (`mock-opt/`) | 1024px 이상은 오른쪽 미리보기, 미만은 "미리보기" 버튼 → `Dialog`. 새 공지 사진은 저장할 때 올린다 |
 | `/owner/home` 공지 모달 | `OwnerNotice`·`OwnerNoticeEvent` · 모바일 `OwnerMobileNotice` (`mock-opt/`) | 게시 중·모달 공지 최대 5개를 한 창에서 넘긴다. "닫기"(Esc)는 다음 로그인까지, "오늘 하루 보지 않기"는 서울 자정까지 (ADR 0032) |

@@ -23,7 +23,7 @@ public interface LoginHistoryService {
      */
     Optional<LoginResetPoint> findResetPoint(String userEmailHash);
 
-    /** 기준점(없으면 전체) 이후의 BAD_CREDENTIALS 실패 수. */
+    /** 기준점(없으면 전체) 이후의 BAD_CREDENTIALS·OTP_MISMATCH 실패 수. */
     long countBadCredentialsSince(String userEmailHash, Optional<OffsetDateTime> resetPointAt);
 
     /**

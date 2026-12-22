@@ -78,6 +78,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/refresh", "/api/auth/logout")
                         .permitAll()
+                        // 2차 인증은 로그인 전 상태라 비로그인 허용 — 임시 토큰 쿠키를 서비스에서 확인하고 CSRF는 검사한다
+                        .requestMatchers(HttpMethod.POST, "/api/auth/otp/**").permitAll()
                         // 비밀번호 설정 링크(S6)는 로그인 전 상태라 둘 다 비로그인 허용 — POST도 CSRF는 그대로 검사한다
                         .requestMatchers(HttpMethod.GET, "/api/auth/password-setup/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/password-setup").permitAll()

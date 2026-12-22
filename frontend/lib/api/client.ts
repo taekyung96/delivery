@@ -237,12 +237,20 @@ async function request(
     let response = await send(path, init);
 
     // CSRF 쿠키가 서버 토큰과 어긋났으면(쿠키가 아직 없거나 다른 요청과 겹쳐 갱신 전에 보냈을 때) 토큰을 새로 받아 한 번 다시 보낸다
-    if (response.status === 403 && (await isCsrfInvalid(response))) {
+    if (
+        response.status === 403 &&
+        (await errorCodeOf(response)) === "CSRF_INVALID"
+    ) {
         await requestCsrfToken();
         response = await send(path, init);
     }
 
-    if (response.status === 401 && !NO_REFRESH_PATHS.includes(path)) {
+    // 2차 인증 오류(OTP_*)의 401은 로그인 만료가 아니다 — 다시 보내면 실패 횟수가 두 번 쌓인다
+    if (
+        response.status === 401 &&
+        !NO_REFRESH_PATHS.includes(path) &&
+        !(await errorCodeOf(response))?.startsWith("OTP_")
+    ) {
         const refreshed = await refreshOnce();
         // 재발급이 실패해도 다른 탭이 먼저 재발급해 쿠키가 바뀌었을 수 있어 원래 요청을 한 번 더 보낸다 (쿠키는 탭끼리 공유)
         const retried = await send(path, init);
@@ -257,14 +265,12 @@ async function request(
     return response;
 }
 
-/**
- * 403 응답이 CSRF 토큰 불일치(CSRF_INVALID)인지 본문을 복제해 확인한다.
- */
-async function isCsrfInvalid(response: Response): Promise<boolean> {
+/** 응답 본문을 복제해 오류 코드를 읽는다. 읽을 수 없으면 undefined. */
+async function errorCodeOf(response: Response): Promise<string | undefined> {
     try {
         const body = (await response.clone().json()) as ApiResponse<unknown>;
-        return body.error?.code === "CSRF_INVALID";
+        return body.error?.code;
     } catch {
-        return false;
+        return undefined;
     }
 }

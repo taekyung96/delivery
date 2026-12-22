@@ -14,7 +14,7 @@
 | 메서드·경로 | 권한 | 요청 | 응답 `data` | 쿠키 |
 | --- | --- | --- | --- | --- |
 | `GET /api/auth/csrf` | 모두 | — | `null` | `XSRF-TOKEN` 설정 |
-| `POST /api/auth/login` | 모두 | `{ email, password }` | `AuthUser` | `ACCESS_TOKEN`(`Path=/`), `REFRESH_TOKEN`(`Path=/api/auth`) 설정 |
+| `POST /api/auth/login` | 모두 | `{ email, password }` | `{ user, otpStep }` (§3) | `ACCESS_TOKEN`(`Path=/`), `REFRESH_TOKEN`(`Path=/api/auth`) 설정. 2차 인증 대상이면 `OTP_PENDING`만 |
 | `POST /api/auth/refresh` | 모두 | `REFRESH_TOKEN` 쿠키 | `AuthUser` | 두 토큰 새로 설정(로테이션) |
 | `POST /api/auth/logout` | 모두 | `REFRESH_TOKEN` 쿠키(없어도 됨) | `null` | 두 토큰 삭제(값 비우고 `Max-Age=0`) |
 | `GET /api/auth/me` | 로그인 | — | `AuthUser` | — |
@@ -41,7 +41,10 @@
 { "email": "owner1@test.com", "password": "owner-pass-1" }
 
 // 성공 응답 (쿠키 2개도 함께 설정됨)
-{ "success": true, "data": { "userId": 3, "userName": "테스트 사장님", "userRole": "OWNER", "passwordChangeReason": null }, "error": null }
+{ "success": true, "data": { "user": { "userId": 3, "userName": "테스트 사장님", "userRole": "OWNER", "passwordChangeReason": null }, "otpStep": null }, "error": null }
+
+// 2차 인증이 켜져 있고 운영자 — 아직 로그인이 아니다. otpStep은 CODE(코드 입력) 또는 SETUP(인증 앱 연결)
+{ "success": true, "data": { "user": null, "otpStep": "CODE" }, "error": null }
 
 // 실패 응답 — 이메일 없음·비밀번호 틀림 모두 같은 메시지 (가입 여부를 알 수 없게 함). 3번째 실패부터 failureCount
 { "success": false, "data": null, "error": { "code": "LOGIN_FAILED", "message": "이메일 또는 비밀번호가 맞지 않아요", "details": { "failureCount": 3 } } }
@@ -54,6 +57,22 @@
 ```
 
 - **잠금 규칙** (ADR 0020): 그 이메일의 마지막 성공 또는 잠금 시작 이후 실패가 5번이면 30분 잠근다. 없는 이메일도 똑같이 세고 잠근다. `details`는 값이 없으면 생략된다.
+
+### 운영자 2차 인증 `/api/auth/otp/**` (ADR [0033](../adr/0033-admin-otp.md))
+
+비로그인으로 부르며 CSRF를 검사한다. 로그인 응답의 `OTP_PENDING` 쿠키(HttpOnly·SameSite=Lax·`Path=/api/auth`, 10분)가 필요하고, 없거나 만료·비밀번호 변경·재연결 뒤면 `OTP_SESSION_EXPIRED`(401).
+
+| 메서드·경로 | 요청 | 응답 | 쿠키 |
+| --- | --- | --- | --- |
+| `POST /api/auth/otp/verify` | `{ code }` (숫자 6자리) | `{ user, otpStep: null }` | 로그인 쿠키 2개, `OTP_PENDING` 삭제 |
+| `POST /api/auth/otp/recovery` | `{ recoveryCode }` (대소문자·하이픈·공백 무시) | `{ user: null, otpStep: "SETUP" }` | 복구 통과 표시를 담은 `OTP_PENDING` |
+| `POST /api/auth/otp/setup` | — | `{ otpauthUri, secretKey }` | — |
+| `POST /api/auth/otp/setup/confirm` | `{ code }` | `{ recoveryCodes[10], user }` | 로그인 쿠키 2개, `OTP_PENDING` 삭제 |
+
+- `setup`·`confirm`은 연결이 없거나 복구 코드로 통과한 경우만 된다. 아니면 `FORBIDDEN`.
+- 코드·복구 코드가 틀리면 `OTP_MISMATCH`(401, `details.failureCount`). 비밀번호 실패와 합쳐 5번이면 `LOGIN_LOCKED`(423).
+- 같은 계정의 확인 요청이 겹치면 `REQUEST_IN_PROGRESS`(409).
+- 비밀키·복구 코드가 담긴 응답은 멱등 응답으로 저장하지 않고 로그에 남기지 않는다.
 
 ### `POST /api/auth/password`
 
@@ -121,6 +140,9 @@
 | `PASSWORD_SAME_AS_CURRENT` | 400    | 새 비밀번호가 현재와 같음                                                       |
 | `PASSWORD_REUSED`       | 400       | 최근 3개 비밀번호와 같음                                                        |
 | `CURRENT_PASSWORD_MISMATCH` | 400   | 비밀번호 변경 시 현재 비밀번호가 틀림                                           |
+| `OTP_MISMATCH`          | 401       | 2차 인증 코드·복구 코드가 틀림 (`details.failureCount`)                         |
+| `OTP_SESSION_EXPIRED`   | 401       | 2차 인증 임시 상태가 없거나 만료 — 비밀번호부터 다시                            |
+| `OTP_NOT_REGISTERED`    | 409       | 내 인증 앱을 연결하지 않고 2차 인증을 켜려 함                                   |
 | `INVALID_SETUP_TOKEN`   | 400       | 설정 링크가 만료·사용됨·없음                                                    |
 | `INVALID_REFRESH_TOKEN` | 401       | Refresh 토큰이 없거나·만료·폐기됨 — 다시 로그인 필요                            |
 | `FORBIDDEN`             | 403       | 로그인은 했지만 역할 권한이 없음                                                |

@@ -4,6 +4,7 @@ import com.delivery.auth.cookie.AuthCookieManager;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.auth.service.AuthService;
 import com.delivery.auth.vo.AuthLoginRequestVo;
+import com.delivery.auth.vo.AuthLoginResponseVo;
 import com.delivery.auth.vo.AuthPasswordChangeRequestVo;
 import com.delivery.auth.vo.AuthPasswordSetupInfoResponseVo;
 import com.delivery.auth.vo.AuthPasswordSetupRequestVo;
@@ -11,6 +12,7 @@ import com.delivery.auth.vo.AuthPasswordSetupResponseVo;
 import com.delivery.auth.vo.AuthUserResponseVo;
 import com.delivery.auth.vo.AuthTokens;
 import com.delivery.auth.vo.LoginClientInfo;
+import com.delivery.auth.vo.LoginResult;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.response.ApiResponse;
@@ -50,11 +52,15 @@ public class AuthApiController {
     }
 
     @PostMapping("/login")
-    public ApiResponse<AuthUserResponseVo> login(@Valid @RequestBody AuthLoginRequestVo request,
-                                                 HttpServletRequest httpRequest, HttpServletResponse response) {
-        AuthTokens tokens = authService.login(request, LoginClientInfo.from(httpRequest));
-        authCookieManager.addTokens(response, tokens);
-        return ApiResponse.success(AuthUserResponseVo.from(tokens.user()));
+    public ApiResponse<AuthLoginResponseVo> login(@Valid @RequestBody AuthLoginRequestVo request,
+                                                  HttpServletRequest httpRequest, HttpServletResponse response) {
+        LoginResult result = authService.login(request, LoginClientInfo.from(httpRequest));
+        if (result.otpStep() != null) {
+            authCookieManager.addOtpPending(response, result.otpPendingToken());
+            return ApiResponse.success(new AuthLoginResponseVo(null, result.otpStep()));
+        }
+        authCookieManager.addTokens(response, result.tokens());
+        return ApiResponse.success(new AuthLoginResponseVo(AuthUserResponseVo.from(result.tokens().user()), null));
     }
 
     @PostMapping("/refresh")

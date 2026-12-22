@@ -38,6 +38,11 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class LoginHistoryServiceImpl implements LoginHistoryService {
 
+    /** 잠금에 세는 실패 사유. */
+    private static final List<String> COUNTED_REASONS = List.of(
+            UserLoginHistoryEntity.FAILURE_REASON_BAD_CREDENTIALS,
+            UserLoginHistoryEntity.FAILURE_REASON_OTP_MISMATCH);
+
     private final UserLoginHistoryRepository userLoginHistoryRepository;
     private final LoginHistoryMapper loginHistoryMapper;
     private final UserService userService;
@@ -61,9 +66,9 @@ public class LoginHistoryServiceImpl implements LoginHistoryService {
     public long countBadCredentialsSince(String userEmailHash, Optional<OffsetDateTime> resetPointAt) {
         return resetPointAt
                 .map(at -> userLoginHistoryRepository.countBadCredentialsAfter(userEmailHash, LoginType.EMAIL,
-                        UserLoginHistoryEntity.FAILURE_REASON_BAD_CREDENTIALS, at))
+                        COUNTED_REASONS, at))
                 .orElseGet(() -> userLoginHistoryRepository.countBadCredentials(userEmailHash, LoginType.EMAIL,
-                        UserLoginHistoryEntity.FAILURE_REASON_BAD_CREDENTIALS));
+                        COUNTED_REASONS));
     }
 
     @Override

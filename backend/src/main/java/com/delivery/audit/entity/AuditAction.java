@@ -10,6 +10,8 @@ public enum AuditAction {
     OWNER_SETUP_LINK_RESEND("설정 링크 재발송", Group.ACCOUNT),
     ACCOUNT_SUSPEND("계정 정지", Group.ACCOUNT),
     ACCOUNT_ACTIVATE("정지 해제", Group.ACCOUNT),
+    OTP_REGISTER("인증 앱 연결", Group.ACCOUNT),
+    OTP_RECOVERY("복구 코드 로그인", Group.ACCOUNT),
     TEMPLATE_CREATE("템플릿 등록", Group.MAIL),
     TEMPLATE_UPDATE("템플릿 수정", Group.MAIL),
     TEMPLATE_DELETE("템플릿 삭제", Group.MAIL),

@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 interface AuthCardProps {
     children: ReactNode;
+    /** QR·복구 코드처럼 내용이 넓은 화면은 460px 카드를 쓴다. */
+    wide?: boolean;
 }
 
 /**
@@ -10,10 +12,12 @@ interface AuthCardProps {
  * 모바일(768px 미만): 테두리 없는 화면 전체 흰 배경(안쪽 24px).
  * 자식으로 `<form className="contents">`를 넣으면 폼이 레이아웃에 영향을 주지 않고 카드의 flex 정렬을 그대로 쓴다.
  */
-export function AuthCard({ children }: AuthCardProps) {
+export function AuthCard({ children, wide = false }: AuthCardProps) {
     return (
         <main className="flex flex-1 items-center justify-center bg-white p-6 md:bg-bg-subtle">
-            <div className="flex w-full max-w-100 flex-col gap-4 md:rounded-3xl md:border md:border-border-default md:bg-white md:p-10">
+            <div
+                className={`flex w-full flex-col gap-4 md:rounded-3xl md:border md:border-border-default md:bg-white md:p-10 ${wide ? "max-w-115" : "max-w-100"}`}
+            >
                 {children}
             </div>
         </main>

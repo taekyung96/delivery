@@ -1,11 +1,11 @@
 # DB 스키마
 
-- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019) + `V3`~`V6`(로그인 보안·메일, ADR 0020) + `V7`(사장님 1명당 가게 1개) + `V8`(메뉴 설명) + `V9`(멱등 키, ADR 0021) + `V10`(주문 접수, ADR 0023) + `V11`(가게 분류 여러 개, ADR 0024) + `V14`(조회용 인덱스: `tb_user_login_history.created_at`, `tb_order.created_at`, `tb_order (store_id, paid_at)`) + `V15`(로그인 실패 사유에 `SUSPENDED` 추가, 컬럼 설명만 변경) + `V16`(메뉴 카테고리·순서, ADR 0027) + `V17`(대표 메뉴 표시 `tb_menu.signature_yn`, ADR 0028) + `V18`(메뉴 옵션·주문 옵션, ADR 0030) + `V19`(시스템 설정·운영자 작업 기록, ADR 0031) + `V20`(공지·이벤트, ADR 0032). 위치 `backend/src/main/resources/db/migration/`
+- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019) + `V3`~`V6`(로그인 보안·메일, ADR 0020) + `V7`(사장님 1명당 가게 1개) + `V8`(메뉴 설명) + `V9`(멱등 키, ADR 0021) + `V10`(주문 접수, ADR 0023) + `V11`(가게 분류 여러 개, ADR 0024) + `V14`(조회용 인덱스: `tb_user_login_history.created_at`, `tb_order.created_at`, `tb_order (store_id, paid_at)`) + `V15`(로그인 실패 사유에 `SUSPENDED` 추가, 컬럼 설명만 변경) + `V16`(메뉴 카테고리·순서, ADR 0027) + `V17`(대표 메뉴 표시 `tb_menu.signature_yn`, ADR 0028) + `V18`(메뉴 옵션·주문 옵션, ADR 0030) + `V19`(시스템 설정·운영자 작업 기록, ADR 0031) + `V20`(공지·이벤트, ADR 0032) + `V21`(운영자 2차 인증, ADR 0033). 위치 `backend/src/main/resources/db/migration/`
 - 컬럼 상세는 DB 코멘트(`COMMENT ON`)가 원본이다. 이 문서는 전체 구조를 보는 용도다.
 - 스키마를 바꾸는 마이그레이션을 추가하면 이 문서의 표·ERD도 같이 고친다.
 - 이름 규칙은 `.claude/rules/db.md`와 ADR 0019를 따른다 (`tb_` 접두어, 풀네임 컬럼, `{테이블}_id` 기본키, `_yn` 여부, `_at` 일시).
 
-## 테이블 27개
+## 테이블 29개
 
 | 테이블                 | 역할                                  | 주요 제약                                                                                                          |
 | ---------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -35,7 +35,9 @@
 | `tb_order_item`        | 주문 메뉴 (주문 시점 이름·가격)       | FK → `tb_order`·`tb_menu`, 수량 ≥ 1. `unit_price`는 옵션 추가 금액을 더한 1개 가격                                                                                |
 | `tb_order_item_option` | 주문 메뉴의 옵션 (주문 시점 복사본)   | FK → `tb_order_item`, `extra_amount` ≥ 0. 메뉴 옵션 테이블은 참조하지 않는다 |
 | `tb_payment`           | 결제 승인 결과                        | UK `order_id`(주문당 결제 1건), UK `payment_key`, FK → `tb_order`                                                  |
-| `tb_system_setting`    | 운영자가 바꾸는 설정 (ADR 0031)       | PK `setting_key`(자연키), FK → `tb_user`(`updated_by_user_id`, 처음 값이면 NULL). 비밀값은 두지 않는다. 초기 행 `MAIL_DAILY_LIMIT` |
+| `tb_system_setting`    | 운영자가 바꾸는 설정 (ADR 0031)       | PK `setting_key`(자연키), FK → `tb_user`(`updated_by_user_id`, 처음 값이면 NULL). 비밀값은 두지 않는다. 초기 행 `MAIL_DAILY_LIMIT`·`ADMIN_OTP_ENABLED`(`N`) |
+| `tb_user_otp`          | 인증 앱 연결 (ADR 0033)               | PK·FK `user_id`. `otp_secret_enc`(연결 전 NULL)·`pending_secret_enc`(연결 중) 암호화, `last_used_step`, `registered_at` |
+| `tb_user_otp_recovery_code` | 2차 인증 복구 코드 해시 (10개, 1회용) | FK → `tb_user`, UK (`user_id`, `recovery_code_hash`), `used_yn` CHECK |
 | `tb_admin_audit_log`   | 운영자 작업 기록 (추가 전용)          | FK → `tb_user`(`admin_user_id`), 인덱스 `created_at`. `updated_at` 없음 |
 | `tb_notice`            | 공지·이벤트 (ADR 0032)                | FK → `tb_user`(`created_by_user_id`)·`tb_attach_file_group`(NULL 가능), `notice_type`·`notice_audience`·`popup_yn`·`important_yn`·`use_yn` CHECK, `ends_at > starts_at`, `version`, 인덱스 `starts_at` |
 | `tb_shedlock`          | 예약 작업 잠금 (ShedLock 라이브러리)  | PK `name`                                                                                                          |
@@ -61,7 +63,7 @@
 | `tb_user` | `password_change_required_yn` | 다음 로그인 때 변경 필수 (운영자 초기 비밀번호) |
 | `tb_user` | `user_status` | `ACTIVE`·`SUSPENDED` (계정 정지) |
 | `tb_user` | `credentials_changed_at` | 비밀번호 변경·설정·정지 일시. 이보다 먼저 발급된 Access 토큰은 거부 |
-| `tb_user_login_history` | `failure_reason` | `BAD_CREDENTIALS` · `LOCK_STARTED`(5번째 실패, 잠금 기준점) · `LOCKED`(잠금 중 시도) · `SOCIAL_ERROR` · `PASSWORD_CHANGE_MISMATCH`(변경 API에 현재 비밀번호 틀림) |
+| `tb_user_login_history` | `failure_reason` | `BAD_CREDENTIALS` · `OTP_MISMATCH`(2차 인증 코드 틀림, 비밀번호 실패와 합쳐 셈) · `LOCK_STARTED`(5번째 실패, 잠금 기준점) · `LOCKED`(잠금 중 시도) · `SOCIAL_ERROR` · `PASSWORD_CHANGE_MISMATCH`(변경 API에 현재 비밀번호 틀림) |
 
 - 잠금 계산 인덱스: `idx_tb_user_login_history_user_email_hash_created_at`. 사용자별 조회: `idx_tb_user_login_history_user_id_created_at`.
 - 이력 보관 기간 정리(1년)는 예약 작업 도입 때 만든다.
@@ -77,6 +79,8 @@ erDiagram
     tb_user ||--o{ tb_user_password_history : "지난 비밀번호"
     tb_user ||--o{ tb_mail_send_history : "받는 사람"
     tb_user |o--o{ tb_system_setting : "마지막 변경"
+    tb_user ||--o| tb_user_otp : "인증 앱"
+    tb_user ||--o{ tb_user_otp_recovery_code : "복구 코드"
     tb_user ||--o{ tb_admin_audit_log : "운영자 작업"
     tb_mail_template |o--o{ tb_mail_send_history : ""
     tb_mail_template ||--o{ tb_mail_template_variable : "치환문자"
