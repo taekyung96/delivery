@@ -2,6 +2,7 @@ package com.delivery.global.exception;
 
 import com.delivery.global.response.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -27,6 +28,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleValidationException(MethodArgumentNotValidException e) {
         return ResponseEntity.status(ErrorCode.INVALID_INPUT.getHttpStatus())
                 .body(ApiResponse.error(ErrorCode.INVALID_INPUT));
+    }
+
+    /** 낙관적 락 충돌(@Version) — 같은 주문을 다른 요청이 먼저 바꿨다. */
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ApiResponse<Void>> handleOptimisticLock(ObjectOptimisticLockingFailureException e) {
+        return ResponseEntity.status(ErrorCode.ORDER_ALREADY_CHANGED.getHttpStatus())
+                .body(ApiResponse.error(ErrorCode.ORDER_ALREADY_CHANGED));
     }
 
     /** 업로드 용량 제한(spring.servlet.multipart.max-file-size)을 넘으면 413으로 응답한다 (D5). */

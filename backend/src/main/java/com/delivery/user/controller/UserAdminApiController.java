@@ -5,6 +5,7 @@ import com.delivery.auth.service.AuthService;
 import com.delivery.auth.service.LoginHistoryService;
 import com.delivery.auth.vo.LoginAttemptVo;
 import com.delivery.auth.vo.PasswordSetupTokenVo;
+import com.delivery.global.config.ClockConfig;
 import com.delivery.global.idempotency.Idempotent;
 import com.delivery.global.config.FrontendProperties;
 import com.delivery.global.response.ApiResponse;
@@ -36,7 +37,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +53,7 @@ public class UserAdminApiController {
 
     /** 메일 본문의 {expiresAt} 표기 (S6, Asia/Seoul). */
     private static final DateTimeFormatter EXPIRES_AT_FORMATTER =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.of("Asia/Seoul"));
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ClockConfig.SERVICE_ZONE);
     private static final String OWNER_PASSWORD_SETUP_TEMPLATE_CODE = "OWNER_PASSWORD_SETUP";
     private static final String PASSWORD_SETUP_PATH = "/owner/password/setup?token=";
     /** 상세 화면에 보여줄 최근 로그인 기록 건수. */

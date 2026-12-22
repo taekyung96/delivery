@@ -1,0 +1,68 @@
+package com.delivery.order.controller;
+
+import com.delivery.auth.jwt.AuthUser;
+import com.delivery.global.idempotency.Idempotent;
+import com.delivery.global.response.ApiResponse;
+import com.delivery.order.service.OrderService;
+import com.delivery.order.vo.OrderAcceptRequestVo;
+import com.delivery.order.vo.OrderBoardResponseVo;
+import com.delivery.order.vo.OrderDetailResponseVo;
+import com.delivery.order.vo.OrderRejectRequestVo;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 사장님 주문 API. 로그인한 사장님 가게의 주문만 다룬다.
+ */
+@RestController
+@RequestMapping("/api/owner/orders")
+@RequiredArgsConstructor
+public class OrderOwnerApiController {
+
+    private final OrderService orderService;
+
+    @GetMapping
+    public ApiResponse<OrderBoardResponseVo> getBoard(@AuthenticationPrincipal AuthUser owner) {
+        return ApiResponse.success(orderService.findBoard(owner.userId()));
+    }
+
+    @GetMapping("/{orderId}")
+    public ApiResponse<OrderDetailResponseVo> getOrder(@AuthenticationPrincipal AuthUser owner,
+            @PathVariable Long orderId) {
+        return ApiResponse.success(orderService.findOrder(owner.userId(), orderId));
+    }
+
+    @Idempotent
+    @PostMapping("/{orderId}/accept")
+    public ApiResponse<OrderDetailResponseVo> accept(@AuthenticationPrincipal AuthUser owner,
+            @PathVariable Long orderId, @Valid @RequestBody OrderAcceptRequestVo request) {
+        return ApiResponse.success(orderService.accept(owner.userId(), orderId, request.cookMinutes()));
+    }
+
+    @Idempotent
+    @PostMapping("/{orderId}/reject")
+    public ApiResponse<OrderDetailResponseVo> reject(@AuthenticationPrincipal AuthUser owner,
+            @PathVariable Long orderId, @Valid @RequestBody OrderRejectRequestVo request) {
+        return ApiResponse.success(orderService.reject(owner.userId(), orderId, request.reasonCode()));
+    }
+
+    @Idempotent
+    @PostMapping("/{orderId}/complete")
+    public ApiResponse<OrderDetailResponseVo> complete(@AuthenticationPrincipal AuthUser owner,
+            @PathVariable Long orderId) {
+        return ApiResponse.success(orderService.complete(owner.userId(), orderId));
+    }
+
+    @Idempotent
+    @PostMapping("/test")
+    public ApiResponse<OrderDetailResponseVo> createTestOrder(@AuthenticationPrincipal AuthUser owner) {
+        return ApiResponse.success(orderService.createTestOrder(owner.userId()));
+    }
+}

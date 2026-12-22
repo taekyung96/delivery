@@ -1,11 +1,14 @@
 package com.delivery.global.util;
 
+import java.util.Arrays;
+
 /**
- * 화면에 보여줄 개인정보를 가리는 유틸 (ADR 0010 D3·D4). 운영자 사장님 목록·상세·로그인 기록에서 쓴다.
+ * 화면에 보여줄 개인정보를 가리는 유틸 (ADR 0010 D3·D4). 운영자 사장님 목록·상세·로그인 기록,
+ * 사장님 주문 화면에서 쓴다.
  */
 public final class MaskingUtils {
 
-    private static final String MASKED_EMAIL_SEGMENT = "****";
+    private static final String MASKED_SEGMENT = "****";
     private static final String MASKED_IP_SEGMENT = "**";
     private static final int IPV6_VISIBLE_GROUPS = 4;
 
@@ -25,7 +28,7 @@ public final class MaskingUtils {
         if (at <= 0) {
             return email;
         }
-        return email.charAt(0) + MASKED_EMAIL_SEGMENT + email.substring(at);
+        return email.charAt(0) + MASKED_SEGMENT + email.substring(at);
     }
 
     /**
@@ -45,6 +48,47 @@ public final class MaskingUtils {
             return ip;
         }
         return parts[0] + "." + parts[1] + "." + MASKED_IP_SEGMENT + "." + MASKED_IP_SEGMENT;
+    }
+
+    /**
+     * 주소를 길 이름까지만 남긴다. 숫자가 든 첫 토큰부터(상세 주소 포함) 버린다. 예: 테헤란로 ****.
+     * 숫자가 든 토큰이 없으면 첫 토큰만 남긴다.
+     *
+     * @param address 주소. 상세 주소는 " · " 뒤에 붙어 있을 수 있다
+     */
+    public static String maskAddress(String address) {
+        if (address == null) {
+            return null;
+        }
+        String[] tokens = address.split("·", 2)[0].trim().split("\\s+");
+        int end = 0;
+        while (end < tokens.length && tokens[end].chars().noneMatch(Character::isDigit)) {
+            end++;
+        }
+        if (end == tokens.length) {
+            end = 1;
+        }
+        if (end == 0) {
+            return MASKED_SEGMENT;
+        }
+        return String.join(" ", Arrays.copyOf(tokens, end)) + " " + MASKED_SEGMENT;
+    }
+
+    /**
+     * 연락처의 가운데를 가린다. 하이픈이 없어도 된다. 예: 010-****-5678.
+     *
+     * @return phone이 null이면 null, 숫자가 9자리 미만이면 전부 가린다
+     */
+    public static String maskPhone(String phone) {
+        if (phone == null) {
+            return null;
+        }
+        String digits = phone.replaceAll("\\D", "");
+        if (digits.length() < 9) {
+            return MASKED_SEGMENT;
+        }
+        String prefix = digits.substring(0, digits.startsWith("02") ? 2 : 3);
+        return prefix + "-" + MASKED_SEGMENT + "-" + digits.substring(digits.length() - 4);
     }
 
     private static String maskIpv6(String ip) {

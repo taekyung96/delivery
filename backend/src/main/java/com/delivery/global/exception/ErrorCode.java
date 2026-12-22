@@ -26,6 +26,8 @@ public enum ErrorCode {
     NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없어요"),
     STORE_NOT_FOUND(HttpStatus.NOT_FOUND, "가게 정보를 먼저 저장해 주세요"),
     MENU_NOT_FOUND(HttpStatus.NOT_FOUND, "메뉴를 찾을 수 없어요"),
+    ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "주문을 찾을 수 없어요"),
+    ORDER_ALREADY_CHANGED(HttpStatus.CONFLICT, "이미 처리된 주문이에요"),
     IDEMPOTENCY_KEY_REQUIRED(HttpStatus.BAD_REQUEST, "요청을 확인할 수 없어요. 화면을 새로 고친 뒤 다시 시도해 주세요"),
     REQUEST_IN_PROGRESS(HttpStatus.CONFLICT, "같은 요청을 처리하고 있어요. 잠시 후 다시 확인해 주세요"),
     INVALID_FILE_TYPE(HttpStatus.BAD_REQUEST, "jpg·png·webp 사진만 올릴 수 있어요"),
