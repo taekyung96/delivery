@@ -34,11 +34,23 @@ public class MailSendHistoryEntity {
     @Column(name = "mail_send_history_id")
     private Long mailSendHistoryId;
 
-    @Column(name = "template_code", nullable = false, length = 50)
+    @Column(name = "template_code", length = 50)
     private String templateCode;
 
-    @Column(name = "user_id", nullable = false)
+    @Column(name = "user_id")
     private Long userId;
+
+    @Column(name = "mail_campaign_id")
+    private Long mailCampaignId;
+
+    @Column(name = "campaign_name", length = 100)
+    private String campaignName;
+
+    @Column(name = "recipient_name", length = 50)
+    private String recipientName;
+
+    @Column(name = "recipient_email_hash", length = 64)
+    private String recipientEmailHash;
 
     @Convert(converter = EncryptConverter.class)
     @Column(name = "recipient_email_enc", nullable = false)
@@ -62,31 +74,35 @@ public class MailSendHistoryEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
-    private MailSendHistoryEntity(String templateCode, Long userId, String recipientEmail, boolean success,
-                                   String failureReason, OffsetDateTime at, boolean test) {
-        this.test = test;
+    private MailSendHistoryEntity(String templateCode, Long userId, String recipientEmail, String failureReason,
+                                   OffsetDateTime at, boolean test) {
         this.templateCode = templateCode;
         this.userId = userId;
         this.recipientEmail = recipientEmail;
-        this.success = success;
+        this.success = failureReason == null;
         this.failureReason = failureReason;
         this.sentAt = at;
         this.createdAt = at;
-    }
-
-    /** 발송 성공 이력을 만든다. */
-    public static MailSendHistoryEntity success(String templateCode, Long userId, String recipientEmail,
-                                                  OffsetDateTime at, boolean test) {
-        return new MailSendHistoryEntity(templateCode, userId, recipientEmail, true, null, at, test);
+        this.test = test;
     }
 
     /**
-     * 발송 실패 이력을 만든다.
+     * 발송 시도 1건을 만든다.
      *
-     * @param failureReason 짧은 예외 클래스명 또는 {@link #FAILURE_REASON_MAIL_DISABLED}
+     * @param failureReason 성공이면 null, 실패면 짧은 예외 클래스명 또는 {@link #FAILURE_REASON_MAIL_DISABLED}
      */
-    public static MailSendHistoryEntity failure(String templateCode, Long userId, String recipientEmail,
-                                                   String failureReason, OffsetDateTime at, boolean test) {
-        return new MailSendHistoryEntity(templateCode, userId, recipientEmail, false, failureReason, at, test);
+    public static MailSendHistoryEntity of(String templateCode, Long userId, String recipientEmail,
+                                             String failureReason, OffsetDateTime at, boolean test) {
+        return new MailSendHistoryEntity(templateCode, userId, recipientEmail, failureReason, at, test);
+    }
+
+    /** 캠페인 발송 정보를 덧붙인다. */
+    public MailSendHistoryEntity forCampaign(Long mailCampaignId, String campaignName, String recipientName,
+                                              String recipientEmailHash) {
+        this.mailCampaignId = mailCampaignId;
+        this.campaignName = campaignName;
+        this.recipientName = recipientName;
+        this.recipientEmailHash = recipientEmailHash;
+        return this;
     }
 }

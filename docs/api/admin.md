@@ -96,3 +96,27 @@
 - `values`는 `setupUrl`을 뺀 치환문자만 쓴다(한 줄, 100자 이하). 없으면 예시 값. `setupUrl`은 항상 동작하지 않는 예시 주소다.
 - `histories`의 `items`: `{ historyId, sentAt, templateName, userName, maskedEmail, success, failureReason, test }`.
   `days`가 없으면 전체 기간, 한 페이지 20건. `q`에 `@`가 있으면 이메일 정확 일치, 없으면 이름 부분 일치. `counts`는 `q`·`days`만 반영한다.
+
+## 메일 캠페인과 캠페인용 템플릿 (ADR [0026](../adr/0026-mail-campaign.md))
+
+경로 앞부분은 `/api/admin/mail`.
+
+| 메서드·경로 | 요청 | 응답·비고 |
+| --- | --- | --- |
+| `POST /templates` | `{ templateName, subject, bodyHtml, variables[] }` | 캠페인용 템플릿 생성. 멱등 키 |
+| `PUT /templates/{code}` | 기존 항목 + 캠페인용은 `templateName`, `variables` | 자동 발송용에 두 항목을 보내면 400 |
+| `DELETE /templates/{code}` | — | 캠페인용만. 목록에서 숨김 |
+| `POST /templates/preview`, `/templates/test-send` | `{ subject, bodyHtml, values, variables }` | 저장 전 새 템플릿 |
+| `GET /templates/{code}/recipient-form` | — | 명단 양식 xlsx |
+| `GET /campaigns` | `status`, `q`, `page` | 한 페이지 20건, 상태별 `counts` |
+| `POST /campaigns` | `{ campaignName, templateCode }` | 작성 중 캠페인. 멱등 키 |
+| `GET` · `PUT /campaigns/{id}` | 이름·템플릿·제목·본문·받는 사람·공통 값·`version` | 작성 중만 수정. 템플릿을 바꾸면 내용을 다시 복사하고 명단을 비움 |
+| `POST /campaigns/{id}/preview` | `{ subject?, bodyHtml?, commonValues? }` | 첫 번째 받는 사람 값, 없으면 예시 값 |
+| `POST /campaigns/{id}/recipients` | multipart `file` (xlsx·CSV, 2MB, 1,000명) | 명단 전체 교체 |
+| `GET /campaigns/{id}/recipients` | `status`, `q`, `page` | 제외·실패가 먼저. 이메일은 가림(형식이 틀린 주소는 그대로) |
+| `GET /campaigns/{id}/recipients/excluded-file` | — | 제외된 줄 xlsx |
+| `POST /campaigns/{id}/send` | `{ version, recipientCount }` | 다르면 409 `MAIL_CAMPAIGN_CHANGED`, 한도 초과 409 `MAIL_DAILY_LIMIT`. 멱등 키 |
+| `POST /campaigns/{id}/resend-failed` | — | 결과가 확인된 실패만. 멱등 키 |
+| `DELETE /campaigns/{id}` | — | 보내는 중이면 409 `MAIL_CAMPAIGN_STATE`. 발송 이력은 남김 |
+
+- `histories`의 `items`에 `campaignName`이 더해진다. 저장 전 새 템플릿의 테스트 발송은 `templateName`이 "저장 전 템플릿"이다.

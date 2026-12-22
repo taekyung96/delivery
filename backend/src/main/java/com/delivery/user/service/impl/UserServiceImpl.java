@@ -1,5 +1,9 @@
 package com.delivery.user.service.impl;
 
+import java.util.Set;
+import java.util.Collection;
+import com.delivery.user.vo.OwnerMailTargetVo;
+import com.delivery.user.entity.OwnerFilter;
 import com.delivery.global.crypto.CryptoProperties;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
@@ -215,6 +219,21 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public Optional<String> findEmail(Long userId) {
         return userRepository.findById(userId).map(UserEntity::getUserEmail);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OwnerMailTargetVo> findMailTargets(OwnerFilter filter) {
+        return userAdminMapper.findMailTargets(filter.name()).stream()
+                .map(row -> new OwnerMailTargetVo(row.userId(), row.userName(),
+                        CryptoUtils.decrypt(row.userEmailEnc(), cryptoProperties.encryptSecretKey()), row.storeName()))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<String> findSuspendedEmailHashes(Collection<String> emailHashes) {
+        return emailHashes.isEmpty() ? Set.of() : Set.copyOf(userAdminMapper.findSuspendedEmailHashes(emailHashes));
     }
 
     @Override

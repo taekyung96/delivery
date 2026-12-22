@@ -8,7 +8,7 @@ export const ADMIN_MENU: AppMenuItem[] = [
     { label: "사장님 관리", href: "/admin/owners", icon: "person" },
     {
         label: "메일 관리",
-        href: "/admin/mail/templates",
+        href: "/admin/mail/campaigns",
         activePrefix: "/admin/mail",
         icon: "mail",
     },

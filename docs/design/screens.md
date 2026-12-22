@@ -29,7 +29,11 @@
 | 운영자 공용 레이아웃 (`(main)`) | PC `AdminOwners.dc.html`의 `<nav>` · 태블릿 `AdminTabletOwners` · 모바일 `AdminMobileDrawer.dc.html`(서랍) | 사장님과 같은 공용 레이아웃(`AppSidebarContent`·`AppMobileDrawer`·`AppMobileTopBar`). 메뉴는 `lib/constants/adminMenu.ts` — 사장님 관리·메일 관리 |
 | `/admin/owners` (사장님 관리) | `AdminOwners`·`AdminOwnerRegister`·`AdminOwnerRegistered`·`AdminOwnerMailFailed.dc.html` · 태블릿 `AdminTabletOwners` · 모바일 `AdminMobileOwners`·`AdminMobileOwnerRegister` | `/admin`은 여기로 이동. 1280px 미만은 등록일 열 생략, 모바일은 카드. 날짜는 연도까지(`yyyy-MM-dd HH:mm`) 보여 준다. 등록은 `Dialog`(모바일 바텀시트) |
 | `/admin/owners/{userId}` (사장님 상세) | `AdminOwnerDetail`·`AdminOwnerSuspend`·`AdminOwnerSuspended.dc.html` · 태블릿 `AdminTabletOwnerDetail` · 모바일 `AdminMobileOwnerDetail`·`AdminMobileOwnerSuspend` | 모바일 위쪽 바는 ← 뒤로가기 + 이름·상태 배지 |
-| `/admin/mail/templates` (메일 템플릿 목록) | `AdminMailTemplates.dc.html` | 탭은 템플릿·발송 이력 두 개(캠페인 탭은 화면이 생길 때). 모바일은 카드(별도 시안 없음) |
+| `/admin/mail/campaigns` (캠페인 목록) | `AdminMailCampaigns.dc.html` · 모바일 `AdminMobileMailCampaigns` | 메일 관리 메뉴의 첫 화면. 1280px 미만은 받는 사람 열 생략 |
+| `/admin/mail/campaigns/new` · `/{id}` (작성·결과) | `AdminMailCampaignNew`·`Confirm`·`Delete`·`Result`·`ResultDelete.dc.html` · 모바일 `AdminMobileMailCampaignNew`·`Result` | `new`는 이름·템플릿만 고른다(시안 없음). 사장님 범위·모두에게 같은 값 입력도 시안 없음 |
+| `/admin/mail/campaigns/{id}/recipients` (명단 확인) | `AdminMailCampaignUpload.dc.html` · 모바일 `AdminMobileMailCampaignUpload` | 확인이 필요한 줄이 먼저 |
+| `/admin/mail/templates` (메일 템플릿 목록) | `AdminMailTemplates.dc.html` · 모바일 `AdminMobileMailTemplates` | 탭은 캠페인·템플릿·발송 이력 |
+| `/admin/mail/templates/new`, 캠페인용 `/{templateCode}` | `AdminMailTemplateNew`·`TemplateDelete.dc.html` · 모바일 `AdminMobileMailTemplateNew` | 치환문자 추가 창은 시안 없음 |
 | `/admin/mail/templates/{templateCode}` (수정·미리보기) | `AdminMailTemplateEdit`·`AdminMailPreview`·`AdminMailPreviewPhone.dc.html` · 모바일 `AdminMobileMailTemplateEdit`·`AdminMobileMailPreview` | 미리보기는 PC 창, 모바일 전체 화면. 모바일은 아래에 테스트 발송·저장 |
 | `/admin/mail/histories` (발송 이력) | `AdminMailHistory.dc.html` · 모바일 `AdminMobileMailHistory` | 태블릿은 PC와 같은 표(1280px 미만은 이메일 열 생략), 모바일은 카드 |
 | `/login` 손님 로그인                                | `Login.dc.html` · PC `LoginWeb.dc.html`                                                                                              | 태블릿(768~)도 PC와 같은 가운데 카드. 사장님 로그인 링크는 두지 않는다(사장님·운영자 화면은 손님에게 노출하지 않음). 버튼은 `lib/constants/socialLogin.ts`               |

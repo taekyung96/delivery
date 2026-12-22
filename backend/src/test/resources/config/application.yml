@@ -1,0 +1,5 @@
+# 테스트 공통 설정 — 예약 발송은 끄고, 작업 메서드는 테스트가 직접 부른다
+app:
+    mail:
+        campaign:
+            scheduler-enabled: false

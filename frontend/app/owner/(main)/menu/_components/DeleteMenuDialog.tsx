@@ -1,10 +1,7 @@
 "use client";
 
-import { Button } from "@/components/common/Button";
-import { Dialog } from "@/components/common/Dialog";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useToast } from "@/components/common/Toast";
-import { useAsyncAction } from "@/hooks/useAsyncAction";
-import { messageOf } from "@/lib/api/client";
 import { deleteMenu } from "@/lib/api/menu";
 import { objectParticle } from "@/lib/utils/koreanParticle";
 import type { MenuItem } from "@/types/menu";
@@ -28,66 +25,34 @@ export function DeleteMenuDialog({
     menu,
     onDeleted,
 }: DeleteMenuDialogProps) {
-    const { run, pending } = useAsyncAction();
     const { showToast } = useToast();
 
     async function handleDelete() {
         if (!menu) {
             return;
         }
-        try {
-            const ok = await run(async () => {
-                await deleteMenu(menu.menuId);
-                return true;
-            });
-            if (!ok) {
-                return;
-            }
-            onDeleted(menu.menuId);
-            showToast({ variant: "success", message: "메뉴를 삭제했어요" });
-        } catch (err) {
-            showToast({
-                variant: "error",
-                message: messageOf(err, "삭제하지 못했어요"),
-            });
-        }
+        await deleteMenu(menu.menuId);
+        onDeleted(menu.menuId);
+        showToast({ variant: "success", message: "메뉴를 삭제했어요" });
     }
 
     return (
-        <Dialog
+        <ConfirmDialog
             open={open}
             onClose={onClose}
-            closeDisabled={pending}
             title={
                 menu
                     ? `${menu.menuName}${objectParticle(menu.menuName)} 삭제할까요?`
                     : "삭제할까요?"
             }
+            confirmLabel="삭제하기"
+            onConfirm={handleDelete}
+            errorMessage="삭제하지 못했어요"
         >
             <p className="text-body-sm text-text-secondary">
                 삭제하면 손님 화면에서 바로 사라져요. 이미 들어온 주문 내역은
                 그대로 남아요. 잠시 팔지 않을 거라면 품절 처리를 써 주세요.
             </p>
-            <div className="mt-1 flex gap-2">
-                <Button
-                    variant="secondary"
-                    size="medium"
-                    className="flex-1 md:flex-initial"
-                    onClick={onClose}
-                    disabled={pending}
-                >
-                    취소
-                </Button>
-                <Button
-                    variant="danger"
-                    size="medium"
-                    className="flex-1 md:flex-initial"
-                    onClick={handleDelete}
-                    loading={pending}
-                >
-                    삭제하기
-                </Button>
-            </div>
-        </Dialog>
+        </ConfirmDialog>
     );
 }

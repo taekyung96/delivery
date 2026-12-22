@@ -8,8 +8,11 @@ import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.util.CryptoUtils;
 import com.delivery.global.util.MaskingUtils;
 import com.delivery.global.util.SqlUtils;
-import com.delivery.mail.AppMailProperties;
 import com.delivery.mail.entity.MailTemplateEntity;
+import com.delivery.mail.entity.MailTemplateVariable;
+import com.delivery.mail.entity.TemplateType;
+import com.delivery.mail.vo.MailTemplateCreateRequestVo;
+import com.delivery.mail.vo.MailVariableRequestVo;
 import com.delivery.mail.mapper.MailAdminMapper;
 import com.delivery.mail.repository.MailTemplateRepository;
 import com.delivery.mail.service.MailAdminService;
@@ -38,6 +41,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * 운영자 메일 관리 구현. 테스트 발송은 SMTP 호출이 있어 트랜잭션을 걸지 않는다.
@@ -48,8 +53,6 @@ public class MailAdminServiceImpl implements MailAdminService {
 
     private static final int HISTORY_PAGE_SIZE = 20;
     private static final Set<Integer> HISTORY_DAYS = Set.of(7, 30, 90);
-    private static final int VALUE_MAX_LENGTH = 100;
-    private static final int SUMMARY_MAX_LENGTH = 90;
     /** 동작하지 않는 예시 링크 — 미리보기·테스트 발송에서는 실제 토큰을 만들지 않는다. */
     private static final String SAMPLE_SETUP_PATH = "/owner/password/setup?token=example-preview";
 
@@ -57,7 +60,7 @@ public class MailAdminServiceImpl implements MailAdminService {
     private final MailAdminMapper mailAdminMapper;
     private final MailService mailService;
     private final UserService userService;
-    private final AppMailProperties appMailProperties;
+    private final MailPreviewFactory mailPreviewFactory;
     private final FrontendProperties frontendProperties;
     private final CryptoProperties cryptoProperties;
     private final Clock clock;
@@ -66,8 +69,10 @@ public class MailAdminServiceImpl implements MailAdminService {
     @Transactional(readOnly = true)
     public List<MailTemplateSummaryResponseVo> listTemplates() {
         return mailTemplateRepository.findAll(Sort.by("templateName")).stream()
+                .filter(MailTemplateEntity::isUsable)
                 .map(t -> new MailTemplateSummaryResponseVo(t.getTemplateCode(), t.getTemplateName(), t.getSubject(),
-                        t.getUpdatedAt()))
+                        t.getUpdatedAt(), t.getTemplateType().name(),
+                        variables(t).stream().map(MailVariableResponseVo::label).toList()))
                 .toList();
     }
 
@@ -79,15 +84,26 @@ public class MailAdminServiceImpl implements MailAdminService {
 
     @Override
     @Transactional
+    public MailTemplateDetailResponseVo createTemplate(MailTemplateCreateRequestVo request) {
+        MailTemplateEntity template = MailTemplateEntity.campaign(
+                "CAMPAIGN_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase());
+        define(template, request.templateName(), request.variables());
+        applyContent(template, request.subject(), request.bodyHtml());
+        return toDetail(mailTemplateRepository.saveAndFlush(template));
+    }
+
+    @Override
+    @Transactional
     public MailTemplateDetailResponseVo updateTemplate(String templateCode, MailTemplateUpdateRequestVo request) {
         MailTemplateEntity template = find(templateCode);
         if (template.getVersion() != request.version().longValue()) {
             throw new BusinessException(ErrorCode.MAIL_TEMPLATE_CHANGED);
         }
-        String subject = request.subject().strip();
-        MailHtmlComposer.Composed body = MailHtmlComposer.compose(request.bodyHtml());
-        MailTemplateRules.validate(subject, body, variables(templateCode));
-        template.edit(subject, body.html(), body.text());
+        if (request.templateName() != null || request.variables() != null) {
+            requireCampaign(template);
+            define(template, request.templateName(), request.variables());
+        }
+        applyContent(template, request.subject(), request.bodyHtml());
         try {
             mailTemplateRepository.saveAndFlush(template);
         } catch (ObjectOptimisticLockingFailureException e) {
@@ -97,26 +113,37 @@ public class MailAdminServiceImpl implements MailAdminService {
     }
 
     @Override
+    @Transactional
+    public void deleteTemplate(String templateCode) {
+        MailTemplateEntity template = find(templateCode);
+        requireCampaign(template);
+        template.hide();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public byte[] recipientForm(String templateCode) {
+        MailTemplateEntity template = find(templateCode);
+        requireCampaign(template);
+        return MailRecipientWorkbook.form(variables(template));
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public MailPreviewResponseVo preview(String templateCode, MailPreviewRequestVo request) {
-        find(templateCode);
+        List<MailVariableResponseVo> variables = draftVariables(templateCode, request);
         MailHtmlComposer.Composed body = MailHtmlComposer.compose(request.bodyHtml());
-        Map<String, String> values = previewValues(templateCode, request.values());
-        String text = MailServiceImpl.render(body.text(), values, false);
-        String summary = text.replaceAll("\\s+", " ");
-        return new MailPreviewResponseVo(appMailProperties.fromName(),
-                MailServiceImpl.render(request.subject(), values, false),
-                MailServiceImpl.render(body.html(), values, true),
-                summary.substring(0, Math.min(summary.length(), SUMMARY_MAX_LENGTH)));
+        Map<String, String> values = previewValues(variables, request.values());
+        return mailPreviewFactory.create(request.subject(), body.html(), body.text(), values);
     }
 
     @Override
     public MailTestSendResponseVo testSend(String templateCode, MailPreviewRequestVo request, Long adminUserId) {
-        find(templateCode);
+        List<MailVariableResponseVo> variables = draftVariables(templateCode, request);
         String subject = request.subject().strip();
         MailHtmlComposer.Composed body = MailHtmlComposer.compose(request.bodyHtml());
-        MailTemplateRules.validate(subject, body, variables(templateCode));
-        Map<String, String> values = previewValues(templateCode, request.values());
+        MailTemplateRules.validate(subject, body, variables);
+        Map<String, String> values = previewValues(variables, request.values());
         String email = userService.findEmail(adminUserId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
         boolean sent = mailService.sendTest(templateCode, adminUserId, email,
@@ -168,28 +195,69 @@ public class MailAdminServiceImpl implements MailAdminService {
 
     private MailHistoryItemResponseVo toHistoryItem(MailHistoryRowVo row) {
         String email = CryptoUtils.decrypt(row.recipientEmailEnc(), cryptoProperties.encryptSecretKey());
-        return new MailHistoryItemResponseVo(row.historyId(), row.sentAt(), row.templateName(), row.userName(),
+        return new MailHistoryItemResponseVo(row.historyId(), row.sentAt(), row.templateName(), row.campaignName(), row.userName(),
                 MaskingUtils.maskEmail(email), row.success(), row.failureReason(), row.test());
     }
 
     private MailTemplateEntity find(String templateCode) {
         return mailTemplateRepository.findById(templateCode)
+                .filter(MailTemplateEntity::isUsable)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
     }
 
-    private List<MailVariableResponseVo> variables(String templateCode) {
-        return MailTemplateRules.variablesOf(templateCode,
+    private static void requireCampaign(MailTemplateEntity template) {
+        if (template.getTemplateType() != TemplateType.CAMPAIGN) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "자동 발송 템플릿은 내용만 고칠 수 있어요");
+        }
+    }
+
+    private void define(MailTemplateEntity template, String templateName, List<MailVariableRequestVo> requested) {
+        String name = templateName == null ? "" : templateName.strip();
+        if (name.isEmpty() || requested == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "템플릿 이름을 입력해 주세요");
+        }
+        Set<String> existing = template.getVariables().stream()
+                .map(MailTemplateVariable::variableKey)
+                .collect(Collectors.toSet());
+        List<MailTemplateVariable> next = MailTemplateRules.definitions(requested, existing,
+                template.getLastVariableNo());
+        int lastNo = next.stream()
+                .mapToInt(v -> MailTemplateRules.numberOf(v.variableKey()))
+                .reduce(template.getLastVariableNo(), Math::max);
+        template.changeDefinition(name, next, lastNo);
+    }
+
+    private void applyContent(MailTemplateEntity template, String rawSubject, String bodyHtml) {
+        String subject = rawSubject.strip();
+        MailHtmlComposer.Composed body = MailHtmlComposer.compose(bodyHtml);
+        MailTemplateRules.validate(subject, body, variables(template));
+        template.edit(subject, body.html(), body.text());
+    }
+
+    /** 저장 전 치환문자 정의가 있으면(캠페인용) 그것을, 없으면 저장된 것을 쓴다. */
+    private List<MailVariableResponseVo> draftVariables(String templateCode, MailPreviewRequestVo request) {
+        MailTemplateEntity template = templateCode == null ? null : find(templateCode);
+        if (template != null && (request.variables() == null || template.getTemplateType() != TemplateType.CAMPAIGN)) {
+            return variables(template);
+        }
+        List<MailVariableRequestVo> requested = request.variables() == null ? List.of() : request.variables();
+        MailTemplateRules.definitions(requested,
+                requested.stream().map(MailVariableRequestVo::key).collect(Collectors.toSet()), 0);
+        return MailTemplateRules.campaignVariables(requested);
+    }
+
+    private List<MailVariableResponseVo> variables(MailTemplateEntity template) {
+        return MailTemplateRules.variablesOf(template,
                 OffsetDateTime.now(clock).atZoneSameInstant(ClockConfig.SERVICE_ZONE).toOffsetDateTime());
     }
 
-    /** 치환문자마다 요청 값(100자 이하, 한 줄)이나 예시 값을 쓴다. setupUrl은 항상 서버의 예시 주소다. */
-    private Map<String, String> previewValues(String templateCode, Map<String, String> requested) {
+    /** 치환문자마다 요청 값이나 예시 값을 쓴다. setupUrl은 항상 서버의 예시 주소다. */
+    private Map<String, String> previewValues(List<MailVariableResponseVo> variables, Map<String, String> requested) {
         Map<String, String> values = new HashMap<>();
-        for (MailVariableResponseVo variable : variables(templateCode)) {
+        for (MailVariableResponseVo variable : variables) {
             String value = requested == null ? null : requested.get(variable.key());
-            if (value != null && (value.length() > VALUE_MAX_LENGTH || value.lines().count() > 1)) {
-                throw new BusinessException(ErrorCode.INVALID_INPUT,
-                        variable.label() + "은(는) 한 줄로 100자까지 넣을 수 있어요");
+            if (value != null) {
+                MailTemplateRules.requireSingleLine(variable.label(), value);
             }
             values.put(variable.key(), value == null || value.isBlank() ? variable.sample() : value);
         }
@@ -199,7 +267,8 @@ public class MailAdminServiceImpl implements MailAdminService {
 
     private MailTemplateDetailResponseVo toDetail(MailTemplateEntity template) {
         return new MailTemplateDetailResponseVo(template.getTemplateCode(), template.getTemplateName(),
-                template.getSubject(), template.getUpdatedAt(), template.getBodyHtml(), template.getVersion(),
-                variables(template.getTemplateCode()));
+                template.getSubject(), template.getUpdatedAt(), template.getTemplateType().name(),
+                template.getBodyHtml(), template.getVersion(), variables(template),
+                template.getLastVariableNo() + 1);
     }
 }

@@ -26,4 +26,11 @@ public interface MailService {
      * @return 발송 성공 여부
      */
     boolean sendTest(String templateCode, Long userId, String recipientEmail, String subject, String html, String text);
+
+    /**
+     * 완성된 메일 1통을 메일 서버에 넘긴다. 이력은 남기지 않는다.
+     *
+     * @return 성공이면 null, 실패면 MAIL_DISABLED 또는 예외 클래스명
+     */
+    String transmit(String recipientEmail, String subject, String html, String text);
 }

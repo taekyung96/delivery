@@ -146,6 +146,11 @@ export function HistoriesPage() {
                                         </td>
                                         <td className={TD_CLASS}>
                                             {item.templateName}
+                                            {item.campaignName && (
+                                                <span className="block text-caption text-text-tertiary">
+                                                    {item.campaignName}
+                                                </span>
+                                            )}
                                         </td>
                                         <td className={`${TD_CLASS} font-bold`}>
                                             {item.userName}
@@ -184,6 +189,8 @@ export function HistoriesPage() {
                                 </span>
                                 <span className="text-label text-text-secondary">
                                     {item.templateName}
+                                    {item.campaignName &&
+                                        ` · ${item.campaignName}`}
                                 </span>
                                 <span className="text-caption text-text-tertiary">
                                     {item.maskedEmail} ·{" "}

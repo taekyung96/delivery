@@ -4,31 +4,32 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Spinner } from "@/components/common/Spinner";
 import { TextField } from "@/components/common/TextField";
-import { previewMail } from "@/lib/api/adminMail";
 import { messageOf } from "@/lib/api/client";
 import { formatKoreanTime } from "@/lib/utils/formatDateTime";
-import type { MailDraft, MailPreview, MailVariable } from "@/types/adminMail";
+import type { MailPreview, MailVariable } from "@/types/adminMail";
 
 /** 값을 고친 뒤 다시 요청하기까지 기다리는 시간. */
 const DEBOUNCE_MS = 400;
 
 interface MailPreviewDialogProps {
-    templateCode: string;
-    draft: MailDraft;
-    variables: MailVariable[];
-    values: Record<string, string>;
-    onValuesChange: (values: Record<string, string>) => void;
+    /** 내용이 바뀌면 달라지는 값. 바뀔 때마다 다시 만든다. */
+    requestKey: string;
+    load: () => Promise<MailPreview>;
+    /** 값을 바꿔 볼 치환문자. 없으면 입력칸을 그리지 않는다. */
+    editable?: MailVariable[];
+    values?: Record<string, string>;
+    onValuesChange?: (values: Record<string, string>) => void;
     onClose: () => void;
-    onTestSend: () => void;
-    sending: boolean;
+    onTestSend?: () => void;
+    sending?: boolean;
 }
 
 /** 저장 전 미리보기. PC는 가운데 창, 모바일은 전체 화면. */
 export function MailPreviewDialog({
-    templateCode,
-    draft,
-    variables,
-    values,
+    requestKey,
+    load,
+    editable = [],
+    values = {},
     onValuesChange,
     onClose,
     onTestSend,
@@ -40,9 +41,6 @@ export function MailPreviewDialog({
     const [device, setDevice] = useState<"pc" | "mobile">("pc");
     const [valuesOpen, setValuesOpen] = useState(false);
     const [openedAt] = useState(() => formatKoreanTime(Date.now()));
-    const { subject, bodyHtml } = draft;
-    // 링크처럼 제목에 쓸 수 없는 치환문자는 서버가 예시 주소를 채운다
-    const editable = variables.filter((variable) => variable.subjectAllowed);
 
     useEffect(() => {
         dialogRef.current?.showModal();
@@ -51,7 +49,7 @@ export function MailPreviewDialog({
     useEffect(() => {
         let active = true;
         const timer = setTimeout(() => {
-            previewMail(templateCode, { subject, bodyHtml, values })
+            load()
                 .then((data) => {
                     if (active) {
                         setPreview(data);
@@ -68,7 +66,9 @@ export function MailPreviewDialog({
             active = false;
             clearTimeout(timer);
         };
-    }, [templateCode, subject, bodyHtml, values]);
+        // load는 매 렌더 새로 만들어지므로 requestKey로만 다시 부른다
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [requestKey]);
 
     return (
         <dialog
@@ -137,51 +137,61 @@ export function MailPreviewDialog({
                             </div>
                         </div>
                     </div>
-                    <div className="order-2 flex flex-col gap-3 md:order-none">
-                        <Button
-                            variant="outline"
-                            size="medium"
-                            aria-expanded={valuesOpen}
-                            onClick={() => setValuesOpen((open) => !open)}
-                            className="md:hidden"
-                        >
-                            치환문자에 넣어 볼 값
-                        </Button>
-                        <span className="hidden text-label font-medium text-text-secondary md:block">
-                            치환문자에 넣어 볼 값
-                        </span>
-                        <div
-                            className={`${valuesOpen ? "flex" : "hidden"} flex-col gap-3 md:flex`}
-                        >
-                            {editable.map((variable) => (
-                                <TextField
-                                    key={variable.key}
-                                    label={variable.label}
-                                    maxLength={100}
-                                    value={values[variable.key] ?? ""}
-                                    onChange={(event) =>
-                                        onValuesChange({
-                                            ...values,
-                                            [variable.key]: event.target.value,
-                                        })
-                                    }
-                                />
-                            ))}
+                    {editable.length > 0 && (
+                        <div className="order-2 flex flex-col gap-3 md:order-none">
+                            <Button
+                                variant="outline"
+                                size="medium"
+                                aria-expanded={valuesOpen}
+                                onClick={() => setValuesOpen((open) => !open)}
+                                className="md:hidden"
+                            >
+                                치환문자에 넣어 볼 값
+                            </Button>
+                            <span className="hidden text-label font-medium text-text-secondary md:block">
+                                치환문자에 넣어 볼 값
+                            </span>
+                            <div
+                                className={`${valuesOpen ? "flex" : "hidden"} flex-col gap-3 md:flex`}
+                            >
+                                {editable.map((variable) => (
+                                    <TextField
+                                        key={variable.key}
+                                        label={variable.label}
+                                        maxLength={100}
+                                        value={
+                                            values[variable.key] ??
+                                            variable.sample
+                                        }
+                                        onChange={(event) =>
+                                            onValuesChange?.({
+                                                ...values,
+                                                [variable.key]:
+                                                    event.target.value,
+                                            })
+                                        }
+                                    />
+                                ))}
+                            </div>
                         </div>
-                    </div>
+                    )}
                     <div className="order-3 flex flex-col gap-3 md:order-none md:mt-auto">
                         <p className="text-caption text-text-tertiary">
                             네이버·지메일 등 메일 앱마다 조금 다르게 보일 수
-                            있어요. 저장하기 전에 테스트 메일로 확인해 주세요.
+                            있어요.
+                            {onTestSend &&
+                                " 저장하기 전에 테스트 메일로 확인해 주세요."}
                         </p>
-                        <Button
-                            variant="outline"
-                            size="medium"
-                            loading={sending}
-                            onClick={onTestSend}
-                        >
-                            나에게 테스트 발송
-                        </Button>
+                        {onTestSend && (
+                            <Button
+                                variant="outline"
+                                size="medium"
+                                loading={sending}
+                                onClick={onTestSend}
+                            >
+                                나에게 테스트 발송
+                            </Button>
+                        )}
                     </div>
                 </div>
                 <div className="order-1 flex shrink-0 flex-col md:order-none md:min-w-0 md:flex-1 md:shrink md:overflow-y-auto md:bg-bg-muted md:p-6">

@@ -24,7 +24,7 @@ export function toEditorHtml(html: string, variables: MailVariable[]): string {
         if (text.parentElement?.closest("a[data-mail-button]")) {
             continue;
         }
-        const parts = text.data.split(/\{([A-Za-z]+)\}/);
+        const parts = text.data.split(/\{([A-Za-z][A-Za-z0-9]*)\}/);
         if (parts.length === 1) {
             continue;
         }
@@ -48,7 +48,10 @@ export function toEditorHtml(html: string, variables: MailVariable[]): string {
 
 /** 에디터가 낸 HTML의 치환문자 조각을 저장 형식의 `{key}` 글자로 되돌린다. */
 export function toStoredHtml(html: string): string {
-    return html.replace(/<span data-mail-var="([A-Za-z]+)"><\/span>/g, "{$1}");
+    return html.replace(
+        /<span data-mail-var="([A-Za-z][A-Za-z0-9]*)"><\/span>/g,
+        "{$1}",
+    );
 }
 
 interface MenuState {

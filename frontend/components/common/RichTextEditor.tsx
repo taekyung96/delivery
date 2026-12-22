@@ -103,7 +103,7 @@ function ToolButton({
 const Divider = () => (
     <span
         aria-hidden="true"
-        className="mx-1 h-5 w-px shrink-0 bg-border-default"
+        className="mx-0.5 h-5 w-px shrink-0 bg-border-default"
     />
 );
 
@@ -214,7 +214,7 @@ function Toolbar({
         <div
             role="toolbar"
             aria-label="글 꾸미기"
-            className="scrollbar-none flex items-center gap-1 overflow-x-auto border-b border-border-default px-2 py-2"
+            className="scrollbar-none flex items-center gap-0.5 overflow-x-auto border-b border-border-default px-2 py-2"
         >
             <select
                 aria-label="문단 종류"

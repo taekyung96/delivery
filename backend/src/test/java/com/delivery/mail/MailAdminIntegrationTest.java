@@ -59,7 +59,7 @@ class MailAdminIntegrationTest {
         MailTemplateDetailResponseVo before = mailAdminService.getTemplate(CODE);
 
         MailTemplateDetailResponseVo after = mailAdminService.updateTemplate(CODE,
-                new MailTemplateUpdateRequestVo(before.subject(), before.bodyHtml(), before.version()));
+                new MailTemplateUpdateRequestVo(before.subject(), before.bodyHtml(), before.version(), null, null));
 
         assertThat(after.bodyHtml()).isEqualTo(migrated);
     }
@@ -68,7 +68,7 @@ class MailAdminIntegrationTest {
     void update_staleVersion_isRejected() {
         MailTemplateDetailResponseVo template = mailAdminService.getTemplate(CODE);
         assertThatThrownBy(() -> mailAdminService.updateTemplate(CODE, new MailTemplateUpdateRequestVo(
-                template.subject(), template.bodyHtml(), template.version() + 1)))
+                template.subject(), template.bodyHtml(), template.version() + 1, null, null)))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("먼저 고쳤어요");
     }
 
@@ -81,7 +81,7 @@ class MailAdminIntegrationTest {
         MailTemplateDetailResponseVo template = mailAdminService.getTemplate(CODE);
 
         boolean sent = mailAdminService.testSend(CODE,
-                new MailPreviewRequestVo(template.subject(), template.bodyHtml(), null), userId).sent();
+                new MailPreviewRequestVo(template.subject(), template.bodyHtml(), null, null), userId).sent();
 
         assertThat(sent).isTrue();
         verify(mailSender).send(any(MimeMessage.class));

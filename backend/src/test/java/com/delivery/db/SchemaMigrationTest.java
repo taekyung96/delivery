@@ -46,6 +46,7 @@ class SchemaMigrationTest {
                 "tb_user", "tb_social_account", "tb_refresh_token",
                 "tb_user_login_history", "tb_password_setup_token", "tb_user_password_history",
                 "tb_mail_template", "tb_mail_send_history",
+                "tb_mail_template_variable", "tb_mail_campaign", "tb_mail_campaign_recipient",
                 "tb_code_group", "tb_code",
                 "tb_store", "tb_menu", "tb_idempotency_key",
                 "tb_order", "tb_order_item", "tb_payment",

@@ -5,10 +5,10 @@
     <!-- 검색어·기간은 목록·건수 조회가 함께 쓴다 -->
     <sql id="historySearchFilter">
         <if test="emailHash != null">
-            AND u.user_email_hash = #{emailHash}
+            AND (u.user_email_hash = #{emailHash} OR h.recipient_email_hash = #{emailHash})
         </if>
         <if test="nameLike != null">
-            AND u.user_name ILIKE #{nameLike} ESCAPE '\'
+            AND COALESCE(u.user_name, h.recipient_name) ILIKE #{nameLike} ESCAPE '\'
         </if>
         <if test="since != null">
             AND h.sent_at &gt;= #{since}
@@ -19,15 +19,16 @@
         SELECT
             h.mail_send_history_id AS history_id,
             h.sent_at AS sent_at,
-            t.template_name AS template_name,
-            u.user_name AS user_name,
+            COALESCE(t.template_name, '저장 전 템플릿') AS template_name,
+            h.campaign_name AS campaign_name,
+            COALESCE(u.user_name, h.recipient_name) AS user_name,
             h.recipient_email_enc AS recipient_email_enc,
             (h.success_yn = 'Y') AS success,
             h.failure_reason AS failure_reason,
             (h.test_yn = 'Y') AS test
         FROM tb_mail_send_history h
-        JOIN tb_mail_template t ON t.template_code = h.template_code
-        JOIN tb_user u ON u.user_id = h.user_id
+        LEFT JOIN tb_mail_template t ON t.template_code = h.template_code
+        LEFT JOIN tb_user u ON u.user_id = h.user_id
         <where>
             <if test="success != null">
                 AND h.success_yn = <choose><when test="success">'Y'</when><otherwise>'N'</otherwise></choose>
@@ -44,10 +45,94 @@
             COALESCE(SUM(CASE WHEN h.success_yn = 'Y' THEN 1 ELSE 0 END), 0) AS success,
             COALESCE(SUM(CASE WHEN h.success_yn = 'N' THEN 1 ELSE 0 END), 0) AS fail
         FROM tb_mail_send_history h
-        JOIN tb_user u ON u.user_id = h.user_id
+        LEFT JOIN tb_user u ON u.user_id = h.user_id
         <where>
             <include refid="historySearchFilter"/>
         </where>
+    </select>
+
+    <sql id="campaignNameFilter">
+        <if test="nameLike != null">
+            AND c.campaign_name ILIKE #{nameLike} ESCAPE '\'
+        </if>
+    </sql>
+
+    <select id="findCampaigns" resultType="com.delivery.mail.vo.MailCampaignListRowVo">
+        SELECT
+            c.mail_campaign_id AS campaign_id,
+            c.campaign_name AS campaign_name,
+            c.campaign_status AS status,
+            c.recipient_source AS recipient_source,
+            c.owner_filter AS owner_filter,
+            COUNT(r.mail_campaign_recipient_id) FILTER (WHERE r.recipient_status &lt;&gt; 'EXCLUDED') AS total_count,
+            COUNT(r.mail_campaign_recipient_id) FILTER (WHERE r.recipient_status = 'SENT') AS sent_count,
+            COUNT(r.mail_campaign_recipient_id) FILTER (WHERE r.recipient_status = 'FAILED') AS failed_count,
+            c.started_at AS started_at
+        FROM tb_mail_campaign c
+        LEFT JOIN tb_mail_campaign_recipient r ON r.mail_campaign_id = c.mail_campaign_id
+        <where>
+            <if test="status != null">
+                AND c.campaign_status = #{status}
+            </if>
+            <include refid="campaignNameFilter"/>
+        </where>
+        GROUP BY c.mail_campaign_id
+        ORDER BY c.mail_campaign_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countCampaigns" resultType="com.delivery.mail.vo.MailCampaignCountsVo">
+        SELECT
+            COUNT(*) AS "all",
+            COUNT(*) FILTER (WHERE c.campaign_status = 'DRAFT') AS draft,
+            COUNT(*) FILTER (WHERE c.campaign_status = 'SENDING') AS sending,
+            COUNT(*) FILTER (WHERE c.campaign_status = 'DONE') AS done
+        FROM tb_mail_campaign c
+        <where>
+            <include refid="campaignNameFilter"/>
+        </where>
+    </select>
+
+    <sql id="recipientFilter">
+        WHERE r.mail_campaign_id = #{campaignId}
+        <if test="status != null">
+            AND r.recipient_status = #{status}
+        </if>
+        <if test="emailHash != null">
+            AND r.recipient_email_hash = #{emailHash}
+        </if>
+        <if test="nameLike != null">
+            AND r.recipient_name ILIKE #{nameLike} ESCAPE '\'
+        </if>
+    </sql>
+
+    <select id="findRecipients" resultType="com.delivery.mail.vo.MailRecipientRowVo">
+        SELECT
+            r.mail_campaign_recipient_id AS recipient_id,
+            r.row_no, r.recipient_name, r.recipient_email_enc, r.values_enc,
+            r.recipient_status AS status,
+            r.exclude_reason, r.exclude_variable_key, r.failure_reason, r.sent_at
+        FROM tb_mail_campaign_recipient r
+        <include refid="recipientFilter"/>
+        ORDER BY CASE r.recipient_status WHEN 'EXCLUDED' THEN 0 WHEN 'FAILED' THEN 1 ELSE 2 END, r.row_no
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countRecipients" resultType="long">
+        SELECT COUNT(*)
+        FROM tb_mail_campaign_recipient r
+        <include refid="recipientFilter"/>
+    </select>
+
+    <select id="countRecipientsByStatus" resultType="com.delivery.mail.vo.MailRecipientCountsVo">
+        SELECT
+            COUNT(*) AS "all",
+            COUNT(*) FILTER (WHERE r.recipient_status = 'EXCLUDED') AS excluded,
+            COUNT(*) FILTER (WHERE r.recipient_status &lt;&gt; 'EXCLUDED') AS ready,
+            COUNT(*) FILTER (WHERE r.recipient_status = 'SENT') AS sent,
+            COUNT(*) FILTER (WHERE r.recipient_status = 'FAILED') AS failed
+        FROM tb_mail_campaign_recipient r
+        WHERE r.mail_campaign_id = #{campaignId}
     </select>
 
 </mapper>

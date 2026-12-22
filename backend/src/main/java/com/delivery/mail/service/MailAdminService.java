@@ -3,6 +3,7 @@ package com.delivery.mail.service;
 import com.delivery.mail.vo.MailHistoryListResponseVo;
 import com.delivery.mail.vo.MailPreviewRequestVo;
 import com.delivery.mail.vo.MailPreviewResponseVo;
+import com.delivery.mail.vo.MailTemplateCreateRequestVo;
 import com.delivery.mail.vo.MailTemplateDetailResponseVo;
 import com.delivery.mail.vo.MailTemplateSummaryResponseVo;
 import com.delivery.mail.vo.MailTemplateUpdateRequestVo;
@@ -22,7 +23,15 @@ public interface MailAdminService {
     /** 본문을 정화해 저장한다. 버전이 다르면 MAIL_TEMPLATE_CHANGED. */
     MailTemplateDetailResponseVo updateTemplate(String templateCode, MailTemplateUpdateRequestVo request);
 
-    /** 저장하지 않은 내용을 예시 값으로 채워 돌려준다. */
+    MailTemplateDetailResponseVo createTemplate(MailTemplateCreateRequestVo request);
+
+    /** 캠페인용 템플릿을 목록에서 숨긴다. 자동 발송용은 400. */
+    void deleteTemplate(String templateCode);
+
+    /** 캠페인용 명단 엑셀 양식. */
+    byte[] recipientForm(String templateCode);
+
+    /** 저장하지 않은 내용을 예시 값으로 채워 돌려준다. templateCode가 null이면 저장 전 새 템플릿. */
     MailPreviewResponseVo preview(String templateCode, MailPreviewRequestVo request);
 
     /** 저장하지 않은 내용을 로그인한 운영자 본인 주소로 보낸다. */

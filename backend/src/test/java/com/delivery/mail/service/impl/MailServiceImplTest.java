@@ -36,4 +36,11 @@ class MailServiceImplTest {
 
         assertThat(rendered).isEqualTo("안녕 <사장님>");
     }
+
+    /** 값 안의 {키}는 다시 바꾸지 않고, 모르는 키는 그대로 둔다. */
+    @Test
+    void render_singlePass() {
+        assertThat(MailServiceImpl.render("{userName} {v1} {none}", Map.of("userName", "{v1}", "v1", "$1"), false))
+                .isEqualTo("{v1} $1 {none}");
+    }
 }

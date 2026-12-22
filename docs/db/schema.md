@@ -17,8 +17,11 @@
 | `tb_user_login_history` | 로그인 시도 이력 (잠금 계산 기준)    | FK → `tb_user`(알 수 없는 이메일이면 NULL), `login_type`·`success_yn` CHECK. `updated_at` 없음(행을 고치지 않음)   |
 | `tb_password_setup_token` | 비밀번호 설정 링크 토큰 해시 (1시간, 1회용) | FK → `tb_user`, UK `token_hash`, `used_yn` CHECK                                                         |
 | `tb_user_password_history` | 지난 비밀번호 해시 (최근 3개 재사용 금지) | FK → `tb_user`. `updated_at` 없음                                                                          |
-| `tb_mail_template`     | 메일 제목·본문 템플릿                 | PK `template_code`(자연키), `use_yn` CHECK, `version`(운영자 동시 수정 방지). 초기 행 `OWNER_PASSWORD_SETUP`                                         |
-| `tb_mail_send_history` | 메일 발송 결과                        | FK → `tb_mail_template`·`tb_user`, 받는 주소는 `recipient_email_enc`(암호화). 링크·토큰은 저장 안 함. 테스트 발송은 `test_yn=Y`, 기간 조회 인덱스 `sent_at`. `updated_at` 없음 |
+| `tb_mail_template`     | 메일 제목·본문 템플릿                 | PK `template_code`(자연키), `use_yn` CHECK(N이면 삭제한 템플릿), `template_type` CHECK(`SYSTEM`·`CAMPAIGN`), `version`(운영자 동시 수정 방지). 초기 행 `OWNER_PASSWORD_SETUP`                                         |
+| `tb_mail_send_history` | 메일 발송 결과                        | FK → `tb_mail_template`·`tb_user`·`tb_mail_campaign`(모두 NULL 가능), 받는 주소는 `recipient_email_enc`(암호화). 링크·토큰은 저장 안 함. 테스트 발송은 `test_yn=Y`, 기간 조회 인덱스 `sent_at`. `updated_at` 없음 |
+| `tb_mail_template_variable` | 캠페인용 템플릿의 치환문자 | PK (`template_code`, `variable_key`), UK (`template_code`, `variable_label`), `required_yn` CHECK |
+| `tb_mail_campaign` | 메일 캠페인(템플릿 내용 사본) | FK → `tb_mail_template`·`tb_user`, `campaign_status` CHECK(`DRAFT`·`SENDING`·`DONE`), `version`. 공통 값·파일 이름은 암호화 |
+| `tb_mail_campaign_recipient` | 캠페인 받는 사람(발송 대기열) | FK → `tb_mail_campaign`·`tb_user`, 주소·치환 값 암호화, 제외 줄 빼고 (캠페인, 이메일 해시) 유일 |
 | `tb_idempotency_key`   | 처리한 멱등 키 (이중 저장 방지, ADR 0021) | UK (`user_id`, `idempotency_key`), FK → `tb_user`, `completed_yn` CHECK. 실패한 요청의 행은 지운다 |
 | `tb_code_group`        | 표시용 코드 그룹                      | `use_yn` CHECK                                                                                                     |
 | `tb_code`              | 표시용 코드 값                        | PK (`group_code`, `code`), FK → `tb_code_group`                                                                    |
@@ -66,7 +69,11 @@ erDiagram
     tb_user ||--o{ tb_password_setup_token : "설정 링크"
     tb_user ||--o{ tb_user_password_history : "지난 비밀번호"
     tb_user ||--o{ tb_mail_send_history : "받는 사람"
-    tb_mail_template ||--o{ tb_mail_send_history : ""
+    tb_mail_template |o--o{ tb_mail_send_history : ""
+    tb_mail_template ||--o{ tb_mail_template_variable : "치환문자"
+    tb_mail_template ||--o{ tb_mail_campaign : "내용 복사"
+    tb_mail_campaign ||--o{ tb_mail_campaign_recipient : "받는 사람"
+    tb_mail_campaign |o--o{ tb_mail_send_history : ""
     tb_user ||--o{ tb_store : "사장님(owner_user_id)"
     tb_user ||--o{ tb_order : "손님"
     tb_store ||--o{ tb_store_category : "분류"

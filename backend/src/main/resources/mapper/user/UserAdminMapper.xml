@@ -50,4 +50,25 @@
         <include refid="ownerSearchFilter"/>
     </select>
 
+    <select id="findMailTargets" resultType="com.delivery.user.vo.OwnerMailTargetRowVo">
+        SELECT u.user_id, u.user_name, u.user_email_enc, s.store_name
+        FROM tb_user u
+        LEFT JOIN tb_store s ON s.owner_user_id = u.user_id AND s.use_yn = 'Y'
+        WHERE u.user_role = 'OWNER' AND u.user_status = 'ACTIVE'
+        <if test="filter == 'ACTIVE'">
+            AND u.user_password IS NOT NULL
+        </if>
+        <if test="filter == 'PENDING'">
+            AND u.user_password IS NULL
+        </if>
+        ORDER BY u.user_id
+    </select>
+
+    <select id="findSuspendedEmailHashes" resultType="string">
+        SELECT u.user_email_hash
+        FROM tb_user u
+        WHERE u.user_status = 'SUSPENDED' AND u.user_email_hash IN
+        <foreach collection="hashes" item="hash" open="(" separator="," close=")">#{hash}</foreach>
+    </select>
+
 </mapper>
