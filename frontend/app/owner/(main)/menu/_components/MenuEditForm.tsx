@@ -1,27 +1,22 @@
 "use client";
 
-import {
-    useOptimistic,
-    useState,
-    type ChangeEvent,
-    type FormEvent,
-} from "react";
+import { useOptimistic, useState, type FormEvent } from "react";
 import { AmountField } from "@/components/common/AmountField";
+import {
+    PhotoHint,
+    PhotoPickButton,
+} from "@/components/common/PhotoPickButton";
 import { PictureFrame } from "@/components/common/PictureFrame";
-import { Spinner } from "@/components/common/Spinner";
 import { Switch } from "@/components/common/Switch";
 import { TextAreaField } from "@/components/common/TextAreaField";
 import { TextField } from "@/components/common/TextField";
-import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useOptimisticToggle } from "@/hooks/useOptimisticToggle";
-import { messageOf } from "@/lib/api/client";
+import { usePhotoUpload } from "@/hooks/usePhotoUpload";
 import { changeMenuSoldOut, uploadMenuImage } from "@/lib/api/menu";
 import type { MenuItem, MenuSaveRequest } from "@/types/menu";
 
 /** 서버 검증과 같은 범위 (D7). 클라이언트에서 먼저 걸러 불필요한 요청을 줄인다. */
 const MENU_PRICE_MAX = 1_000_000;
-/** 서버의 FILE_TOO_LARGE 기준과 같다. */
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 interface FieldErrors {
     menuName?: string;
@@ -54,12 +49,15 @@ function validate(
 interface MenuEditFormProps {
     /** 저장 버튼이 이 폼 밖(부모)에 있을 때 form 속성으로 가리킬 id. */
     formId: string;
-    /** 수정 모드일 때 현재 값. 추가 모드면 null — 사진·품절 스위치는 이 값으로 활성화 여부를 정한다. */
+    /** 수정 모드일 때 현재 값. 추가 모드면 null — 품절 스위치를 잠그고, 고른 사진은 저장할 때 함께 올린다. */
     menu: MenuItem | null;
     /** 저장 요청 처리 중 — 입력을 잠근다(부모의 useAsyncAction에서 받는다). */
     savePending: boolean;
-    /** 유효성 통과 후 저장 요청(추가·수정 공통). 실제 API 호출·오류 처리는 부모가 맡는다. */
-    onSubmit: (request: MenuSaveRequest) => void;
+    /**
+     * 유효성 통과 후 저장 요청(추가·수정 공통). 실제 API 호출·오류 처리는 부모가 맡는다.
+     * photo는 추가 모드에서 미리 고른 사진이다.
+     */
+    onSubmit: (request: MenuSaveRequest, photo: File | null) => void;
     /** 사진 업로드·품절 전환이 성공하면 최신 메뉴 값을 부모(목록)에 알린다. */
     onMenuChanged: (menu: MenuItem) => void;
 }
@@ -68,7 +66,7 @@ interface MenuEditFormProps {
  * 메뉴 추가·수정 입력 폼 (D8). 태블릿·PC 오른쪽 패널, 모바일 추가·수정 화면이 이 컴포넌트
  * 하나를 그대로 쓴다. 저장·삭제 버튼은 화면마다 위치가 달라 이 컴포넌트 밖에 두고,
  * 저장 버튼은 `formId`로 이 폼을 가리켜 제출한다(HTML `form` 속성).
- * 사진 업로드·품절 전환은 저장 버튼과 무관하게 이 컴포넌트가 직접 즉시 반영한다 (D3·D4).
+ * 수정 모드의 사진 업로드·품절 전환은 저장 버튼과 무관하게 이 컴포넌트가 직접 즉시 반영한다 (D3·D4).
  */
 export function MenuEditForm({
     formId,
@@ -86,9 +84,11 @@ export function MenuEditForm({
     );
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
-    const photoAction = useAsyncAction();
+    const photo = usePhotoUpload(
+        menu ? (file: File) => uploadMenuImage(menu.menuId, file) : null,
+        onMenuChanged,
+    );
     const toggle = useOptimisticToggle();
-    const [photoError, setPhotoError] = useState<string | null>(null);
     // 품절 스위치는 누르는 즉시 바뀐 값을 보여준다(옵티미스틱, F5). 실패하면 menu가 그대로라 자동으로 되돌아간다
     const [optimisticMenu, setOptimisticSoldOut] = useOptimistic(
         menu,
@@ -103,35 +103,14 @@ export function MenuEditForm({
             return;
         }
         const trimmedDescription = menuDescription.trim();
-        onSubmit({
-            menuName: menuName.trim(),
-            menuDescription: trimmedDescription || null,
-            menuPrice: menuPrice as number,
-        });
-    }
-
-    function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
-        const file = event.target.files?.[0];
-        // 같은 파일을 다시 골라도 onChange가 또 일어나도록 매번 비워 둔다
-        event.target.value = "";
-        if (!file || !menu) {
-            return;
-        }
-        if (file.size > MAX_IMAGE_BYTES) {
-            setPhotoError("5MB 이하 사진만 올릴 수 있어요");
-            return;
-        }
-        setPhotoError(null);
-        photoAction
-            .run(() => uploadMenuImage(menu.menuId, file))
-            .then((result) => {
-                if (result) {
-                    onMenuChanged(result);
-                }
-            })
-            .catch((err: unknown) =>
-                setPhotoError(messageOf(err, "사진을 올리지 못했어요")),
-            );
+        onSubmit(
+            {
+                menuName: menuName.trim(),
+                menuDescription: trimmedDescription || null,
+                menuPrice: menuPrice as number,
+            },
+            photo.file,
+        );
     }
 
     function handleSoldOutToggle(nextSoldOut: boolean) {
@@ -159,39 +138,25 @@ export function MenuEditForm({
         >
             <div className="flex min-w-0 items-center gap-4">
                 <PictureFrame
-                    src={menu?.imageUrl}
+                    src={photo.previewUrl ?? menu?.imageUrl}
                     alt={menu ? `${menu.menuName} 사진` : "메뉴 사진"}
                     placeholderLabel="메뉴 사진"
                     shape="square"
                     className="size-24 shrink-0"
                 />
-                <div className="flex min-w-0 flex-col gap-2">
-                    <label
-                        htmlFor={photoInputId}
-                        aria-disabled={!menu || photoAction.pending}
-                        className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md bg-bg-muted px-4 text-label font-bold text-text-button-secondary aria-disabled:pointer-events-none aria-disabled:opacity-50"
-                    >
-                        {photoAction.pending && <Spinner size="sm" />}
-                        사진 바꾸기
-                    </label>
-                    <input
+                <div className="relative flex min-w-0 flex-col gap-2">
+                    <PhotoPickButton
                         id={photoInputId}
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="sr-only"
-                        disabled={!menu || photoAction.pending}
-                        onChange={handlePhotoChange}
+                        onPick={photo.pick}
+                        pending={photo.pending}
+                        disabled={savePending}
                     />
-                    <span className="text-caption text-text-tertiary">
-                        {menu
-                            ? "jpg · png · webp, 5MB 이하"
-                            : "먼저 저장한 뒤 사진을 올릴 수 있어요"}
-                    </span>
+                    <PhotoHint waiting={photo.file !== null} />
                 </div>
             </div>
-            {photoError && (
+            {photo.error && (
                 <p role="alert" className="text-caption text-danger-text">
-                    {photoError}
+                    {photo.error}
                 </p>
             )}
             <TextField

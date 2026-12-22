@@ -32,8 +32,8 @@ export function PictureFrame({
     shape = "video",
     className = "",
 }: PictureFrameProps) {
-    const [failed, setFailed] = useState(false);
-    const showPlaceholder = !src || failed;
+    const [failedSrc, setFailedSrc] = useState<string | null>(null);
+    const showPlaceholder = !src || src === failedSrc;
 
     return (
         <div
@@ -50,7 +50,7 @@ export function PictureFrame({
                     src={src}
                     alt={alt}
                     className="size-full object-cover"
-                    onError={() => setFailed(true)}
+                    onError={() => setFailedSrc(src)}
                 />
             )}
         </div>

@@ -1,13 +1,16 @@
 "use client";
 
 import { StoreOpenStatus } from "@/components/common/StoreOpenStatus";
-import { useState, type ChangeEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { AmountField } from "@/components/common/AmountField";
 import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
+import {
+    PhotoHint,
+    PhotoPickButton,
+} from "@/components/common/PhotoPickButton";
 import { PictureFrame } from "@/components/common/PictureFrame";
 import { PageLoading } from "@/components/common/PageLoading";
-import { Spinner } from "@/components/common/Spinner";
 import { Switch } from "@/components/common/Switch";
 import { TextField } from "@/components/common/TextField";
 import { useToast, useToastBottomOffset } from "@/components/common/Toast";
@@ -16,6 +19,11 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { useOwnerStore } from "@/components/layout/OwnerStoreProvider";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCodes } from "@/hooks/useCodes";
+import {
+    PHOTO_FAILED_MESSAGE,
+    saveWithPhoto,
+    usePhotoUpload,
+} from "@/hooks/usePhotoUpload";
 import { messageOf } from "@/lib/api/client";
 import { saveMyStore, uploadStoreImage } from "@/lib/api/store";
 import { StoreCategoryField } from "./StoreCategoryField";
@@ -23,8 +31,6 @@ import { StoreCategoryField } from "./StoreCategoryField";
 /** 서버 검증과 같은 범위 (D9). 클라이언트에서 먼저 걸러 불필요한 요청을 줄인다. */
 const MIN_ORDER_AMOUNT_MAX = 1_000_000;
 const DELIVERY_FEE_MAX = 100_000;
-/** 서버의 FILE_TOO_LARGE 기준과 같다. 업로드 전에 같은 문구로 먼저 막는다. */
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 interface FieldErrors {
     storeName?: string;
@@ -89,7 +95,7 @@ function SectionCard({
 /**
  * 가게 관리 화면 본문. "/owner/store" 경로.
  * 영업 상태(즉시 반영)·기본 정보·대표 사진(즉시 업로드)·주문 조건을 다룬다 (D1·D3·D4).
- * 가게가 없으면(첫 방문) 빈 폼을 보여주고, 저장하면 그 값으로 가게가 만들어진다.
+ * 가게가 없으면(첫 방문) 빈 폼을 보여주고, 저장하면 그 값으로 가게가 만들어지며 미리 고른 사진도 함께 올라간다.
  */
 export function StoreForm() {
     const { codes, loading: codesLoading } = useCodes("STORE_CATEGORY");
@@ -112,8 +118,7 @@ export function StoreForm() {
 
     const saveAction = useAsyncAction();
 
-    const photoAction = useAsyncAction();
-    const [uploadError, setUploadError] = useState<string | null>(null);
+    const photo = usePhotoUpload(store ? uploadStoreImage : null, setStore);
 
     // 가게 정보를 불러오면(OwnerStoreProvider) 입력값을 채운다. storeId가 바뀔 때만 다시 채워
     // 영업 상태 전환 같은 다른 변경에는 입력 중인 값을 덮어쓰지 않는다
@@ -144,24 +149,35 @@ export function StoreForm() {
             return;
         }
         try {
-            const result = await saveAction.run(() =>
-                saveMyStore({
-                    storeName: storeName.trim(),
-                    categoryCodes,
-                    minOrderAmount: minOrderAmount as number,
-                    deliveryFee: deliveryFee as number,
-                }),
+            const outcome = await saveAction.run(() =>
+                saveWithPhoto(
+                    () =>
+                        saveMyStore({
+                            storeName: storeName.trim(),
+                            categoryCodes,
+                            minOrderAmount: minOrderAmount as number,
+                            deliveryFee: deliveryFee as number,
+                        }),
+                    photo.file,
+                    (_, file) => uploadStoreImage(file),
+                ),
             );
-            if (!result) {
+            if (!outcome) {
                 return;
             }
+            const { saved: result, photoFailed } = outcome;
+            photo.clear();
             setStore(result);
             setFilledStoreId(result.storeId);
             setStoreName(result.storeName);
             setPickedCodes(result.categoryCodes);
             setMinOrderAmount(result.minOrderAmount);
             setDeliveryFee(result.deliveryFee);
-            showToast({ variant: "success", message: "저장했어요" });
+            showToast(
+                photoFailed
+                    ? { variant: "error", message: PHOTO_FAILED_MESSAGE }
+                    : { variant: "success", message: "저장했어요" },
+            );
         } catch (err) {
             showToast({
                 variant: "error",
@@ -169,30 +185,6 @@ export function StoreForm() {
                 action: { label: "다시 시도", onClick: handleSave },
             });
         }
-    }
-
-    function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
-        const file = event.target.files?.[0];
-        // 같은 파일을 다시 골라도 onChange가 또 일어나도록 매번 비워 둔다
-        event.target.value = "";
-        if (!file) {
-            return;
-        }
-        if (file.size > MAX_IMAGE_BYTES) {
-            setUploadError("5MB 이하 사진만 올릴 수 있어요");
-            return;
-        }
-        setUploadError(null);
-        photoAction
-            .run(() => uploadStoreImage(file))
-            .then((result) => {
-                if (result) {
-                    setStore(result);
-                }
-            })
-            .catch((err: unknown) =>
-                setUploadError(messageOf(err, "사진을 올리지 못했어요")),
-            );
     }
 
     if (loading) {
@@ -236,7 +228,7 @@ export function StoreForm() {
                         <NoticeBox
                             variant="info"
                             title="가게 정보를 먼저 저장해 주세요"
-                            description="기본 정보를 저장하면 영업 상태를 켜고 사진을 올릴 수 있어요."
+                            description="기본 정보를 저장하면 영업 상태를 켤 수 있어요."
                         />
                     )}
                     <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:items-start md:gap-4">
@@ -282,43 +274,27 @@ export function StoreForm() {
                         <div className="flex flex-col gap-3 md:gap-4">
                             <SectionCard title="대표 사진">
                                 <PictureFrame
-                                    src={store?.imageUrl}
+                                    src={photo.previewUrl ?? store?.imageUrl}
                                     alt="가게 대표 사진"
                                     placeholderLabel="가게 대표 사진"
                                 />
                                 <div className="flex items-center justify-between gap-3">
-                                    <span className="text-caption text-text-tertiary">
-                                        {store
-                                            ? "jpg · png · webp, 5MB 이하"
-                                            : "먼저 저장한 뒤 사진을 올릴 수 있어요"}
-                                    </span>
-                                    <label
-                                        htmlFor="store-image-input"
-                                        aria-disabled={
-                                            !store || photoAction.pending
-                                        }
-                                        className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md bg-bg-muted px-4 text-label font-bold text-text-button-secondary aria-disabled:pointer-events-none aria-disabled:opacity-50"
-                                    >
-                                        {photoAction.pending && (
-                                            <Spinner size="sm" />
-                                        )}
-                                        사진 바꾸기
-                                    </label>
-                                    <input
-                                        id="store-image-input"
-                                        type="file"
-                                        accept="image/jpeg,image/png,image/webp"
-                                        className="sr-only"
-                                        disabled={!store || photoAction.pending}
-                                        onChange={handlePhotoChange}
-                                    />
+                                    <PhotoHint waiting={photo.file !== null} />
+                                    <div className="relative shrink-0">
+                                        <PhotoPickButton
+                                            id="store-image-input"
+                                            onPick={photo.pick}
+                                            pending={photo.pending}
+                                            disabled={saveAction.pending}
+                                        />
+                                    </div>
                                 </div>
-                                {uploadError && (
+                                {photo.error && (
                                     <p
                                         role="alert"
                                         className="text-caption text-danger-text"
                                     >
-                                        {uploadError}
+                                        {photo.error}
                                     </p>
                                 )}
                             </SectionCard>

@@ -45,7 +45,7 @@ export function changeMenuSoldOut(
 }
 
 /**
- * 메뉴 사진을 올려 바로 교체한다. 새 메뉴는 먼저 저장해 menuId가 생긴 뒤에만 올릴 수 있다 (D4).
+ * 메뉴 사진을 올려 바로 교체한다. 새 메뉴는 저장해 menuId가 생긴 뒤에 부른다 (D4).
  */
 export function uploadMenuImage(menuId: number, file: File): Promise<MenuItem> {
     const formData = new FormData();

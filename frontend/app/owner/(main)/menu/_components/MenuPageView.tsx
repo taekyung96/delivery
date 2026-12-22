@@ -13,12 +13,14 @@ import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useOptimisticToggle } from "@/hooks/useOptimisticToggle";
+import { PHOTO_FAILED_MESSAGE, saveWithPhoto } from "@/hooks/usePhotoUpload";
 import { messageOf } from "@/lib/api/client";
 import {
     changeMenuSoldOut,
     createMenu,
     fetchMyMenus,
     updateMenu,
+    uploadMenuImage,
 } from "@/lib/api/menu";
 import type { MenuItem, MenuSaveRequest } from "@/types/menu";
 import { DeleteMenuDialog } from "./DeleteMenuDialog";
@@ -133,24 +135,40 @@ export function MenuPageView() {
         );
     }
 
-    async function handleFormSubmit(request: MenuSaveRequest) {
+    async function handleFormSubmit(
+        request: MenuSaveRequest,
+        photo: File | null,
+    ) {
         try {
-            const saved = await saveAction.run(() =>
-                panelMode === "add"
-                    ? createMenu(request)
-                    : updateMenu((selectedMenu as MenuItem).menuId, request),
+            const outcome = await saveAction.run(() =>
+                saveWithPhoto(
+                    () =>
+                        panelMode === "add"
+                            ? createMenu(request)
+                            : updateMenu(
+                                  (selectedMenu as MenuItem).menuId,
+                                  request,
+                              ),
+                    photo,
+                    (menu, file) => uploadMenuImage(menu.menuId, file),
+                ),
             );
-            if (!saved) {
+            if (!outcome) {
                 return;
             }
+            const { saved, photoFailed } = outcome;
             setMenus((prev) => {
                 const exists = prev.some((m) => m.menuId === saved.menuId);
                 return exists
                     ? prev.map((m) => (m.menuId === saved.menuId ? saved : m))
                     : [...prev, saved];
             });
-            showToast({ variant: "success", message: "메뉴를 저장했어요" });
-            // 추가 직후에는 같은 패널을 그대로 수정 모드로 전환해 사진을 바로 올릴 수 있게 한다 (D4)
+            showToast(
+                photoFailed
+                    ? { variant: "error", message: PHOTO_FAILED_MESSAGE }
+                    : { variant: "success", message: "메뉴를 저장했어요" },
+            );
+            // 추가 직후에는 같은 패널을 그대로 수정 모드로 전환한다 (D4)
             router.replace(`/owner/menu?menuId=${saved.menuId}`);
         } catch (err) {
             showToast({
