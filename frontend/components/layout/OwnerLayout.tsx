@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { PageLoading } from "@/components/common/PageLoading";
-import { AccountCard } from "@/components/layout/AccountCard";
 import { AppMobileDrawer } from "@/components/layout/AppMobileDrawer";
 import { AppMobileTopBar } from "@/components/layout/AppMobileTopBar";
 import { AppSidebarContent } from "@/components/layout/AppSidebarContent";
@@ -23,7 +22,7 @@ const DRAWER_ID = "owner-mobile-drawer";
 
 /**
  * 사장님 화면 공통 레이아웃.
- * 태블릿·PC(768px 이상): 왼쪽 고정 사이드바(로고·메뉴·영업 상태·계정 카드) + 오른쪽 본문.
+ * 태블릿·PC(768px 이상): 왼쪽 고정 사이드바(로고·메뉴·영업 상태·계정 카드 하나) + 오른쪽 본문.
  * 모바일(768px 미만): 위쪽 바 + ≡ 버튼으로 여는 서랍식 사이드바.
  * 로그인한 사장님만 볼 수 있다. 로그인 화면(/owner/login)은 이 레이아웃 밖에 있다.
  */
@@ -69,16 +68,7 @@ function OwnerLayoutShell({
 
     // 로고 아래 부제 — 가게가 있으면 가게 이름, 없으면 사장님 이름 (O2)
     const subtitle = `사장님 · ${store?.storeName ?? userName}`;
-    const bottomSlot = (
-        <div className="flex flex-col gap-2">
-            <OwnerStatusCard />
-            <AccountCard
-                userName={userName}
-                roleLabel="사장님 계정"
-                loginPath={LOGIN_PATH.OWNER}
-            />
-        </div>
-    );
+    const bottomSlot = <OwnerStatusCard userName={userName} />;
 
     return (
         <MobileTopBarProvider>
