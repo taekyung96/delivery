@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,7 +27,7 @@ class OrderQueryIntegrationTest extends AdminQueryIntegrationSupport {
                 INSERT INTO tb_menu (store_id, menu_name, menu_price) VALUES (?, '치킨', ?) RETURNING menu_id
                 """, Long.class, storeId, price);
         OrderEntity order = OrderEntity.createTest("IT-" + UUID.randomUUID().toString().substring(0, 20), ownerId,
-                storeId, menuId, "치킨", price, 3000, paidAt);
+                storeId, menuId, "치킨", price, List.of(), 3000, paidAt);
         ReflectionTestUtils.setField(order, "testOrder", testOrder);
         ReflectionTestUtils.setField(order, "receiverPhone", "010-1234-5678");
         ReflectionTestUtils.setField(order, "deliveryAddress", "서울 강남구 테헤란로 123");

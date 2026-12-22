@@ -134,7 +134,7 @@ class OrderStreamIntegrationTest {
     private Long createOwnerWithMenu() {
         Long ownerId = createOwner();
         storeService.saveMyStore(ownerId, new StoreSaveRequestVo("가게", Set.of("CHICKEN"), 0L, 0L));
-        menuService.createMenu(ownerId, new MenuSaveRequestVo("후라이드", null, 15000L, null));
+        menuService.createMenu(ownerId, new MenuSaveRequestVo("후라이드", null, 15000L, null, null));
         return ownerId;
     }
 

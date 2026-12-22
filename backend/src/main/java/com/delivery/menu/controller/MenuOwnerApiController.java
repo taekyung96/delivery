@@ -5,6 +5,7 @@ import com.delivery.global.idempotency.Idempotent;
 import com.delivery.global.response.ApiResponse;
 import com.delivery.menu.service.MenuService;
 import com.delivery.menu.vo.MenuItemResponseVo;
+import com.delivery.menu.vo.MenuOptionResponseVo;
 import com.delivery.menu.vo.MenuOrderRequestVo;
 import com.delivery.menu.vo.MenuSaveRequestVo;
 import com.delivery.menu.vo.MenuSignatureRequestVo;
@@ -66,6 +67,14 @@ public class MenuOwnerApiController {
                                                            @PathVariable Long menuId,
                                                            @Valid @RequestBody MenuSoldOutRequestVo request) {
         return ApiResponse.success(menuService.changeSoldOut(owner.userId(), menuId, request.soldOut()));
+    }
+
+    @PatchMapping("/options/{menuOptionId}/sold-out")
+    public ApiResponse<MenuOptionResponseVo> changeOptionSoldOut(@AuthenticationPrincipal AuthUser owner,
+                                                                   @PathVariable Long menuOptionId,
+                                                                   @Valid @RequestBody MenuSoldOutRequestVo request) {
+        return ApiResponse.success(
+                menuService.changeOptionSoldOut(owner.userId(), menuOptionId, request.soldOut()));
     }
 
     @PatchMapping("/{menuId}/signature")

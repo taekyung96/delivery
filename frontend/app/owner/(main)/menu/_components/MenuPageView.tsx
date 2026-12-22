@@ -42,26 +42,9 @@ import { CategoryManageDialog } from "./CategoryManageDialog";
 import { DeleteMenuDialog } from "./DeleteMenuDialog";
 import { MenuEditForm } from "./MenuEditForm";
 import { MenuList } from "./MenuList";
+import { PlusIcon } from "./PlusIcon";
 
 const FORM_ID = "owner-menu-panel-form";
-
-/** "메뉴 추가" 버튼의 + 아이콘 — 모바일 위쪽 바와 태블릿·PC 머리 줄 버튼이 같이 쓴다. */
-function PlusIcon({ size }: { size: number }) {
-    return (
-        <svg
-            width={size}
-            height={size}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            aria-hidden="true"
-        >
-            <path d="M12 5v14M5 12h14" />
-        </svg>
-    );
-}
 
 /**
  * 메뉴 관리 화면 본문. "/owner/menu" 경로.
@@ -224,7 +207,8 @@ export function MenuPageView() {
             // 다른 오류에서는 다시 부르지 않는다 — 조회까지 실패하면 입력하던 폼이 사라진다
             if (
                 err instanceof ApiError &&
-                err.code === "MENU_CATEGORY_NOT_FOUND"
+                (err.code === "MENU_CATEGORY_NOT_FOUND" ||
+                    err.code === "MENU_LIST_CHANGED")
             ) {
                 reload();
             }
@@ -426,6 +410,10 @@ export function MenuPageView() {
                                                         : null
                                                 }
                                                 categories={categories}
+                                                menus={optimisticMenus}
+                                                onOptionSoldOutChange={
+                                                    switches.changeOptionSoldOut
+                                                }
                                                 savePending={saveAction.pending}
                                                 onSubmit={handleFormSubmit}
                                                 onImageChanged={

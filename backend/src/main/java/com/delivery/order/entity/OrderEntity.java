@@ -115,12 +115,13 @@ public class OrderEntity extends BaseTimeEntity {
      * 사장님이 보내는 연습 주문을 결제 완료 상태로 만든다. 메뉴 1개를 1개 담고 금액은 여기서 계산한다.
      */
     public static OrderEntity createTest(String orderNo, Long ownerUserId, Long storeId, Long menuId,
-            String menuName, long unitPrice, long deliveryFee, OffsetDateTime now) {
+            String menuName, long menuPrice, List<OrderItemOptionEntity.SelectedOption> options, long deliveryFee,
+            OffsetDateTime now) {
         OrderEntity order = new OrderEntity();
         order.orderNo = orderNo;
         order.userId = ownerUserId;
         order.storeId = storeId;
-        order.items.add(new OrderItemEntity(order, menuId, menuName, unitPrice, 1));
+        order.items.add(new OrderItemEntity(order, menuId, menuName, menuPrice, options, 1));
         order.menuAmount = order.items.stream().mapToLong(OrderItemEntity::getLineAmount).sum();
         order.deliveryFee = deliveryFee;
         order.totalAmount = order.menuAmount + deliveryFee;

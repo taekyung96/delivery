@@ -11,7 +11,32 @@ export interface MenuItem {
     soldOut: boolean;
     signature: boolean;
     imageUrl: string | null;
+    optionGroups: MenuOptionGroup[];
 }
+
+/** 메뉴 옵션 그룹. backend MenuOptionGroupResponseVo와 짝을 이룬다. */
+export interface MenuOptionGroup {
+    menuOptionGroupId: number;
+    optionGroupName: string;
+    required: boolean;
+    maxSelectCount: number;
+    options: MenuOption[];
+}
+
+/** 옵션 선택지. backend MenuOptionResponseVo와 짝을 이룬다. */
+export interface MenuOption {
+    menuOptionId: number;
+    optionName: string;
+    extraAmount: number;
+    soldOut: boolean;
+}
+
+/**
+ * 고치는 중인 옵션 그룹. 아직 저장하지 않은 그룹·선택지의 ID는 음수다(저장 요청에서는 null).
+ */
+export type MenuOptionGroupDraft = Omit<MenuOptionGroup, "options"> & {
+    options: Omit<MenuOption, "soldOut">[];
+};
 
 /**
  * 메뉴 추가·수정 요청. backend MenuSaveRequestVo와 짝을 이룬다.
@@ -21,6 +46,21 @@ export interface MenuSaveRequest {
     menuDescription: string | null;
     menuPrice: number;
     menuCategoryId: number | null;
+    /** 배열 순서가 표시 순서. null이면 옵션을 그대로 둔다. */
+    optionGroups: MenuOptionGroupInput[] | null;
+}
+
+/** 저장 요청의 옵션 그룹. ID가 null이면 새로 만든다. */
+export interface MenuOptionGroupInput {
+    menuOptionGroupId: number | null;
+    optionGroupName: string;
+    required: boolean;
+    maxSelectCount: number;
+    options: {
+        menuOptionId: number | null;
+        optionName: string;
+        extraAmount: number;
+    }[];
 }
 
 /** 메뉴 카테고리 한 건. */

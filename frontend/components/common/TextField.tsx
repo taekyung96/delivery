@@ -1,13 +1,19 @@
 import { useId, type InputHTMLAttributes } from "react";
 
+const BASE_CLASS =
+    "rounded-md border bg-white text-text-primary placeholder:text-text-placeholder focus:border-primary";
+
 /** TextField·AmountField가 함께 쓰는 입력창 모양(높이 52px, 테두리·모서리). */
-export const FIELD_CLASS =
-    "h-13 rounded-md border bg-white px-4 text-body text-text-primary placeholder:text-text-placeholder focus:border-primary";
+export const FIELD_CLASS = `h-13 px-4 text-body ${BASE_CLASS}`;
+/** 표처럼 줄지어 놓는 입력창 모양(높이 44px). */
+export const COMPACT_FIELD_CLASS = `h-11 px-3 text-body-sm ${BASE_CLASS}`;
 
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
     label: string;
     /** 입력값 오류 문구. 있으면 테두리를 danger로 바꾸고 aria로 연결한다. */
     error?: string;
+    /** 줄지어 놓는 입력창 — 라벨은 화면에서 감추고 높이를 낮춘다. */
+    compact?: boolean;
 }
 
 /**
@@ -18,6 +24,7 @@ export function TextField({
     error,
     id,
     className = "",
+    compact = false,
     ...props
 }: TextFieldProps) {
     const generatedId = useId();
@@ -28,7 +35,11 @@ export function TextField({
         <div className="flex flex-col gap-2">
             <label
                 htmlFor={inputId}
-                className="text-label font-medium text-text-secondary"
+                className={
+                    compact
+                        ? "sr-only"
+                        : "text-label font-medium text-text-secondary"
+                }
             >
                 {label}
             </label>
@@ -36,7 +47,7 @@ export function TextField({
                 id={inputId}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : undefined}
-                className={`${FIELD_CLASS} ${error ? "border-danger" : "border-border-default"} ${className}`}
+                className={`${compact ? COMPACT_FIELD_CLASS : FIELD_CLASS} ${error ? "border-danger" : "border-border-default"} ${className}`}
                 {...props}
             />
             {error && (

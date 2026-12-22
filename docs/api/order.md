@@ -13,11 +13,12 @@
 | `GET /api/owner/orders/stream` | — | `text/event-stream` |
 
 - `OrderSummary`: `orderId, orderNo, status, statusLabel, itemSummary, totalAmount, address, requestMemo, paidAt, acceptedAt, finishedAt, expectedCookMinutes`
-- `OrderDetail`: `OrderSummary` + `items[{ menuName, quantity, lineAmount }], menuAmount, deliveryFee, phone, cancelReasonLabel`
+- `OrderDetail`: `OrderSummary` + `items[{ menuName, quantity, lineAmount, options: [{ optionGroupName, optionName, extraAmount }] }], menuAmount, deliveryFee, phone, cancelReasonLabel`
 - `doneOrders`는 오늘(한국 시간) 끝난 주문 최근 50건이다. 결제 전·결제 실패·시스템 취소 주문은 목록과 상세에 나오지 않는다.
 - 연락처는 항상 가린다. 주소는 신규·조리 중만 전체이고 끝난 주문은 가린다.
 - `POST`는 모두 `Idempotency-Key` 헤더가 필요하다(ADR 0021).
-- 테스트 주문은 판매 중인 첫 메뉴 1개로 만들며 `test_order_yn = 'Y'`로 구분한다.
+- 테스트 주문은 판매 중인 첫 메뉴 1개로 만들며 `test_order_yn = 'Y'`로 구분한다. 필수 옵션 그룹마다 품절이 아닌 첫 선택지 1개를 담고 추가 금액을 더한다(모두 품절인 그룹은 건너뛴다).
+- `options`는 주문 시점의 복사본이다(ADR 0030). `extraAmount`는 메뉴 1개 기준이고 `lineAmount`에 포함돼 있다. 운영자 주문 상세의 `items`도 같은 모양이다.
 
 ## 실시간 알림 (`/stream`)
 

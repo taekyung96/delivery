@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { OrderItemOptions } from "@/components/common/OrderItemOptions";
 import {
     formatFullDate,
     formatFullDateTime,
@@ -99,13 +100,24 @@ export function OrderDetailContent({
             <section className={sectionClass}>
                 <h3 className="text-body font-bold">주문 메뉴</h3>
                 {order.items.map((item, index) => (
-                    <Row
+                    <div
                         key={index}
-                        label={`${item.menuName} × ${item.quantity}`}
-                        value={formatPrice(item.lineAmount)}
-                    />
+                        className="flex flex-col gap-1 border-b border-bg-muted py-2"
+                    >
+                        <p className="flex justify-between gap-4 text-body-sm">
+                            <strong className="min-w-0">
+                                {item.menuName}{" "}
+                                <span className="text-primary">
+                                    {item.quantity}개
+                                </span>
+                            </strong>
+                            <span className="shrink-0 tabular-nums">
+                                {formatPrice(item.lineAmount)}
+                            </span>
+                        </p>
+                        <OrderItemOptions options={item.options} />
+                    </div>
                 ))}
-                <div className="h-px bg-border-default" />
                 <Row label="메뉴 합계" value={formatPrice(order.menuAmount)} />
                 <Row label="배달팁" value={formatPrice(order.deliveryFee)} />
                 <Row

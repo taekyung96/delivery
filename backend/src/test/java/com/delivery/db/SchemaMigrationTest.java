@@ -49,6 +49,7 @@ class SchemaMigrationTest {
                 "tb_mail_template_variable", "tb_mail_campaign", "tb_mail_campaign_recipient",
                 "tb_code_group", "tb_code",
                 "tb_store", "tb_menu", "tb_menu_category", "tb_idempotency_key",
+                "tb_menu_option_group", "tb_menu_option", "tb_order_item_option",
                 "tb_order", "tb_order_item", "tb_payment",
                 "tb_shedlock", "tb_store_category");
         // 라이브러리 소유 flyway_schema_history를 뺀 앱 테이블은 전부 tb_ 접두어를 쓴다 (N1)

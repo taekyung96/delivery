@@ -695,7 +695,7 @@ class MenuOwnerApiIntegrationTest {
             String name = "같은 이름" + i;
             runTogether(() -> menuCategoryService.deleteCategory(ownerId, category),
                     () -> menuService.updateMenu(ownerId, menuId,
-                            new MenuSaveRequestVo("메뉴", null, 1000L, category)));
+                            new MenuSaveRequestVo("메뉴", null, 1000L, category, null)));
             runTogether(() -> menuCategoryService.createCategory(ownerId, name),
                     () -> menuCategoryService.createCategory(ownerId, name));
         }

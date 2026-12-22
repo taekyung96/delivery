@@ -19,6 +19,7 @@ import {
     updateMenu,
     uploadMenuImage,
 } from "@/lib/api/menu";
+import { upsertMenu } from "@/lib/utils/menuOrder";
 import type { MenuCategory, MenuItem, MenuSaveRequest } from "@/types/menu";
 import { DeleteMenuDialog } from "./DeleteMenuDialog";
 import { MenuEditForm } from "./MenuEditForm";
@@ -49,7 +50,7 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
 
     const [menus, setMenus] = useState<MenuItem[] | null>(null);
     const [categories, setCategories] = useState<MenuCategory[]>([]);
-    // 저장 때 카테고리가 지워졌으면 다시 불러온다
+    // 저장 때 카테고리나 옵션이 바뀌었으면 다시 불러온다
     const [reloadToken, setReloadToken] = useState(0);
     const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -106,6 +107,8 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
             if (mode === "add") {
                 setFormKey((key) => key + 1);
             }
+            // 돌아왔을 때 옛 값이 보이지 않게 저장 결과를 바로 반영한다
+            setMenus((prev) => prev && upsertMenu(prev, saved));
             showToast(
                 photoFailed
                     ? { variant: "error", message: PHOTO_FAILED_MESSAGE }
@@ -120,7 +123,8 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
         } catch (err) {
             if (
                 err instanceof ApiError &&
-                err.code === "MENU_CATEGORY_NOT_FOUND"
+                (err.code === "MENU_CATEGORY_NOT_FOUND" ||
+                    err.code === "MENU_LIST_CHANGED")
             ) {
                 setReloadToken((token) => token + 1);
             }
@@ -190,6 +194,8 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
                     formId={FORM_ID}
                     menu={menu}
                     categories={categories}
+                    menus={switches.menus}
+                    onOptionSoldOutChange={switches.changeOptionSoldOut}
                     savePending={saveAction.pending}
                     onSubmit={handleSubmit}
                     onImageChanged={switches.changeImage}

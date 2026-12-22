@@ -14,7 +14,18 @@ import { TextField } from "@/components/common/TextField";
 import { usePhotoUpload } from "@/hooks/usePhotoUpload";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { uploadMenuImage } from "@/lib/api/menu";
-import type { MenuCategory, MenuItem, MenuSaveRequest } from "@/types/menu";
+import {
+    hasRemovedIds,
+    sameOptions,
+    toOptionInput,
+} from "@/lib/utils/menuOption";
+import type {
+    MenuCategory,
+    MenuItem,
+    MenuOptionGroupDraft,
+    MenuSaveRequest,
+} from "@/types/menu";
+import { OptionSection } from "./OptionSection";
 
 /** 서버 검증과 같은 범위 (D7). 클라이언트에서 먼저 걸러 불필요한 요청을 줄인다. */
 const MENU_PRICE_MAX = 1_000_000;
@@ -55,6 +66,14 @@ interface MenuEditFormProps {
     /** 수정 모드일 때 현재 값. 추가 모드면 null — 품절·대표 스위치를 잠그고, 고른 사진은 저장할 때 함께 올린다. */
     menu: MenuItem | null;
     categories: MenuCategory[];
+    /** 가게의 메뉴 — 옵션을 가져올 메뉴를 여기서 고른다. */
+    menus: MenuItem[];
+    /** 선택지 품절은 저장 버튼과 무관하게 바로 바꾼다. */
+    onOptionSoldOutChange: (
+        menu: MenuItem,
+        menuOptionId: number,
+        soldOut: boolean,
+    ) => void;
     /** 저장 요청 처리 중 — 입력을 잠근다(부모의 useAsyncAction에서 받는다). */
     savePending: boolean;
     /**
@@ -74,12 +93,15 @@ interface MenuEditFormProps {
  * 메뉴 추가·수정 입력 폼 (D8). 태블릿·PC 오른쪽 패널, 모바일 추가·수정 화면이 이 컴포넌트
  * 하나를 그대로 쓴다. 저장·삭제 버튼은 화면마다 위치가 달라 이 컴포넌트 밖에 두고,
  * 저장 버튼은 `formId`로 이 폼을 가리켜 제출한다(HTML `form` 속성).
- * 수정 모드의 사진 업로드·품절·대표 전환은 저장 버튼과 무관하게 즉시 반영한다 (D3·D4).
+ * 옵션 영역은 입력 폼 밖에 두지만 저장할 때 함께 보낸다.
+ * 수정 모드의 사진 업로드·품절·대표·옵션 품절 전환은 저장 버튼과 무관하게 즉시 반영한다 (D3·D4).
  */
 export function MenuEditForm({
     formId,
     menu,
     categories,
+    menus,
+    onOptionSoldOutChange,
     savePending,
     onSubmit,
     onImageChanged,
@@ -112,12 +134,27 @@ export function MenuEditForm({
     const categoryId =
         pickedCategoryId === undefined ? savedCategoryId : pickedCategoryId;
 
+    // null이면 옵션을 건드리지 않은 상태 — 저장된 값을 보여주고 저장할 때 보내지 않는다
+    const [optionDraft, setOptionDraft] = useState<
+        MenuOptionGroupDraft[] | null
+    >(null);
+    const savedOptions = menu?.optionGroups ?? [];
+    // 고친 값이 저장됐거나 다른 화면에서 옵션이 지워졌으면 저장된 값으로 돌아간다
+    if (
+        optionDraft !== null &&
+        (sameOptions(optionDraft, savedOptions) ||
+            hasRemovedIds(optionDraft, savedOptions))
+    ) {
+        setOptionDraft(null);
+    }
+
     const photo = usePhotoUpload(
         menu ? (file: File) => uploadMenuImage(menu.menuId, file) : null,
         onImageChanged,
     );
     useUnsavedGuard(
         photo.file !== null ||
+            optionDraft !== null ||
             categoryId !== savedCategoryId ||
             menuName.trim() !== (menu?.menuName ?? "") ||
             menuDescription.trim() !== (menu?.menuDescription ?? "") ||
@@ -140,6 +177,7 @@ export function MenuEditForm({
                 menuDescription: trimmedDescription || null,
                 menuPrice: menuPrice as number,
                 menuCategoryId: categoryId,
+                optionGroups: optionDraft && toOptionInput(optionDraft),
             },
             photo.file,
         );
@@ -149,113 +187,132 @@ export function MenuEditForm({
     const signatureHintId = `${formId}-signature-hint`;
 
     return (
-        <form
-            id={formId}
-            onSubmit={handleSubmit}
-            noValidate
-            className="flex flex-col gap-4"
-        >
-            <div className="flex min-w-0 items-center gap-4">
-                <PictureFrame
-                    src={photo.previewUrl ?? menu?.imageUrl}
-                    alt={menu ? `${menu.menuName} 사진` : "메뉴 사진"}
-                    placeholderLabel="메뉴 사진"
-                    shape="square"
-                    className="size-24 shrink-0"
-                />
-                <div className="relative flex min-w-0 flex-col gap-2">
-                    <PhotoPickButton
-                        id={photoInputId}
-                        onPick={photo.pick}
-                        pending={photo.pending}
-                        disabled={savePending}
-                    />
-                    <PhotoHint waiting={photo.file !== null} />
-                </div>
-            </div>
-            {photo.error && (
-                <p role="alert" className="text-caption text-danger-text">
-                    {photo.error}
-                </p>
-            )}
-            <SelectField
-                label="카테고리"
-                value={categoryId ?? ""}
-                onChange={(event) =>
-                    setPickedCategoryId(
-                        event.target.value ? Number(event.target.value) : null,
-                    )
-                }
-                disabled={savePending}
+        <div className="flex flex-col gap-4">
+            <form
+                id={formId}
+                onSubmit={handleSubmit}
+                noValidate
+                className="flex flex-col gap-4"
             >
-                <option value="">분류 없음</option>
-                {categories.map((category) => (
-                    <option
-                        key={category.menuCategoryId}
-                        value={category.menuCategoryId}
-                    >
-                        {category.menuCategoryName}
-                    </option>
-                ))}
-            </SelectField>
-            <TextField
-                label="메뉴 이름"
-                value={menuName}
-                onChange={(event) => setMenuName(event.target.value)}
-                error={fieldErrors.menuName}
-                disabled={savePending}
-                maxLength={50}
-            />
-            <TextAreaField
-                label="설명 (선택, 100자 이하)"
-                value={menuDescription}
-                onChange={(event) => setMenuDescription(event.target.value)}
-                error={fieldErrors.menuDescription}
-                disabled={savePending}
-                maxLength={100}
-            />
-            <AmountField
-                label="가격"
-                value={menuPrice}
-                onChange={setMenuPrice}
-                error={fieldErrors.menuPrice}
-                disabled={savePending}
-            />
-            <div className="flex min-h-12 items-center justify-between gap-3">
-                <span className="text-body font-medium text-text-primary">
-                    {menu?.soldOut ? "품절" : "판매 중"}
-                </span>
-                <Switch
-                    checked={!menu?.soldOut}
-                    onChange={(selling) =>
-                        menu && onSoldOutChange(menu, !selling)
-                    }
-                    label="판매"
-                    disabled={!menu}
-                />
-            </div>
-            <div className="flex min-h-12 items-center justify-between gap-3">
-                <div className="flex min-w-0 flex-col">
-                    <span className="text-body font-medium text-text-primary">
-                        대표 메뉴
-                    </span>
-                    <span
-                        id={signatureHintId}
-                        className={`text-caption ${signatureFull ? "text-danger-text" : "text-text-tertiary"}`}
-                    >
-                        {signatureFull
-                            ? `${SIGNATURE_MAX}개까지 고를 수 있어요. 다른 메뉴를 먼저 꺼 주세요`
-                            : `손님 화면 맨 위에 모아 보여요 · ${signatureCount}/${SIGNATURE_MAX}`}
-                    </span>
+                <div className="flex min-w-0 items-center gap-4">
+                    <PictureFrame
+                        src={photo.previewUrl ?? menu?.imageUrl}
+                        alt={menu ? `${menu.menuName} 사진` : "메뉴 사진"}
+                        placeholderLabel="메뉴 사진"
+                        shape="square"
+                        className="size-24 shrink-0"
+                    />
+                    <div className="relative flex min-w-0 flex-col gap-2">
+                        <PhotoPickButton
+                            id={photoInputId}
+                            onPick={photo.pick}
+                            pending={photo.pending}
+                            disabled={savePending}
+                        />
+                        <PhotoHint waiting={photo.file !== null} />
+                    </div>
                 </div>
-                <Switch
-                    checked={menu?.signature ?? false}
-                    onChange={(next) => menu && onSignatureChange(menu, next)}
-                    label="대표 메뉴"
-                    describedBy={signatureHintId}
-                    disabled={!menu || signatureFull}
+                {photo.error && (
+                    <p role="alert" className="text-caption text-danger-text">
+                        {photo.error}
+                    </p>
+                )}
+                <SelectField
+                    label="카테고리"
+                    value={categoryId ?? ""}
+                    onChange={(event) =>
+                        setPickedCategoryId(
+                            event.target.value
+                                ? Number(event.target.value)
+                                : null,
+                        )
+                    }
+                    disabled={savePending}
+                >
+                    <option value="">분류 없음</option>
+                    {categories.map((category) => (
+                        <option
+                            key={category.menuCategoryId}
+                            value={category.menuCategoryId}
+                        >
+                            {category.menuCategoryName}
+                        </option>
+                    ))}
+                </SelectField>
+                <TextField
+                    label="메뉴 이름"
+                    value={menuName}
+                    onChange={(event) => setMenuName(event.target.value)}
+                    error={fieldErrors.menuName}
+                    disabled={savePending}
+                    maxLength={50}
                 />
-            </div>
-        </form>
+                <TextAreaField
+                    label="설명 (선택, 100자 이하)"
+                    value={menuDescription}
+                    onChange={(event) => setMenuDescription(event.target.value)}
+                    error={fieldErrors.menuDescription}
+                    disabled={savePending}
+                    maxLength={100}
+                />
+                <AmountField
+                    label="가격"
+                    value={menuPrice}
+                    onChange={setMenuPrice}
+                    error={fieldErrors.menuPrice}
+                    disabled={savePending}
+                />
+                <div className="flex min-h-12 items-center justify-between gap-3">
+                    <span className="text-body font-medium text-text-primary">
+                        {menu?.soldOut ? "품절" : "판매 중"}
+                    </span>
+                    <Switch
+                        checked={!menu?.soldOut}
+                        onChange={(selling) =>
+                            menu && onSoldOutChange(menu, !selling)
+                        }
+                        label="판매"
+                        disabled={!menu}
+                    />
+                </div>
+                <div className="flex min-h-12 items-center justify-between gap-3">
+                    <div className="flex min-w-0 flex-col">
+                        <span className="text-body font-medium text-text-primary">
+                            대표 메뉴
+                        </span>
+                        <span
+                            id={signatureHintId}
+                            className={`text-caption ${signatureFull ? "text-danger-text" : "text-text-tertiary"}`}
+                        >
+                            {signatureFull
+                                ? `${SIGNATURE_MAX}개까지 고를 수 있어요. 다른 메뉴를 먼저 꺼 주세요`
+                                : `손님 화면 맨 위에 모아 보여요 · ${signatureCount}/${SIGNATURE_MAX}`}
+                        </span>
+                    </div>
+                    <Switch
+                        checked={menu?.signature ?? false}
+                        onChange={(next) =>
+                            menu && onSignatureChange(menu, next)
+                        }
+                        label="대표 메뉴"
+                        describedBy={signatureHintId}
+                        disabled={!menu || signatureFull}
+                    />
+                </div>
+            </form>
+            <OptionSection
+                groups={optionDraft ?? savedOptions}
+                onChange={setOptionDraft}
+                menu={menu}
+                sources={menus.filter(
+                    (m) =>
+                        m.menuId !== menu?.menuId && m.optionGroups.length > 0,
+                )}
+                disabled={savePending}
+                onSoldOutChange={(menuOptionId, soldOut) =>
+                    menu && onOptionSoldOutChange(menu, menuOptionId, soldOut)
+                }
+            />
+        </div>
     );
 }

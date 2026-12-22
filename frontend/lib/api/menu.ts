@@ -2,6 +2,7 @@ import { apiFetch } from "@/lib/api/client";
 import type {
     MenuCategory,
     MenuItem,
+    MenuOption,
     MenuOrderGroup,
     MenuSaveRequest,
 } from "@/types/menu";
@@ -47,6 +48,17 @@ export function changeMenuSoldOut(
         method: "PATCH",
         body: JSON.stringify({ soldOut }),
     });
+}
+
+/** 옵션 선택지의 품절 여부를 전환한다. 누르는 즉시 반영된다. */
+export function changeMenuOptionSoldOut(
+    menuOptionId: number,
+    soldOut: boolean,
+): Promise<MenuOption> {
+    return apiFetch<MenuOption>(
+        `/api/owner/menus/options/${menuOptionId}/sold-out`,
+        { method: "PATCH", body: JSON.stringify({ soldOut }) },
+    );
 }
 
 /** 대표 메뉴 표시를 전환한다. 누르는 즉시 반영된다. */
