@@ -347,7 +347,7 @@ cd frontend && npm run lint && npm run build
 
 ## 파트 7. 공통 코드 관리
 
-2026-12-22 사용자 요청. 시안은 `.playwright-mcp/mock-code/`: `AdminCodes`, `AdminCodeAdd`(1280), `AdminMobileCodes`, `AdminMobileCodeItems`(390). 규칙 메모 `aCodeRule`. 파트 6이 끝난 코드 위에서 만든다.
+2026-12-22 사용자 승인. 시안은 `.playwright-mcp/mock-code/`: `AdminCodes`, `AdminCodeAdd`(1280), `AdminMobileCodes`, `AdminMobileCodeItems`(390). 규칙 메모 `aCodeRule`. 파트 6이 끝난 코드 위에서 만든다.
 
 ### 규칙
 
@@ -390,7 +390,7 @@ cd frontend && npm run lint && npm run build
 
 ## 파트 8. 운영자 권한 · 메뉴 관리
 
-2026-12-22 사용자 요청. 시안은 `.playwright-mcp/mock-level/`: `AdminStaff`, `AdminStaffRegister`, `AdminStaffDetail`, `AdminStaffInvited`, `AdminStaffSuspended`, `AdminStaffScoped`, `AdminRoles`, `AdminRoleDeleteBlocked`, `AdminMenus`, `AdminMenuRename`, `AdminNoPermission`(1280), `AdminMobileStaff`, `AdminMobileStaffDetail`, `AdminMobileRoles`, `AdminMobileRoleEdit`, `AdminMobileMenus`(390). 규칙 메모 `aRoleRule`. `mock-role/`과 `mock-code/`의 권한 그림은 레벨이 들어가기 전 것이므로 보지 않는다.
+2026-12-22 사용자 승인. 시안은 `.playwright-mcp/mock-level/`: `AdminStaff`, `AdminStaffRegister`, `AdminStaffDetail`, `AdminStaffInvited`, `AdminStaffSuspended`, `AdminStaffScoped`, `AdminRoles`, `AdminRoleDeleteBlocked`, `AdminMenus`, `AdminMenuRename`, `AdminNoPermission`(1280), `AdminMobileStaff`, `AdminMobileStaffDetail`, `AdminMobileRoles`, `AdminMobileRoleEdit`, `AdminMobileMenus`(390). 규칙 메모 `aRoleRule`. `mock-role/`과 `mock-code/`의 권한 그림은 레벨이 들어가기 전 것이므로 보지 않는다.
 
 ### 규칙
 
