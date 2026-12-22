@@ -1,0 +1,3 @@
+-- V15: 로그인 이력 실패 사유에 SUSPENDED(정지된 계정) 추가. 컬럼·제약 변경 없이 코멘트만 다시 단다.
+
+COMMENT ON COLUMN tb_user_login_history.failure_reason IS '실패 사유 — BAD_CREDENTIALS(이메일·비밀번호 불일치) | LOCK_STARTED(5번째 실패, 잠금 시작·기준점) | LOCKED(잠금 중 시도) | SUSPENDED(정지된 계정) | SOCIAL_ERROR(간편 로그인 오류) | PASSWORD_CHANGE_MISMATCH(로그인 상태에서 비밀번호 변경 API에 현재 비밀번호를 잘못 대입). 성공이면 NULL';

@@ -138,6 +138,7 @@ class AccountSuspensionIntegrationTest {
         MvcResult correctPasswordLogin = login(ownerEmail, PASSWORD);
         assertThat(correctPasswordLogin.getResponse().getStatus()).isEqualTo(403);
         assertThat(correctPasswordLogin.getResponse().getContentAsString()).contains("ACCOUNT_SUSPENDED");
+        assertThat(countSuspendedAttempts(ownerId)).isEqualTo(1);
 
         // 틀린 비밀번호면 정지 여부와 무관하게 일반 로그인 실패로 보여 계정 상태를 들키지 않는다
         MvcResult wrongPasswordLogin = login(ownerEmail, "wrong-password");
@@ -197,5 +198,12 @@ class AccountSuspensionIntegrationTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.ACCOUNT_SUSPENDED);
+        assertThat(countSuspendedAttempts(customerId)).isEqualTo(1);
+    }
+
+    /** 정지된 계정의 로그인 시도로 남은 이력 수. */
+    private int countSuspendedAttempts(Long userId) {
+        return jdbcTemplate.queryForObject("SELECT count(*) FROM tb_user_login_history"
+                + " WHERE user_id = ? AND success_yn = 'N' AND failure_reason = 'SUSPENDED'", Integer.class, userId);
     }
 }
