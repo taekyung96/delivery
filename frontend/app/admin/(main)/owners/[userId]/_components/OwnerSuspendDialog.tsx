@@ -63,7 +63,7 @@ export function OwnerSuspendDialog({
                 화면에 그대로 보이니, 필요하면 영업 상태도 확인해 주세요. 언제든
                 정지를 해제할 수 있어요.
             </p>
-            <div className="mt-1 flex gap-2">
+            <div className="mt-1 flex gap-2 md:justify-end">
                 <Button
                     variant="secondary"
                     size="medium"

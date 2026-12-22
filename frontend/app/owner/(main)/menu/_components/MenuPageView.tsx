@@ -61,11 +61,17 @@ export function MenuPageView() {
     const { showToast } = useToast();
 
     // 가게 정보는 사장님 화면 공용 상태에서 받는다 (O1 — 화면마다 따로 조회하지 않는다)
-    const { store, loading: storeLoading, error: storeError } = useOwnerStore();
+    const {
+        store,
+        loading: storeLoading,
+        error: storeError,
+        refresh: refreshStore,
+    } = useOwnerStore();
     const storeId = store?.storeId;
     const [menus, setMenus] = useState<MenuItem[]>([]);
     const [menusLoading, setMenusLoading] = useState(true);
     const [menusError, setMenusError] = useState<string | null>(null);
+    const [reloadToken, setReloadToken] = useState(0);
     // 가게가 없으면 메뉴를 부르지 않으므로 메뉴 로딩은 기다리지 않는다 (D10)
     const loading = storeLoading || (storeId != null && menusLoading);
     const loadError = storeError ?? menusError;
@@ -107,7 +113,17 @@ export function MenuPageView() {
         return () => {
             active = false;
         };
-    }, [storeId]);
+    }, [storeId, reloadToken]);
+
+    function handleRetry() {
+        if (storeError) {
+            void refreshStore();
+            return;
+        }
+        setMenusError(null);
+        setMenusLoading(true);
+        setReloadToken((token) => token + 1);
+    }
 
     const selectedMenu =
         menuIdParam && menuIdParam !== "new"
@@ -238,6 +254,7 @@ export function MenuPageView() {
                         <Button
                             variant="primary"
                             size="medium"
+                            data-leave=""
                             onClick={() =>
                                 router.push("/owner/menu?menuId=new")
                             }
@@ -255,6 +272,15 @@ export function MenuPageView() {
                             variant="warn"
                             title="메뉴 정보를 불러오지 못했어요"
                             description={loadError}
+                            action={
+                                <Button
+                                    variant="warning"
+                                    size="medium"
+                                    onClick={handleRetry}
+                                >
+                                    다시 시도
+                                </Button>
+                            }
                         />
                     )}
                     {!store && !loadError && (

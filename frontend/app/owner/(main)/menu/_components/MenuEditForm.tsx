@@ -12,6 +12,7 @@ import { TextAreaField } from "@/components/common/TextAreaField";
 import { TextField } from "@/components/common/TextField";
 import { useOptimisticToggle } from "@/hooks/useOptimisticToggle";
 import { usePhotoUpload } from "@/hooks/usePhotoUpload";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { changeMenuSoldOut, uploadMenuImage } from "@/lib/api/menu";
 import type { MenuItem, MenuSaveRequest } from "@/types/menu";
 
@@ -87,6 +88,12 @@ export function MenuEditForm({
     const photo = usePhotoUpload(
         menu ? (file: File) => uploadMenuImage(menu.menuId, file) : null,
         onMenuChanged,
+    );
+    useUnsavedGuard(
+        photo.file !== null ||
+            menuName.trim() !== (menu?.menuName ?? "") ||
+            menuDescription.trim() !== (menu?.menuDescription ?? "") ||
+            menuPrice !== (menu?.menuPrice ?? null),
     );
     const toggle = useOptimisticToggle();
     // 품절 스위치는 누르는 즉시 바뀐 값을 보여준다(옵티미스틱, F5). 실패하면 menu가 그대로라 자동으로 되돌아간다

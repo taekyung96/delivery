@@ -40,6 +40,7 @@ export function MenuList({
                     >
                         <button
                             type="button"
+                            data-leave={selected ? undefined : ""}
                             onClick={() => onSelect(menu)}
                             className="flex min-w-0 flex-1 items-center gap-3 text-left"
                         >

@@ -24,6 +24,7 @@ import {
     saveWithPhoto,
     usePhotoUpload,
 } from "@/hooks/usePhotoUpload";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { messageOf } from "@/lib/api/client";
 import { saveMyStore, uploadStoreImage } from "@/lib/api/store";
 import { StoreCategoryField } from "./StoreCategoryField";
@@ -108,6 +109,7 @@ export function StoreForm() {
         error: loadError,
         setStore,
         setOpen,
+        refresh,
     } = useOwnerStore();
 
     const [storeName, setStoreName] = useState("");
@@ -130,6 +132,15 @@ export function StoreForm() {
         setMinOrderAmount(store.minOrderAmount);
         setDeliveryFee(store.deliveryFee);
     }
+
+    useUnsavedGuard(
+        photo.file !== null ||
+            storeName.trim() !== (store?.storeName ?? "") ||
+            [...pickedCodes].sort().join() !==
+                [...(store?.categoryCodes ?? [])].sort().join() ||
+            minOrderAmount !== (store?.minOrderAmount ?? null) ||
+            deliveryFee !== (store?.deliveryFee ?? null),
+    );
 
     // 사용이 중지된 분류는 칩으로 보이지 않으므로 고른 목록에서 뺀다
     const categoryCodes =
@@ -222,6 +233,15 @@ export function StoreForm() {
                             variant="warn"
                             title="가게 정보를 불러오지 못했어요"
                             description={loadError}
+                            action={
+                                <Button
+                                    variant="warning"
+                                    size="medium"
+                                    onClick={() => void refresh()}
+                                >
+                                    다시 시도
+                                </Button>
+                            }
                         />
                     )}
                     {!store && !loadError && (

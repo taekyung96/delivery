@@ -124,7 +124,7 @@ export function OwnerRegisterDialog({
                             {error}
                         </p>
                     )}
-                    <div className="mt-1 flex gap-2">
+                    <div className="mt-1 flex gap-2 md:justify-end">
                         <Button
                             variant="secondary"
                             size="medium"
@@ -179,7 +179,7 @@ export function OwnerRegisterDialog({
                             {error}
                         </p>
                     )}
-                    <div className="mt-1 flex gap-2">
+                    <div className="mt-1 flex gap-2 md:justify-end">
                         {view === "sent" ? (
                             <Button
                                 variant="primary"
