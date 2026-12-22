@@ -7,17 +7,19 @@ import com.delivery.menu.entity.MenuEntity;
  */
 public record MenuItemResponseVo(
         Long menuId,
+        Long menuCategoryId,
         String menuName,
         String menuDescription,
         long menuPrice,
         boolean soldOut,
+        boolean signature,
         String imageUrl) {
 
     private static final String FILE_URL_PREFIX = "/api/files/";
 
     public static MenuItemResponseVo of(MenuEntity menu, Long activeImageFileId) {
         String imageUrl = activeImageFileId == null ? null : FILE_URL_PREFIX + activeImageFileId;
-        return new MenuItemResponseVo(menu.getMenuId(), menu.getMenuName(), menu.getMenuDescription(),
-                menu.getMenuPrice(), menu.isSoldOut(), imageUrl);
+        return new MenuItemResponseVo(menu.getMenuId(), menu.getMenuCategoryId(), menu.getMenuName(), menu.getMenuDescription(),
+                menu.getMenuPrice(), menu.isSoldOut(), menu.isSignature(), imageUrl);
     }
 }

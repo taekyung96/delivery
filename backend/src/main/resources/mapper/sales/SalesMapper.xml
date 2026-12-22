@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.delivery.sales.mapper.SalesMapper">
+
+    <!-- 매출: 조리 완료 주문. 날짜는 조리 완료 시각 기준 -->
+    <sql id="soldCondition">
+        o.store_id = #{storeId}
+        AND o.order_status = 'COMPLETED'
+        AND o.test_order_yn = 'N'
+    </sql>
+
+    <!-- 거절: 결제된 뒤 가게가 취소한 주문. 날짜는 취소 시각 기준 -->
+    <sql id="rejectedCondition">
+        o.store_id = #{storeId}
+        AND o.order_status = 'CANCELED'
+        AND o.canceled_by = 'OWNER'
+        AND o.paid_at IS NOT NULL
+        AND o.test_order_yn = 'N'
+        AND o.canceled_at &gt;= #{from} AND o.canceled_at &lt; #{to}
+    </sql>
+
+    <sql id="soldInRange">
+        <include refid="soldCondition"/>
+        AND o.completed_at &gt;= #{from} AND o.completed_at &lt; #{to}
+    </sql>
+
+    <select id="sumSales" resultType="com.delivery.sales.vo.SalesTotalRowVo">
+        SELECT COUNT(*) AS count, COALESCE(SUM(o.total_amount), 0)::bigint AS amount
+        FROM tb_order o
+        WHERE <include refid="soldInRange"/>
+    </select>
+
+    <select id="countRejected" resultType="long">
+        SELECT COUNT(*)
+        FROM tb_order o
+        WHERE <include refid="rejectedCondition"/>
+    </select>
+
+    <select id="findDailySales" resultType="com.delivery.sales.vo.SalesDailyRowVo">
+        SELECT (o.completed_at AT TIME ZONE 'Asia/Seoul')::date AS sales_date,
+               COUNT(*) AS count,
+               SUM(o.total_amount)::bigint AS amount
+        FROM tb_order o
+        WHERE <include refid="soldInRange"/>
+        GROUP BY 1
+    </select>
+
+    <select id="findDailyRejected" resultType="com.delivery.sales.vo.SalesDailyRowVo">
+        SELECT (o.canceled_at AT TIME ZONE 'Asia/Seoul')::date AS sales_date,
+               COUNT(*) AS count,
+               0::bigint AS amount
+        FROM tb_order o
+        WHERE <include refid="rejectedCondition"/>
+        GROUP BY 1
+    </select>
+
+    <select id="findHourlySales" resultType="com.delivery.sales.vo.SalesHourRowVo">
+        SELECT EXTRACT(HOUR FROM o.completed_at AT TIME ZONE 'Asia/Seoul')::int AS hour,
+               COUNT(*) AS count,
+               SUM(o.total_amount)::bigint AS amount
+        FROM tb_order o
+        WHERE <include refid="soldInRange"/>
+        GROUP BY 1
+    </select>
+
+    <!-- 메뉴 이름이 바뀌었으면 가장 최근 주문에 적힌 이름을 쓴다 -->
+    <select id="findTopMenus" resultType="com.delivery.sales.vo.SalesMenuRowVo">
+        SELECT i.menu_id AS menu_id,
+               (ARRAY_AGG(i.menu_name ORDER BY o.completed_at DESC, i.order_item_id DESC))[1] AS menu_name,
+               SUM(i.quantity)::bigint AS quantity,
+               SUM(i.unit_price * i.quantity)::bigint AS amount
+        FROM tb_order o
+        JOIN tb_order_item i ON i.order_id = o.order_id
+        WHERE <include refid="soldInRange"/>
+        GROUP BY i.menu_id
+        ORDER BY amount DESC, quantity DESC, i.menu_id
+        LIMIT 5
+    </select>
+
+    <select id="findFirstSaleAt" resultType="java.time.OffsetDateTime">
+        SELECT MIN(o.completed_at)
+        FROM tb_order o
+        WHERE <include refid="soldCondition"/>
+    </select>
+
+</mapper>

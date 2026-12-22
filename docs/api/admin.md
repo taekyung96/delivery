@@ -58,7 +58,7 @@
     "lastLoginAt": "…",
     "store": {
         "storeName": "바삭치킨 역삼점",
-        "categoryCode": "CHICKEN",
+        "categoryCodes": ["CHICKEN"],
         "open": true,
         "minOrderAmount": 15000,
         "deliveryFee": 3000
@@ -77,3 +77,65 @@
 - 원문 이메일은 상세에서만 준다. `store`는 가게가 없으면 `null`.
 - `recentLogins`는 최근 10건, 최신순. IP는 IPv4 앞 2칸, IPv6 앞 4그룹만 보여 준다.
 - `failureReason` 값은 [auth.md](auth.md)와 `tb_user_login_history.failure_reason` 코멘트를 따른다. 화면 라벨은 `lib/utils/loginFailureLabel.ts`.
+
+# 운영자 API — 메일 관리
+
+> 기준: ADR [0025](../adr/0025-mail-template-editor.md). `ADMIN` 전용, 경로 앞부분은 `/api/admin/mail`.
+
+| 메서드·경로 | 요청 | 응답 `data` |
+| --- | --- | --- |
+| `GET /templates` | — | `[{ templateCode, templateName, subject, updatedAt }]` |
+| `GET /templates/{code}` | — | 위 + `bodyHtml, version, variables: [{ key, label, sample, subjectAllowed, required }]` |
+| `PUT /templates/{code}` | `{ subject, bodyHtml, version }` | 상세와 같음. 버전이 다르면 409 `MAIL_TEMPLATE_CHANGED` |
+| `POST /templates/{code}/preview` | `{ subject, bodyHtml, values? }` | `{ fromName, subject, html, summary }` |
+| `POST /templates/{code}/test-send` | 위와 같음, `Idempotency-Key` 필수 | `{ sent }` |
+| `GET /histories` | `?result=SUCCESS\|FAIL&q=&days=7\|30\|90&page=` | `{ items, page, totalPages, totalCount, counts: { all, success, fail } }` |
+
+- 저장·테스트 발송 검사(정화한 결과 기준): 제목 1~200자·줄바꿈 없음, 본문 글자 있음, `{setupUrl}` 버튼 있음,
+  목록에 없는 `{영문자}` 거부(제목은 `subjectAllowed`만). 어긋나면 `INVALID_INPUT`과 항목을 알려 주는 문구.
+- `values`는 `setupUrl`을 뺀 치환문자만 쓴다(한 줄, 100자 이하). 없으면 예시 값. `setupUrl`은 항상 동작하지 않는 예시 주소다.
+- `histories`의 `items`: `{ historyId, sentAt, templateName, userName, maskedEmail, success, failureReason, test }`.
+  `days`가 없으면 전체 기간, 한 페이지 20건. `q`에 `@`가 있으면 이메일 정확 일치, 없으면 이름 부분 일치. `counts`는 `q`·`days`만 반영한다.
+
+## 메일 캠페인과 캠페인용 템플릿 (ADR [0026](../adr/0026-mail-campaign.md))
+
+경로 앞부분은 `/api/admin/mail`.
+
+| 메서드·경로 | 요청 | 응답·비고 |
+| --- | --- | --- |
+| `POST /templates` | `{ templateName, subject, bodyHtml, variables[] }` | 캠페인용 템플릿 생성. 멱등 키 |
+| `PUT /templates/{code}` | 기존 항목 + 캠페인용은 `templateName`, `variables` | 자동 발송용에 두 항목을 보내면 400 |
+| `DELETE /templates/{code}` | — | 캠페인용만. 목록에서 숨김 |
+| `POST /templates/preview`, `/templates/test-send` | `{ subject, bodyHtml, values, variables }` | 저장 전 새 템플릿 |
+| `GET /templates/{code}/recipient-form` | — | 명단 양식 xlsx |
+| `GET /campaigns` | `status`, `q`, `page` | 한 페이지 20건, 상태별 `counts` |
+| `POST /campaigns` | `{ campaignName, templateCode }` | 작성 중 캠페인. 멱등 키 |
+| `GET` · `PUT /campaigns/{id}` | 이름·템플릿·제목·본문·받는 사람·공통 값·`version` | 작성 중만 수정. 템플릿을 바꾸면 내용을 다시 복사하고 명단을 비움 |
+| `POST /campaigns/{id}/preview` | `{ subject?, bodyHtml?, commonValues? }` | 첫 번째 받는 사람 값, 없으면 예시 값 |
+| `POST /campaigns/{id}/recipients` | multipart `file` (xlsx·CSV, 2MB, 1,000명) | 명단 전체 교체 |
+| `GET /campaigns/{id}/recipients` | `status`, `q`, `page` | 제외·실패가 먼저. 이메일은 가림(형식이 틀린 주소는 그대로) |
+| `GET /campaigns/{id}/recipients/excluded-file` | — | 제외된 줄 xlsx |
+| `POST /campaigns/{id}/send` | `{ version, recipientCount }` | 다르면 409 `MAIL_CAMPAIGN_CHANGED`, 한도 초과 409 `MAIL_DAILY_LIMIT`. 멱등 키 |
+| `POST /campaigns/{id}/resend-failed` | — | 결과가 확인된 실패만. 멱등 키 |
+| `DELETE /campaigns/{id}` | — | 보내는 중이면 409 `MAIL_CAMPAIGN_STATE`. 발송 이력은 남김 |
+
+- `histories`의 `items`에 `campaignName`이 더해진다. 저장 전 새 템플릿의 테스트 발송은 `templateName`이 "저장 전 템플릿"이다.
+
+---
+
+# 운영자 조회 — 로그인 이력·주문·가게
+
+> 기준: 지시서 `.notes/2026-12-22-admin-rest.md`. 모두 `ADMIN` 전용 조회 API이며 상태를 바꾸지 않는다.
+
+목록 공통: `page`(0부터, 한 쪽 20건), `q`(검색어), `days`(1=오늘 · 7 · 30 · 90, 없으면 전체, 한국 날짜 기준). 응답은 `{ items, page, totalPages, totalCount, counts }`이고, `counts`(상태 칩의 건수)는 검색·기간만 적용하고 상태 필터는 적용하지 않는다.
+
+| 메서드·경로 | 요청 | 항목·응답 |
+| --- | --- | --- |
+| `GET /api/admin/logins` | `?result=SUCCESS\|FAIL&q=&days=&page=` | `historyId, loginAt, userName, maskedEmail, userRole, loginType, success, failureReason, maskedIp`. `counts`는 `all, success, fail` |
+| `GET /api/admin/orders` | `?status=PAID\|COOKING\|COMPLETED\|CLOSED&q=&days=&page=` | `orderId, orderNo, storeName, itemSummary, totalAmount, status, statusLabel, testOrder, orderedAt`. `counts`는 `all, paid, cooking, completed, closed`(취소·실패). `q`는 주문번호·가게 이름 |
+| `GET /api/admin/orders/{orderId}` | — | 메뉴·금액, 손님 이름, 연락처·배송지(**진행 중인 주문도 항상 가림**), 요청사항, 진행 기록 `progress[{type, title, detail, at}]` |
+| `GET /api/admin/stores` | `?status=OPEN\|CLOSED&q=&page=` | `storeId, storeName, categoryCodes, ownerUserId, ownerName, open, menuCount, createdAt`. `q`는 가게·사장님 이름. `counts`는 `all, open, closed` |
+| `GET /api/admin/stores/{storeId}` | — | 가게 정보, `menus[]`, `recentOrders[]`(최근 5건) |
+
+- `orderedAt`은 결제 시각, 없으면 주문 생성 시각이다.
+- 로그인 이력의 이메일·IP는 서버에서 가려서 내려준다. 가입하지 않은 이메일은 주소를 저장하지 않아 `null`이다. 운영자가 조회한 사실은 기록하지 않는다.

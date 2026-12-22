@@ -1,6 +1,8 @@
 package com.delivery.user.service;
 
+import com.delivery.user.entity.OwnerFilter;
 import com.delivery.user.entity.SocialProvider;
+import com.delivery.user.vo.OwnerMailTargetVo;
 import com.delivery.user.vo.OwnerContactVo;
 import com.delivery.user.vo.OwnerDetailVo;
 import com.delivery.user.vo.OwnerListResponseVo;
@@ -11,6 +13,9 @@ import com.delivery.user.vo.OwnerRegisterRequestVo;
 import com.delivery.user.vo.OwnerRegisterResponseVo;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 
 /**
@@ -54,6 +59,15 @@ public interface UserService {
 
     /** 이메일 검색용 HMAC-SHA256 해시. auth 도메인이 로그인 잠금 계산(D1)에 쓴다 — 직접 중복 구현하지 않는다. */
     String hashEmail(String email);
+
+    /** 회원의 이메일(평문). 없으면 빈 값. */
+    Optional<String> findEmail(Long userId);
+
+    /** 메일 캠페인 대상 사장님(정지 제외). */
+    List<OwnerMailTargetVo> findMailTargets(OwnerFilter filter);
+
+    /** 주어진 이메일 해시 가운데 정지 계정의 것. */
+    Set<String> findSuspendedEmailHashes(Collection<String> emailHashes);
 
     /** 로그인 성공 시각을 기록한다. 회원이 없으면 아무것도 하지 않는다. */
     void updateLastLoginAt(Long userId, OffsetDateTime at);

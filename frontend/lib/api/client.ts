@@ -26,6 +26,11 @@ export class ApiError extends Error {
     }
 }
 
+/** 화면에 보여줄 오류 문구. 서버가 준 문구가 없는 오류는 fallback을 쓴다. */
+export function messageOf(err: unknown, fallback: string): string {
+    return err instanceof ApiError ? err.message : fallback;
+}
+
 const CSRF_COOKIE = "XSRF-TOKEN";
 const CSRF_HEADER = "X-XSRF-TOKEN";
 const IDEMPOTENCY_HEADER = "Idempotency-Key";
@@ -208,6 +213,25 @@ export async function apiFetch<T>(
     init?: RequestInit,
     options?: { redirectOnUnauthorized?: boolean },
 ): Promise<T> {
+    return parse<T>(await request(path, init, options));
+}
+
+/** 파일 내려받기 API를 호출한다. 실패 응답(ApiResponse)이면 ApiError를 던진다. */
+export async function apiBlob(path: string): Promise<Blob> {
+    const response = await request(path);
+    if (!response.ok) {
+        await parse(response);
+        throw networkError();
+    }
+    return response.blob();
+}
+
+/** 요청을 보내고 CSRF 불일치·401은 한 번 다시 시도한 응답을 돌려준다. */
+async function request(
+    path: string,
+    init?: RequestInit,
+    options?: { redirectOnUnauthorized?: boolean },
+): Promise<Response> {
     const redirectOnUnauthorized = options?.redirectOnUnauthorized ?? true;
     init = withIdempotencyKey(init);
     let response = await send(path, init);
@@ -223,14 +247,14 @@ export async function apiFetch<T>(
         // 재발급이 실패해도 다른 탭이 먼저 재발급해 쿠키가 바뀌었을 수 있어 원래 요청을 한 번 더 보낸다 (쿠키는 탭끼리 공유)
         const retried = await send(path, init);
         if (refreshed || retried.status !== 401) {
-            return parse<T>(retried);
+            return retried;
         }
         if (redirectOnUnauthorized) {
             redirectToLogin();
         }
-        return parse<T>(retried);
+        return retried;
     }
-    return parse<T>(response);
+    return response;
 }
 
 /**

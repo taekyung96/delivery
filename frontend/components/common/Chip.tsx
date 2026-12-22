@@ -4,24 +4,47 @@ interface ChipProps {
     selected: boolean;
     onSelect: () => void;
     children: ReactNode;
+    /** pill: 목록 필터(기본), block: 대화상자 안 선택 칸(48px). */
+    shape?: "pill" | "block";
+    /** radio: 하나만 고르기(기본), checkbox: 여러 개 고르기. */
+    role?: "radio" | "checkbox";
+    disabled?: boolean;
 }
 
+const SHAPE_CLASS = {
+    pill: {
+        base: "h-10 rounded-full border px-4 text-label",
+        selected: "border-primary bg-primary text-text-on-primary",
+        idle: "border-border-default bg-white text-text-secondary",
+    },
+    block: {
+        base: "h-12 rounded-md border-2 px-2 text-body tabular-nums",
+        selected: "border-primary bg-primary-subtle text-primary",
+        idle: "border-border-strong bg-white text-text-button-secondary",
+    },
+};
+
 /**
- * 필터 칩 1개(디자인 시스템 컴포넌트). 여러 개를 `role="radiogroup"` 컨테이너 안에
- * `role="radio"`로 둔다(목록 상태 필터).
+ * 선택 칩 1개(디자인 시스템 컴포넌트). 하나만 고르면 `role="radiogroup"`,
+ * 여러 개를 고르면 `role="group"` 컨테이너 안에 둔다.
  */
-export function Chip({ selected, onSelect, children }: ChipProps) {
+export function Chip({
+    selected,
+    onSelect,
+    children,
+    shape = "pill",
+    role = "radio",
+    disabled,
+}: ChipProps) {
+    const classes = SHAPE_CLASS[shape];
     return (
         <button
             type="button"
-            role="radio"
+            role={role}
+            disabled={disabled}
             aria-checked={selected}
             onClick={onSelect}
-            className={`h-10 shrink-0 whitespace-nowrap rounded-full border px-4 text-label font-bold ${
-                selected
-                    ? "border-primary bg-primary text-text-on-primary"
-                    : "border-border-default bg-white text-text-secondary"
-            }`}
+            className={`shrink-0 whitespace-nowrap font-bold disabled:opacity-50 ${classes.base} ${selected ? classes.selected : classes.idle}`}
         >
             {children}
         </button>

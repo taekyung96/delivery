@@ -9,7 +9,7 @@ export default function OwnerLoginPage() {
             roleLabel="사장님"
             title="사장님 계정으로 로그인"
             expectedRole="OWNER"
-            successPath="/owner"
+            successPath="/owner/home"
             wrongRoleMessage="사장님 계정으로 로그인해 주세요"
             forgotPasswordHelp="운영자에게 비밀번호 재설정을 요청해 주세요"
         />

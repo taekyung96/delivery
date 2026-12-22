@@ -1,10 +1,12 @@
 package com.delivery.user.mapper;
 
 import com.delivery.user.vo.OwnerListRowVo;
+import com.delivery.user.vo.OwnerMailTargetRowVo;
 import com.delivery.user.vo.OwnerStatusCountsVo;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -26,4 +28,10 @@ public interface UserAdminMapper {
 
     /** 상태별 사장님 수 — 검색어(emailHash·nameLike)만 반영하고 status 필터는 없다 (D6). */
     OwnerStatusCountsVo countByStatus(@Param("emailHash") String emailHash, @Param("nameLike") String nameLike);
+
+    /** 정지되지 않은 사장님과 가게 이름. */
+    List<OwnerMailTargetRowVo> findMailTargets(@Param("filter") String filter);
+
+    /** 주어진 이메일 해시 가운데 정지 계정의 것. */
+    List<String> findSuspendedEmailHashes(@Param("hashes") Collection<String> hashes);
 }

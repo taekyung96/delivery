@@ -1,0 +1,35 @@
+package com.delivery.order.mapper;
+
+import com.delivery.order.vo.OrderAdminCountsVo;
+import com.delivery.order.vo.OrderHistoryCountsVo;
+import com.delivery.order.vo.OrderListRowVo;
+import com.delivery.order.vo.OrderSalesVo;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * 운영자 주문 목록과 사장님 지난 주문 조회. 조회 전용. 조건이 null이면 걸지 않는다.
+ */
+@Mapper
+public interface OrderMapper {
+
+    /** 최근 생성순. status는 PAID·COOKING·COMPLETED·CLOSED. */
+    List<OrderListRowVo> findOrders(@Param("status") String status, @Param("keywordLike") String keywordLike,
+            @Param("storeId") Long storeId, @Param("since") OffsetDateTime since, @Param("offset") long offset,
+            @Param("limit") int limit);
+
+    OrderAdminCountsVo countOrders(@Param("keywordLike") String keywordLike, @Param("since") OffsetDateTime since);
+
+    /** 가게의 끝난 주문, 최근 접수순. status는 COMPLETED·CLOSED. */
+    List<OrderListRowVo> findHistories(@Param("storeId") Long storeId, @Param("status") String status,
+            @Param("keywordLike") String keywordLike, @Param("since") OffsetDateTime since,
+            @Param("offset") long offset, @Param("limit") int limit);
+
+    OrderHistoryCountsVo countHistories(@Param("storeId") Long storeId, @Param("keywordLike") String keywordLike,
+            @Param("since") OffsetDateTime since);
+
+    OrderSalesVo sumSales(@Param("storeId") Long storeId, @Param("since") OffsetDateTime since);
+}

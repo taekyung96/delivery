@@ -15,12 +15,14 @@ export type ToastVariant = "success" | "error";
 export interface ToastAction {
     label: string;
     onClick: () => void;
+    /** 화면을 옮기는 동작이면 true — 저장하지 않은 내용이 있으면 먼저 확인한다(`useUnsavedGuard`). */
+    leaves?: boolean;
 }
 
 export interface ToastOptions {
     variant: ToastVariant;
     message: string;
-    /** 실패 토스트에서만 쓴다(예: "다시 시도"). */
+    /** 이어서 할 동작(예: "다시 시도", 새 주문 "보기"). */
     action?: ToastAction;
 }
 
@@ -205,6 +207,7 @@ export function Toast() {
                 {toast.action && (
                     <button
                         type="button"
+                        data-leave={toast.action.leaves ? "" : undefined}
                         onClick={() => {
                             dismiss();
                             toast.action?.onClick();

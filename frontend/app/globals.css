@@ -8,6 +8,8 @@
     --color-primary: #1f5fe0;
     --color-primary-subtle: #eaf1ff;
     --color-primary-surface: #f5f8ff;
+    /* 매출 달력에서 매출이 가장 많은 단계의 칸 바탕 */
+    --color-primary-muted: #d6e4ff;
     --color-text-primary: #191f28;
     --color-text-secondary: #4e5968;
     --color-text-tertiary: #6b7684;
@@ -28,6 +30,7 @@
     --color-warning-surface: #fff4e5;
     --color-warning-text: #8a4b00;
     --color-warning-strong-text: #5c3200;
+    --color-warning-border: #e8a33d;
     --color-overlay: rgb(25 31 40 / 0.48);
 
     /* 제3자 브랜드 색 (간편 로그인 버튼) */
@@ -123,5 +126,27 @@ body {
     to {
         opacity: 1;
         transform: translateY(0);
+    }
+}
+
+/* 새로 들어온 주문 카드 등장, 가장 최근 새 주문의 깜빡이는 점. motion-safe: 접두사와 함께 쓴다. */
+@keyframes card-in {
+    from {
+        opacity: 0;
+        transform: translateY(-16px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes dot-pulse {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.25;
     }
 }

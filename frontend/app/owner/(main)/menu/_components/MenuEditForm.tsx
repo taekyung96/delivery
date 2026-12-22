@@ -1,36 +1,30 @@
 "use client";
 
-import {
-    useOptimistic,
-    useState,
-    type ChangeEvent,
-    type FormEvent,
-} from "react";
+import { useState, type FormEvent } from "react";
 import { AmountField } from "@/components/common/AmountField";
+import {
+    PhotoHint,
+    PhotoPickButton,
+} from "@/components/common/PhotoPickButton";
 import { PictureFrame } from "@/components/common/PictureFrame";
-import { Spinner } from "@/components/common/Spinner";
+import { SelectField } from "@/components/common/SelectField";
 import { Switch } from "@/components/common/Switch";
 import { TextAreaField } from "@/components/common/TextAreaField";
 import { TextField } from "@/components/common/TextField";
-import { useAsyncAction } from "@/hooks/useAsyncAction";
-import { useOptimisticToggle } from "@/hooks/useOptimisticToggle";
-import { ApiError } from "@/lib/api/client";
-import { changeMenuSoldOut, uploadMenuImage } from "@/lib/api/menu";
-import type { MenuItem, MenuSaveRequest } from "@/types/menu";
+import { usePhotoUpload } from "@/hooks/usePhotoUpload";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
+import { uploadMenuImage } from "@/lib/api/menu";
+import type { MenuCategory, MenuItem, MenuSaveRequest } from "@/types/menu";
 
 /** 서버 검증과 같은 범위 (D7). 클라이언트에서 먼저 걸러 불필요한 요청을 줄인다. */
 const MENU_PRICE_MAX = 1_000_000;
-/** 서버의 FILE_TOO_LARGE 기준과 같다. */
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/** 가게당 대표 메뉴 수 — 서버 제한과 같다. */
+const SIGNATURE_MAX = 10;
 
 interface FieldErrors {
     menuName?: string;
     menuDescription?: string;
     menuPrice?: string;
-}
-
-function messageOf(err: unknown, fallback: string): string {
-    return err instanceof ApiError ? err.message : fallback;
 }
 
 /**
@@ -58,28 +52,40 @@ function validate(
 interface MenuEditFormProps {
     /** 저장 버튼이 이 폼 밖(부모)에 있을 때 form 속성으로 가리킬 id. */
     formId: string;
-    /** 수정 모드일 때 현재 값. 추가 모드면 null — 사진·품절 스위치는 이 값으로 활성화 여부를 정한다. */
+    /** 수정 모드일 때 현재 값. 추가 모드면 null — 품절·대표 스위치를 잠그고, 고른 사진은 저장할 때 함께 올린다. */
     menu: MenuItem | null;
+    categories: MenuCategory[];
     /** 저장 요청 처리 중 — 입력을 잠근다(부모의 useAsyncAction에서 받는다). */
     savePending: boolean;
-    /** 유효성 통과 후 저장 요청(추가·수정 공통). 실제 API 호출·오류 처리는 부모가 맡는다. */
-    onSubmit: (request: MenuSaveRequest) => void;
-    /** 사진 업로드·품절 전환이 성공하면 최신 메뉴 값을 부모(목록)에 알린다. */
-    onMenuChanged: (menu: MenuItem) => void;
+    /**
+     * 유효성 통과 후 저장 요청(추가·수정 공통). 실제 API 호출·오류 처리는 부모가 맡는다.
+     * photo는 추가 모드에서 미리 고른 사진이다.
+     */
+    onSubmit: (request: MenuSaveRequest, photo: File | null) => void;
+    /** 사진 업로드가 성공하면 최신 메뉴 값을 부모(목록)에 알린다. */
+    onImageChanged: (menu: MenuItem) => void;
+    onSoldOutChange: (menu: MenuItem, soldOut: boolean) => void;
+    onSignatureChange: (menu: MenuItem, signature: boolean) => void;
+    /** 가게의 지금 대표 메뉴 수. */
+    signatureCount: number;
 }
 
 /**
  * 메뉴 추가·수정 입력 폼 (D8). 태블릿·PC 오른쪽 패널, 모바일 추가·수정 화면이 이 컴포넌트
  * 하나를 그대로 쓴다. 저장·삭제 버튼은 화면마다 위치가 달라 이 컴포넌트 밖에 두고,
  * 저장 버튼은 `formId`로 이 폼을 가리켜 제출한다(HTML `form` 속성).
- * 사진 업로드·품절 전환은 저장 버튼과 무관하게 이 컴포넌트가 직접 즉시 반영한다 (D3·D4).
+ * 수정 모드의 사진 업로드·품절·대표 전환은 저장 버튼과 무관하게 즉시 반영한다 (D3·D4).
  */
 export function MenuEditForm({
     formId,
     menu,
+    categories,
     savePending,
     onSubmit,
-    onMenuChanged,
+    onImageChanged,
+    onSoldOutChange,
+    onSignatureChange,
+    signatureCount,
 }: MenuEditFormProps) {
     const [menuName, setMenuName] = useState(menu?.menuName ?? "");
     const [menuDescription, setMenuDescription] = useState(
@@ -89,15 +95,36 @@ export function MenuEditForm({
         menu?.menuPrice ?? null,
     );
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+    // undefined면 선택칸을 건드리지 않은 상태 — 목록에서 끌어 옮기면 선택칸도 따라 바뀐다
+    const [pickedCategoryId, setPickedCategoryId] = useState<
+        number | null | undefined
+    >(undefined);
+    const savedCategoryId = menu?.menuCategoryId ?? null;
+    // 고른 값이 저장됐거나 그 카테고리가 지워졌으면 다시 건드리지 않은 상태로 돌린다
+    if (
+        pickedCategoryId !== undefined &&
+        (pickedCategoryId === savedCategoryId ||
+            (pickedCategoryId !== null &&
+                !categories.some((c) => c.menuCategoryId === pickedCategoryId)))
+    ) {
+        setPickedCategoryId(undefined);
+    }
+    const categoryId =
+        pickedCategoryId === undefined ? savedCategoryId : pickedCategoryId;
 
-    const photoAction = useAsyncAction();
-    const toggle = useOptimisticToggle();
-    const [photoError, setPhotoError] = useState<string | null>(null);
-    // 품절 스위치는 누르는 즉시 바뀐 값을 보여준다(옵티미스틱, F5). 실패하면 menu가 그대로라 자동으로 되돌아간다
-    const [optimisticMenu, setOptimisticSoldOut] = useOptimistic(
-        menu,
-        (state, soldOut: boolean) => (state ? { ...state, soldOut } : state),
+    const photo = usePhotoUpload(
+        menu ? (file: File) => uploadMenuImage(menu.menuId, file) : null,
+        onImageChanged,
     );
+    useUnsavedGuard(
+        photo.file !== null ||
+            categoryId !== savedCategoryId ||
+            menuName.trim() !== (menu?.menuName ?? "") ||
+            menuDescription.trim() !== (menu?.menuDescription ?? "") ||
+            menuPrice !== (menu?.menuPrice ?? null),
+    );
+    const signatureFull =
+        menu !== null && !menu.signature && signatureCount >= SIGNATURE_MAX;
 
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -107,52 +134,19 @@ export function MenuEditForm({
             return;
         }
         const trimmedDescription = menuDescription.trim();
-        onSubmit({
-            menuName: menuName.trim(),
-            menuDescription: trimmedDescription || null,
-            menuPrice: menuPrice as number,
-        });
-    }
-
-    function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
-        const file = event.target.files?.[0];
-        // 같은 파일을 다시 골라도 onChange가 또 일어나도록 매번 비워 둔다
-        event.target.value = "";
-        if (!file || !menu) {
-            return;
-        }
-        if (file.size > MAX_IMAGE_BYTES) {
-            setPhotoError("5MB 이하 사진만 올릴 수 있어요");
-            return;
-        }
-        setPhotoError(null);
-        photoAction
-            .run(() => uploadMenuImage(menu.menuId, file))
-            .then((result) => {
-                if (result) {
-                    onMenuChanged(result);
-                }
-            })
-            .catch((err: unknown) =>
-                setPhotoError(messageOf(err, "사진을 올리지 못했어요")),
-            );
-    }
-
-    function handleSoldOutToggle(nextSoldOut: boolean) {
-        if (!menu) {
-            return;
-        }
-        const menuId = menu.menuId;
-        toggle(
-            menuId,
-            () => setOptimisticSoldOut(nextSoldOut),
-            async () =>
-                onMenuChanged(await changeMenuSoldOut(menuId, nextSoldOut)),
-            "품절 상태를 바꾸지 못했어요",
+        onSubmit(
+            {
+                menuName: menuName.trim(),
+                menuDescription: trimmedDescription || null,
+                menuPrice: menuPrice as number,
+                menuCategoryId: categoryId,
+            },
+            photo.file,
         );
     }
 
     const photoInputId = `${formId}-photo`;
+    const signatureHintId = `${formId}-signature-hint`;
 
     return (
         <form
@@ -163,41 +157,47 @@ export function MenuEditForm({
         >
             <div className="flex min-w-0 items-center gap-4">
                 <PictureFrame
-                    src={menu?.imageUrl}
+                    src={photo.previewUrl ?? menu?.imageUrl}
                     alt={menu ? `${menu.menuName} 사진` : "메뉴 사진"}
                     placeholderLabel="메뉴 사진"
                     shape="square"
                     className="size-24 shrink-0"
                 />
-                <div className="flex min-w-0 flex-col gap-2">
-                    <label
-                        htmlFor={photoInputId}
-                        aria-disabled={!menu || photoAction.pending}
-                        className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md bg-bg-muted px-4 text-label font-bold text-text-button-secondary aria-disabled:pointer-events-none aria-disabled:opacity-50"
-                    >
-                        {photoAction.pending && <Spinner size="sm" />}
-                        사진 바꾸기
-                    </label>
-                    <input
+                <div className="relative flex min-w-0 flex-col gap-2">
+                    <PhotoPickButton
                         id={photoInputId}
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="sr-only"
-                        disabled={!menu || photoAction.pending}
-                        onChange={handlePhotoChange}
+                        onPick={photo.pick}
+                        pending={photo.pending}
+                        disabled={savePending}
                     />
-                    <span className="text-caption text-text-tertiary">
-                        {menu
-                            ? "jpg · png · webp, 5MB 이하"
-                            : "먼저 저장한 뒤 사진을 올릴 수 있어요"}
-                    </span>
+                    <PhotoHint waiting={photo.file !== null} />
                 </div>
             </div>
-            {photoError && (
+            {photo.error && (
                 <p role="alert" className="text-caption text-danger-text">
-                    {photoError}
+                    {photo.error}
                 </p>
             )}
+            <SelectField
+                label="카테고리"
+                value={categoryId ?? ""}
+                onChange={(event) =>
+                    setPickedCategoryId(
+                        event.target.value ? Number(event.target.value) : null,
+                    )
+                }
+                disabled={savePending}
+            >
+                <option value="">분류 없음</option>
+                {categories.map((category) => (
+                    <option
+                        key={category.menuCategoryId}
+                        value={category.menuCategoryId}
+                    >
+                        {category.menuCategoryName}
+                    </option>
+                ))}
+            </SelectField>
             <TextField
                 label="메뉴 이름"
                 value={menuName}
@@ -223,14 +223,37 @@ export function MenuEditForm({
             />
             <div className="flex min-h-12 items-center justify-between gap-3">
                 <span className="text-body font-medium text-text-primary">
-                    품절 처리
+                    {menu?.soldOut ? "품절" : "판매 중"}
                 </span>
                 <Switch
-                    checked={optimisticMenu?.soldOut ?? false}
-                    onChange={handleSoldOutToggle}
-                    label="품절"
-                    tone="danger"
+                    checked={!menu?.soldOut}
+                    onChange={(selling) =>
+                        menu && onSoldOutChange(menu, !selling)
+                    }
+                    label="판매"
                     disabled={!menu}
+                />
+            </div>
+            <div className="flex min-h-12 items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-col">
+                    <span className="text-body font-medium text-text-primary">
+                        대표 메뉴
+                    </span>
+                    <span
+                        id={signatureHintId}
+                        className={`text-caption ${signatureFull ? "text-danger-text" : "text-text-tertiary"}`}
+                    >
+                        {signatureFull
+                            ? `${SIGNATURE_MAX}개까지 고를 수 있어요. 다른 메뉴를 먼저 꺼 주세요`
+                            : `손님 화면 맨 위에 모아 보여요 · ${signatureCount}/${SIGNATURE_MAX}`}
+                    </span>
+                </div>
+                <Switch
+                    checked={menu?.signature ?? false}
+                    onChange={(next) => menu && onSignatureChange(menu, next)}
+                    label="대표 메뉴"
+                    describedBy={signatureHintId}
+                    disabled={!menu || signatureFull}
                 />
             </div>
         </form>

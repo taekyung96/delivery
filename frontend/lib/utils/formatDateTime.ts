@@ -30,18 +30,72 @@ export function formatFullDateTime(isoDateTime: string): string {
     return `${formatFullDate(isoDateTime)} ${formatHourMinute(isoDateTime)}`;
 }
 
-/**
- * ISO 날짜·시각 문자열을 "MM-dd" 형태(연도 생략)로 바꾼다. 운영자 사장님 목록의 등록일 등에 쓴다.
- */
-export function formatShortDate(isoDateTime: string): string {
-    const date = new Date(isoDateTime);
-    return `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+/** 시각(ms)을 "오후 7:42" 형태로 바꾼다. 조리 완료 예상 시각에 쓴다. */
+export function formatKoreanTime(time: number): string {
+    return new Date(time).toLocaleTimeString("ko-KR", {
+        hour: "numeric",
+        minute: "2-digit",
+    });
 }
 
-/**
- * ISO 날짜·시각 문자열을 "MM-dd HH:mm" 형태(연도 생략)로 바꾼다. 운영자 사장님 목록의 마지막 로그인,
- * 상세의 최근 로그인 기록 등에 쓴다.
- */
-export function formatShortDateTime(isoDateTime: string): string {
-    return `${formatShortDate(isoDateTime)} ${formatHourMinute(isoDateTime)}`;
+/** 기준 시각까지 지난 분. 기기 시계가 서버보다 느려 음수가 되면 0으로 본다. */
+export function minutesBetween(isoDateTime: string, now: number): number {
+    return Math.max(
+        0,
+        Math.floor((now - new Date(isoDateTime).getTime()) / 60000),
+    );
+}
+
+/** ISO 날짜·시각 문자열을 "yyyy-MM-dd HH:mm:ss" 형태로 바꾼다. 로그인 이력에 쓴다. */
+export function formatFullDateTimeSeconds(isoDateTime: string): string {
+    return `${formatFullDateTime(isoDateTime)}:${pad2(new Date(isoDateTime).getSeconds())}`;
+}
+
+/* 아래 함수의 date는 서버가 주는 "yyyy-MM-dd" 달력 날짜다. 기기 시간대의 영향을 받지 않게 UTC로만 다룬다. */
+
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+/** 0(일)~6(토). */
+export function dayOfWeek(date: string): number {
+    return new Date(`${date}T00:00:00Z`).getUTCDay();
+}
+
+export function weekdayLabel(date: string): string {
+    return WEEKDAYS[dayOfWeek(date)];
+}
+
+/** "2026년 12월 19일 토요일" */
+export function formatKoreanDate(date: string): string {
+    const [year, month, day] = date.split("-").map(Number);
+    return `${year}년 ${month}월 ${day}일 ${weekdayLabel(date)}요일`;
+}
+
+export function addDays(date: string, days: number): string {
+    const time = new Date(`${date}T00:00:00Z`).getTime() + days * 86_400_000;
+    return new Date(time).toISOString().slice(0, 10);
+}
+
+/** "yyyy-MM" 달에 delta개월을 더한다. */
+export function addMonths(month: string, delta: number): string {
+    const [year, value] = month.split("-").map(Number);
+    return new Date(Date.UTC(year, value - 1 + delta, 1))
+        .toISOString()
+        .slice(0, 7);
+}
+
+export function lastDayOfMonth(month: string): string {
+    return addDays(`${addMonths(month, 1)}-01`, -1);
+}
+
+/** "yyyy-MM-dd" 형식의 실제로 있는 날짜인지 확인한다. */
+export function isDate(value: string): boolean {
+    const time = Date.parse(`${value}T00:00:00Z`);
+    return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value)
+        ? value.length === 10
+        : false;
+}
+
+/** from부터 to까지의 날 수(양 끝 포함). */
+export function dayCount(from: string, to: string): number {
+    return (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
 }

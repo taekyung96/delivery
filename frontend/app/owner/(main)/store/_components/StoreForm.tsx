@@ -1,13 +1,16 @@
 "use client";
 
-import { useState, type ChangeEvent, type ReactNode } from "react";
+import { StoreOpenStatus } from "@/components/common/StoreOpenStatus";
+import { useState, type ReactNode } from "react";
 import { AmountField } from "@/components/common/AmountField";
 import { Button } from "@/components/common/Button";
 import { NoticeBox } from "@/components/common/NoticeBox";
+import {
+    PhotoHint,
+    PhotoPickButton,
+} from "@/components/common/PhotoPickButton";
 import { PictureFrame } from "@/components/common/PictureFrame";
-import { SelectField } from "@/components/common/SelectField";
 import { PageLoading } from "@/components/common/PageLoading";
-import { Spinner } from "@/components/common/Spinner";
 import { Switch } from "@/components/common/Switch";
 import { TextField } from "@/components/common/TextField";
 import { useToast, useToastBottomOffset } from "@/components/common/Toast";
@@ -16,18 +19,23 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { useOwnerStore } from "@/components/layout/OwnerStoreProvider";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useCodes } from "@/hooks/useCodes";
-import { ApiError } from "@/lib/api/client";
+import {
+    PHOTO_FAILED_MESSAGE,
+    saveWithPhoto,
+    usePhotoUpload,
+} from "@/hooks/usePhotoUpload";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
+import { messageOf } from "@/lib/api/client";
 import { saveMyStore, uploadStoreImage } from "@/lib/api/store";
+import { StoreCategoryField } from "./StoreCategoryField";
 
 /** 서버 검증과 같은 범위 (D9). 클라이언트에서 먼저 걸러 불필요한 요청을 줄인다. */
 const MIN_ORDER_AMOUNT_MAX = 1_000_000;
 const DELIVERY_FEE_MAX = 100_000;
-/** 서버의 FILE_TOO_LARGE 기준과 같다. 업로드 전에 같은 문구로 먼저 막는다. */
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 interface FieldErrors {
     storeName?: string;
-    categoryCode?: string;
+    categoryCodes?: string;
     minOrderAmount?: string;
     deliveryFee?: string;
 }
@@ -38,7 +46,7 @@ interface FieldErrors {
  */
 function validate(
     storeName: string,
-    categoryCode: string,
+    categoryCodes: string[],
     minOrderAmount: number | null,
     deliveryFee: number | null,
 ): FieldErrors {
@@ -47,8 +55,8 @@ function validate(
     if (trimmedName.length < 1 || trimmedName.length > 50) {
         errors.storeName = "가게 이름은 1~50자로 입력해 주세요";
     }
-    if (!categoryCode) {
-        errors.categoryCode = "가게 분류를 선택해 주세요";
+    if (categoryCodes.length === 0) {
+        errors.categoryCodes = "가게 분류를 선택해 주세요";
     }
     if (
         minOrderAmount === null ||
@@ -65,11 +73,6 @@ function validate(
         errors.deliveryFee = "배달팁은 0~100,000원이에요";
     }
     return errors;
-}
-
-/** 서버가 내려준 ApiError 메시지를 그대로 보여주고, 아니면 공용 문구로 대신한다. */
-function messageOf(err: unknown, fallback: string): string {
-    return err instanceof ApiError ? err.message : fallback;
 }
 
 /** 카드 하나(제목 + 내용)의 공통 틀. 이 화면 안 4개 카드가 모양을 그대로 공유한다. */
@@ -93,7 +96,7 @@ function SectionCard({
 /**
  * 가게 관리 화면 본문. "/owner/store" 경로.
  * 영업 상태(즉시 반영)·기본 정보·대표 사진(즉시 업로드)·주문 조건을 다룬다 (D1·D3·D4).
- * 가게가 없으면(첫 방문) 빈 폼을 보여주고, 저장하면 그 값으로 가게가 만들어진다.
+ * 가게가 없으면(첫 방문) 빈 폼을 보여주고, 저장하면 그 값으로 가게가 만들어지며 미리 고른 사진도 함께 올라간다.
  */
 export function StoreForm() {
     const { codes, loading: codesLoading } = useCodes("STORE_CATEGORY");
@@ -106,18 +109,18 @@ export function StoreForm() {
         error: loadError,
         setStore,
         setOpen,
+        refresh,
     } = useOwnerStore();
 
     const [storeName, setStoreName] = useState("");
-    const [categoryCode, setCategoryCode] = useState("");
+    const [pickedCodes, setPickedCodes] = useState<string[]>([]);
     const [minOrderAmount, setMinOrderAmount] = useState<number | null>(null);
     const [deliveryFee, setDeliveryFee] = useState<number | null>(null);
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
     const saveAction = useAsyncAction();
 
-    const photoAction = useAsyncAction();
-    const [uploadError, setUploadError] = useState<string | null>(null);
+    const photo = usePhotoUpload(store ? uploadStoreImage : null, setStore);
 
     // 가게 정보를 불러오면(OwnerStoreProvider) 입력값을 채운다. storeId가 바뀔 때만 다시 채워
     // 영업 상태 전환 같은 다른 변경에는 입력 중인 값을 덮어쓰지 않는다
@@ -125,15 +128,30 @@ export function StoreForm() {
     if (!loading && store && store.storeId !== filledStoreId) {
         setFilledStoreId(store.storeId);
         setStoreName(store.storeName);
-        setCategoryCode(store.categoryCode);
+        setPickedCodes(store.categoryCodes);
         setMinOrderAmount(store.minOrderAmount);
         setDeliveryFee(store.deliveryFee);
     }
 
+    useUnsavedGuard(
+        photo.file !== null ||
+            storeName.trim() !== (store?.storeName ?? "") ||
+            [...pickedCodes].sort().join() !==
+                [...(store?.categoryCodes ?? [])].sort().join() ||
+            minOrderAmount !== (store?.minOrderAmount ?? null) ||
+            deliveryFee !== (store?.deliveryFee ?? null),
+    );
+
+    // 사용이 중지된 분류는 칩으로 보이지 않으므로 고른 목록에서 뺀다
+    const categoryCodes =
+        codes.length === 0
+            ? pickedCodes
+            : pickedCodes.filter((code) => codes.some((c) => c.code === code));
+
     async function handleSave() {
         const errors = validate(
             storeName,
-            categoryCode,
+            categoryCodes,
             minOrderAmount,
             deliveryFee,
         );
@@ -142,24 +160,35 @@ export function StoreForm() {
             return;
         }
         try {
-            const result = await saveAction.run(() =>
-                saveMyStore({
-                    storeName: storeName.trim(),
-                    categoryCode,
-                    minOrderAmount: minOrderAmount as number,
-                    deliveryFee: deliveryFee as number,
-                }),
+            const outcome = await saveAction.run(() =>
+                saveWithPhoto(
+                    () =>
+                        saveMyStore({
+                            storeName: storeName.trim(),
+                            categoryCodes,
+                            minOrderAmount: minOrderAmount as number,
+                            deliveryFee: deliveryFee as number,
+                        }),
+                    photo.file,
+                    (_, file) => uploadStoreImage(file),
+                ),
             );
-            if (!result) {
+            if (!outcome) {
                 return;
             }
+            const { saved: result, photoFailed } = outcome;
+            photo.clear();
             setStore(result);
             setFilledStoreId(result.storeId);
             setStoreName(result.storeName);
-            setCategoryCode(result.categoryCode);
+            setPickedCodes(result.categoryCodes);
             setMinOrderAmount(result.minOrderAmount);
             setDeliveryFee(result.deliveryFee);
-            showToast({ variant: "success", message: "저장했어요" });
+            showToast(
+                photoFailed
+                    ? { variant: "error", message: PHOTO_FAILED_MESSAGE }
+                    : { variant: "success", message: "저장했어요" },
+            );
         } catch (err) {
             showToast({
                 variant: "error",
@@ -167,30 +196,6 @@ export function StoreForm() {
                 action: { label: "다시 시도", onClick: handleSave },
             });
         }
-    }
-
-    function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
-        const file = event.target.files?.[0];
-        // 같은 파일을 다시 골라도 onChange가 또 일어나도록 매번 비워 둔다
-        event.target.value = "";
-        if (!file) {
-            return;
-        }
-        if (file.size > MAX_IMAGE_BYTES) {
-            setUploadError("5MB 이하 사진만 올릴 수 있어요");
-            return;
-        }
-        setUploadError(null);
-        photoAction
-            .run(() => uploadStoreImage(file))
-            .then((result) => {
-                if (result) {
-                    setStore(result);
-                }
-            })
-            .catch((err: unknown) =>
-                setUploadError(messageOf(err, "사진을 올리지 못했어요")),
-            );
     }
 
     if (loading) {
@@ -228,27 +233,32 @@ export function StoreForm() {
                             variant="warn"
                             title="가게 정보를 불러오지 못했어요"
                             description={loadError}
+                            action={
+                                <Button
+                                    variant="warning"
+                                    size="medium"
+                                    onClick={() => void refresh()}
+                                >
+                                    다시 시도
+                                </Button>
+                            }
                         />
                     )}
                     {!store && !loadError && (
                         <NoticeBox
                             variant="info"
                             title="가게 정보를 먼저 저장해 주세요"
-                            description="기본 정보를 저장하면 영업 상태를 켜고 사진을 올릴 수 있어요."
+                            description="기본 정보를 저장하면 영업 상태를 켤 수 있어요."
                         />
                     )}
                     <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:items-start md:gap-4">
                         <div className="flex flex-col gap-3 md:gap-4">
                             <SectionCard title="영업 상태">
                                 <div className="flex min-h-12 items-center justify-between gap-4">
-                                    <span
-                                        className={`flex items-center gap-2 text-heading font-bold ${store?.open ? "text-success" : "text-text-tertiary"}`}
-                                    >
-                                        <span
-                                            className={`size-2.5 rounded-full ${store?.open ? "bg-success" : "bg-text-tertiary"}`}
-                                        />
-                                        {store?.open ? "영업 중" : "준비 중"}
-                                    </span>
+                                    <StoreOpenStatus
+                                        open={store?.open ?? false}
+                                        size="lg"
+                                    />
                                     <Switch
                                         checked={store?.open ?? false}
                                         onChange={setOpen}
@@ -272,64 +282,39 @@ export function StoreForm() {
                                     error={fieldErrors.storeName}
                                     maxLength={50}
                                 />
-                                <SelectField
-                                    id="store-category"
-                                    label="가게 분류"
-                                    value={categoryCode}
-                                    onChange={(event) =>
-                                        setCategoryCode(event.target.value)
-                                    }
-                                    options={codes.map((item) => ({
-                                        value: item.code,
-                                        label: item.codeName,
-                                    }))}
-                                    placeholder={
-                                        codesLoading
-                                            ? "불러오는 중"
-                                            : "선택해 주세요"
-                                    }
-                                    error={fieldErrors.categoryCode}
+                                <StoreCategoryField
+                                    codes={codes}
+                                    loading={codesLoading}
+                                    value={categoryCodes}
+                                    onChange={setPickedCodes}
+                                    error={fieldErrors.categoryCodes}
                                 />
                             </SectionCard>
                         </div>
                         <div className="flex flex-col gap-3 md:gap-4">
                             <SectionCard title="대표 사진">
                                 <PictureFrame
-                                    src={store?.imageUrl}
+                                    src={photo.previewUrl ?? store?.imageUrl}
                                     alt="가게 대표 사진"
                                     placeholderLabel="가게 대표 사진"
                                 />
                                 <div className="flex items-center justify-between gap-3">
-                                    <span className="text-caption text-text-tertiary">
-                                        jpg · png · webp, 5MB 이하
-                                    </span>
-                                    <label
-                                        htmlFor="store-image-input"
-                                        aria-disabled={
-                                            !store || photoAction.pending
-                                        }
-                                        className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md bg-bg-muted px-4 text-label font-bold text-text-button-secondary aria-disabled:pointer-events-none aria-disabled:opacity-50"
-                                    >
-                                        {photoAction.pending && (
-                                            <Spinner size="sm" />
-                                        )}
-                                        사진 바꾸기
-                                    </label>
-                                    <input
-                                        id="store-image-input"
-                                        type="file"
-                                        accept="image/jpeg,image/png,image/webp"
-                                        className="sr-only"
-                                        disabled={!store || photoAction.pending}
-                                        onChange={handlePhotoChange}
-                                    />
+                                    <PhotoHint waiting={photo.file !== null} />
+                                    <div className="relative shrink-0">
+                                        <PhotoPickButton
+                                            id="store-image-input"
+                                            onPick={photo.pick}
+                                            pending={photo.pending}
+                                            disabled={saveAction.pending}
+                                        />
+                                    </div>
                                 </div>
-                                {uploadError && (
+                                {photo.error && (
                                     <p
                                         role="alert"
                                         className="text-caption text-danger-text"
                                     >
-                                        {uploadError}
+                                        {photo.error}
                                     </p>
                                 )}
                             </SectionCard>

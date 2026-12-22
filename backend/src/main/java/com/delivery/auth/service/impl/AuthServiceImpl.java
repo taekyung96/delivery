@@ -144,6 +144,8 @@ public class AuthServiceImpl implements AuthService {
         // 비밀번호가 맞을 때만 계정 상태를 본다 — 틀린 비밀번호는 정지 여부와 무관하게 일반 실패로 처리해
         // 계정이 정지됐다는 사실 자체를 숨긴다 (A1, 시안 O1-3)
         if (credential.get().userStatus() == UserStatus.SUSPENDED) {
+            loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL,
+                    UserLoginHistoryEntity.FAILURE_REASON_SUSPENDED, clientInfo, now);
             throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
         }
 
@@ -172,6 +174,8 @@ public class AuthServiceImpl implements AuthService {
                 .orElseGet(() -> registerSocialUser(info));
         // 정지된 손님은 로그인시키지 않는다 (A1) — 호출하는 쪽(OAuth2LoginSuccessHandler)이 실패 리다이렉트로 처리한다
         if (!userService.findAuthStatus(userId).map(UserAuthStatusVo::active).orElse(false)) {
+            loginHistoryService.recordFailure(userId, null, LoginType.valueOf(info.provider().name()),
+                    UserLoginHistoryEntity.FAILURE_REASON_SUSPENDED, clientInfo, now);
             throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
         }
         // 간편 로그인은 비밀번호가 없어 잠금 대상이 아니다 — 성공 이력과 마지막 로그인 일시만 남긴다 (D6)

@@ -10,17 +10,20 @@ import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useDesktopRedirect } from "@/hooks/useDesktopRedirect";
-import { ApiError } from "@/lib/api/client";
-import { createMenu, fetchMyMenus, updateMenu } from "@/lib/api/menu";
-import type { MenuItem, MenuSaveRequest } from "@/types/menu";
+import { useMenuSwitches } from "@/hooks/useMenuSwitches";
+import { PHOTO_FAILED_MESSAGE, saveWithPhoto } from "@/hooks/usePhotoUpload";
+import { ApiError, messageOf } from "@/lib/api/client";
+import {
+    createMenu,
+    fetchMenuBoard,
+    updateMenu,
+    uploadMenuImage,
+} from "@/lib/api/menu";
+import type { MenuCategory, MenuItem, MenuSaveRequest } from "@/types/menu";
 import { DeleteMenuDialog } from "./DeleteMenuDialog";
 import { MenuEditForm } from "./MenuEditForm";
 
 const FORM_ID = "owner-menu-mobile-form";
-
-function messageOf(err: unknown, fallback: string): string {
-    return err instanceof ApiError ? err.message : fallback;
-}
 
 interface MenuEditPageProps {
     mode: "add" | "edit";
@@ -44,20 +47,19 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
             : `/owner/menu?menuId=${menuId}`,
     );
 
-    const [menus, setMenus] = useState<MenuItem[] | null>(
-        mode === "add" ? [] : null,
-    );
+    const [menus, setMenus] = useState<MenuItem[] | null>(null);
+    const [categories, setCategories] = useState<MenuCategory[]>([]);
+    // 저장 때 카테고리가 지워졌으면 다시 불러온다
+    const [reloadToken, setReloadToken] = useState(0);
     const [loadError, setLoadError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (mode !== "edit") {
-            return;
-        }
         let active = true;
-        fetchMyMenus()
-            .then((result) => {
+        fetchMenuBoard()
+            .then(([nextMenus, nextCategories]) => {
                 if (active) {
-                    setMenus(result);
+                    setMenus(nextMenus);
+                    setCategories(nextCategories);
                 }
             })
             .catch((err: unknown) => {
@@ -70,29 +72,58 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
         return () => {
             active = false;
         };
-    }, [mode]);
+    }, [reloadToken]);
 
+    const switches = useMenuSwitches(menus ?? [], (update) =>
+        setMenus((prev) => prev && update(prev)),
+    );
     const menu =
         mode === "edit"
-            ? (menus?.find((m) => m.menuId === menuId) ?? null)
+            ? (switches.menus.find((m) => m.menuId === menuId) ?? null)
             : null;
 
     const saveAction = useAsyncAction();
     const [deleteOpen, setDeleteOpen] = useState(false);
+    // 이 화면은 떠나도 상태가 남는다(Activity). 추가를 마치면 key를 바꿔 다음 추가를 빈 폼으로 시작한다
+    const [formKey, setFormKey] = useState(0);
 
-    async function handleSubmit(request: MenuSaveRequest) {
+    async function handleSubmit(request: MenuSaveRequest, photo: File | null) {
         try {
-            const saved = await saveAction.run(() =>
-                mode === "add"
-                    ? createMenu(request)
-                    : updateMenu(menuId as number, request),
+            const outcome = await saveAction.run(() =>
+                saveWithPhoto(
+                    () =>
+                        mode === "add"
+                            ? createMenu(request)
+                            : updateMenu(menuId as number, request),
+                    photo,
+                    (menu, file) => uploadMenuImage(menu.menuId, file),
+                ),
             );
-            if (!saved) {
+            if (!outcome) {
                 return;
             }
-            showToast({ variant: "success", message: "메뉴를 저장했어요" });
-            router.push("/owner/menu");
+            const { saved, photoFailed } = outcome;
+            if (mode === "add") {
+                setFormKey((key) => key + 1);
+            }
+            showToast(
+                photoFailed
+                    ? { variant: "error", message: PHOTO_FAILED_MESSAGE }
+                    : { variant: "success", message: "메뉴를 저장했어요" },
+            );
+            // 사진만 실패하면 방금 저장한 메뉴의 수정 화면에서 다시 고르게 한다
+            if (photoFailed) {
+                router.replace(`/owner/menu/${saved.menuId}`);
+            } else {
+                router.push("/owner/menu");
+            }
         } catch (err) {
+            if (
+                err instanceof ApiError &&
+                err.code === "MENU_CATEGORY_NOT_FOUND"
+            ) {
+                setReloadToken((token) => token + 1);
+            }
             showToast({
                 variant: "error",
                 message: messageOf(err, "저장하지 못했어요"),
@@ -155,18 +186,17 @@ export function MenuEditPage({ mode, menuId }: MenuEditPageProps) {
                     />
                 )}
                 <MenuEditForm
+                    key={formKey}
                     formId={FORM_ID}
                     menu={menu}
+                    categories={categories}
                     savePending={saveAction.pending}
                     onSubmit={handleSubmit}
-                    onMenuChanged={(updated) =>
-                        setMenus((prev) =>
-                            prev
-                                ? prev.map((m) =>
-                                      m.menuId === updated.menuId ? updated : m,
-                                  )
-                                : prev,
-                        )
+                    onImageChanged={switches.changeImage}
+                    onSoldOutChange={switches.changeSoldOut}
+                    onSignatureChange={switches.changeSignature}
+                    signatureCount={
+                        switches.menus.filter((m) => m.signature).length
                     }
                 />
             </PageBody>

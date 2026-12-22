@@ -1,5 +1,6 @@
 "use client";
 
+import { StoreOpenStatus } from "@/components/common/StoreOpenStatus";
 import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { Switch } from "@/components/common/Switch";
@@ -11,10 +12,8 @@ interface OwnerStatusQuickChangeProps {
 }
 
 /**
- * 사이드바·모바일 서랍 카드의 "변경"을 눌렀을 때 뜨는 영업 상태 빠른 변경(O4).
- * 태블릿·PC(768px 이상)는 카드 옆에 뜨는 작은 팝오버, 그 미만은 화면 아래 바텀시트로
- * 같은 내용(상태 본문)을 보여준다 — 한 컴포넌트가 Tailwind 반응형 클래스로만 모양을 바꾼다.
- * 열리면 포커스를 안으로 옮기고 닫히면 "변경" 버튼으로 돌려준다. Esc·바깥 클릭으로 닫힌다.
+ * 모바일 주문 접수 화면의 위쪽 바에서 영업 상태를 눌렀을 때 뜨는 바텀시트(O4).
+ * 열리면 포커스를 안으로 옮기고 닫히면 누른 버튼으로 돌려준다. Esc·바깥 클릭으로 닫힌다.
  */
 export function OwnerStatusQuickChange({
     open,
@@ -62,13 +61,13 @@ export function OwnerStatusQuickChange({
 
     return (
         <div className="fixed inset-0 z-50">
-            {/* 바깥 클릭으로 닫기 — 모바일은 어둡게, 태블릿·PC는 투명한 채로 클릭만 받는다 */}
+            {/* 바깥 클릭으로 닫기 */}
             <button
                 type="button"
                 aria-label="닫기 배경"
                 onClick={onClose}
                 tabIndex={-1}
-                className="fixed inset-0 bg-overlay md:bg-transparent"
+                className="fixed inset-0 bg-overlay"
             />
             <div
                 ref={panelRef}
@@ -76,25 +75,18 @@ export function OwnerStatusQuickChange({
                 aria-modal="true"
                 aria-labelledby={titleId}
                 tabIndex={-1}
-                className="fixed inset-x-0 bottom-0 flex max-h-[90vh] flex-col gap-4 overflow-y-auto rounded-t-3xl bg-white p-6 md:inset-x-auto md:bottom-5 md:left-53 md:w-80 md:max-h-none md:rounded-2xl md:border md:border-border-default md:p-5 md:shadow-lg lg:left-63 xl:left-73"
+                className="fixed inset-x-0 bottom-0 flex max-h-[90vh] flex-col gap-4 overflow-y-auto rounded-t-3xl bg-white p-6"
             >
                 {/* 모바일 바텀시트 손잡이 */}
-                <div className="mx-auto -mt-2 h-1 w-10 shrink-0 rounded-full bg-border-strong md:hidden" />
+                <div className="mx-auto -mt-2 h-1 w-10 shrink-0 rounded-full bg-border-strong" />
                 <h2
                     id={titleId}
-                    className="text-title-3 font-bold text-text-primary md:text-subheading"
+                    className="text-title-3 font-bold text-text-primary"
                 >
                     영업 상태
                 </h2>
                 <div className="flex min-h-12 items-center justify-between gap-4">
-                    <span
-                        className={`flex items-center gap-2 text-heading font-bold ${store.open ? "text-success" : "text-text-secondary"}`}
-                    >
-                        <span
-                            className={`size-2.5 rounded-full ${store.open ? "bg-success" : "bg-text-tertiary"}`}
-                        />
-                        {store.open ? "영업 중" : "준비 중"}
-                    </span>
+                    <StoreOpenStatus open={store.open} size="lg" />
                     <Switch
                         checked={store.open}
                         onChange={setOpen}

@@ -12,10 +12,10 @@
 | 구분   | 기능                                                                          |
 | ------ | ----------------------------------------------------------------------------- |
 | 손님   | 가게·메뉴 조회, 장바구니, 주문, 결제                                          |
-| 사장님 | 주문 수락·거절, 조리 상태 변경, 가게 관리(영업 켜기·끄기, 대표 사진), 메뉴 관리(등록·수정·사진·품절) |
+| 사장님 | 주문 수락·거절, 조리 상태 변경, 가게 관리(영업 켜기·끄기, 대표 사진), 메뉴 관리(등록·수정·사진·품절), 홈·매출 현황·정산 금액 조회(ADR 0029) |
 | 운영자 | 1차: `ADMIN` 역할과 `/api/admin/**` 권한 검사만 준비                          |
 | 운영자 | 2차: 전체 주문·결제 조회, 환불 실패 목록과 재시도                             |
-| 제외   | 라이더 배차, 지도, 쿠폰, 리뷰, 정산, 가게 승인·정지, 회원 관리, 통계 대시보드 |
+| 제외   | 라이더 배차, 지도, 쿠폰, 리뷰, 실제 정산 지급, 가게 승인·정지, 회원 관리, 운영자 통계 |
 
 ### 화면과 API 구분
 
@@ -119,7 +119,8 @@ resources/mapper/{도메인}/{도메인}Mapper.xml   # 예: mapper/order/OrderMa
 | member         | id, email_enc(null 허용), email_hash(unique, null 허용), password(사장님·운영자만, BCrypt), nickname, role(CUSTOMER/OWNER/ADMIN)             |
 | social_account | id, member_id, provider(KAKAO/NAVER/GOOGLE), provider_user_id — (provider, provider_user_id) unique       |
 | refresh_token  | id, member_id, token_hash(unique), expires_at, is_revoked                                                 |
-| store          | id, owner_id, name, category_code, min_order_amount, delivery_fee, is_open, image_file_group_id, use_yn                                                  |
+| store          | id, owner_id, name, min_order_amount, delivery_fee, is_open, image_file_group_id, use_yn                                                  |
+| store_category | store_id + category_code(PK) — 가게당 1~3개 (ADR 0024) |
 | menu           | id, store_id, name, price, is_sold_out, image_file_group_id, use_yn                                                      |
 | customer_order | id, order_no(unique), member_id, store_id, menu_amount, delivery_fee, total_amount, status, cancel_reason_code, cancel_reason_detail, canceled_by(CUSTOMER/OWNER/SYSTEM), canceled_at, receiver_phone_enc, delivery_address_enc, delivery_address_detail_enc, request_memo |
 | order_item     | id, order_id, menu_id, menu_name, unit_price, quantity                                                    |
@@ -147,7 +148,7 @@ resources/mapper/{도메인}/{도메인}Mapper.xml   # 예: mapper/order/OrderMa
     | ---------------- | ------------------------- | ----------------------------------- |
     | `CANCEL_REASON`  | 손님 취소 사유            | `customer_order.cancel_reason_code` |
     | `REJECT_REASON`  | 가게 거절 사유            | `customer_order.cancel_reason_code` |
-    | `STORE_CATEGORY` | 가게 분류 (한식, 치킨 등) | `store.category_code`               |
+    | `STORE_CATEGORY` | 가게 분류 (한식, 치킨 등) | `store_category.category_code`             |
 
 - 초기 코드 값 (`sort_order` 순):
 
@@ -178,7 +179,7 @@ resources/mapper/{도메인}/{도메인}Mapper.xml   # 예: mapper/order/OrderMa
 ## 6. 주문 상태
 
 ```
-PAYMENT_PENDING → PAID → ACCEPTED → COOKING → COMPLETED
+PAYMENT_PENDING → PAID → COOKING(수락) → COMPLETED
        │            │
        ▼            ▼
     FAILED       CANCELED (거절·취소 시 환불)

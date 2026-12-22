@@ -46,12 +46,34 @@ class SchemaMigrationTest {
                 "tb_user", "tb_social_account", "tb_refresh_token",
                 "tb_user_login_history", "tb_password_setup_token", "tb_user_password_history",
                 "tb_mail_template", "tb_mail_send_history",
+                "tb_mail_template_variable", "tb_mail_campaign", "tb_mail_campaign_recipient",
                 "tb_code_group", "tb_code",
-                "tb_store", "tb_menu", "tb_idempotency_key",
+                "tb_store", "tb_menu", "tb_menu_category", "tb_idempotency_key",
                 "tb_order", "tb_order_item", "tb_payment",
-                "tb_shedlock");
+                "tb_shedlock", "tb_store_category");
         // 라이브러리 소유 flyway_schema_history를 뺀 앱 테이블은 전부 tb_ 접두어를 쓴다 (N1)
         assertThat(tables).allMatch(name -> name.startsWith("tb_"));
+    }
+
+    /** 메일 템플릿 낙관적 락·테스트 발송 구분·기간 조회 인덱스 (V12). */
+    @Test
+    void mailTables_haveVersionTestFlagAndSentAtIndex() {
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT table_name || '.' || column_name FROM information_schema.columns
+                WHERE (table_name, column_name) IN (('tb_mail_template', 'version'), ('tb_mail_send_history', 'test_yn'))
+                """, String.class)).hasSize(2);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM pg_indexes WHERE indexname = 'idx_tb_mail_send_history_sent_at'", Long.class))
+                .isEqualTo(1);
+    }
+
+    /** 로그인 이력·주문 기간 조회 인덱스 (V14). */
+    @Test
+    void periodQueries_haveIndexes() {
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT count(*) FROM pg_indexes WHERE indexname IN ('idx_tb_user_login_history_created_at',
+                    'idx_tb_order_created_at', 'idx_tb_order_store_id_paid_at')
+                """, Long.class)).isEqualTo(3);
     }
 
     @Test
@@ -112,8 +134,8 @@ class SchemaMigrationTest {
         Long customerId = jdbcTemplate.queryForObject(
                 "INSERT INTO tb_user (user_name, user_role) VALUES ('손님', 'CUSTOMER') RETURNING user_id", Long.class);
         Long storeId = jdbcTemplate.queryForObject("""
-                INSERT INTO tb_store (owner_user_id, store_name, category_code, min_order_amount, delivery_fee)
-                VALUES (?, '테스트 가게', 'KOREAN', 10000, 3000) RETURNING store_id
+                INSERT INTO tb_store (owner_user_id, store_name, min_order_amount, delivery_fee)
+                VALUES (?, '테스트 가게', 10000, 3000) RETURNING store_id
                 """, Long.class, ownerId);
 
         assertThatThrownBy(() -> jdbcTemplate.update("""
@@ -137,7 +159,7 @@ class SchemaMigrationTest {
                 .hasMessageContaining("tb_code_use_yn_ck");
     }
 
-    /** open_yn·sold_out_yn·revoked_yn은 boolean이 아니라 char(1) Y/N으로 바뀌어야 한다 (N6). */
+    /** open_yn·sold_out_yn·signature_yn·revoked_yn은 boolean이 아니라 char(1) Y/N으로 바뀌어야 한다 (N6). */
     @Test
     void booleanColumns_convertedToYnChar1() {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList("""
@@ -148,12 +170,12 @@ class SchemaMigrationTest {
                 WHERE n.nspname = 'public' AND a.attnum > 0 AND NOT a.attisdropped
                   AND (
                     (c.relname = 'tb_store' AND a.attname = 'open_yn') OR
-                    (c.relname = 'tb_menu' AND a.attname = 'sold_out_yn') OR
+                    (c.relname = 'tb_menu' AND a.attname IN ('sold_out_yn', 'signature_yn')) OR
                     (c.relname = 'tb_refresh_token' AND a.attname = 'revoked_yn')
                   )
                 """);
 
-        assertThat(rows).hasSize(3);
+        assertThat(rows).hasSize(4);
         assertThat(rows).allMatch(row -> "character(1)".equals(row.get("type")));
     }
 
@@ -165,8 +187,8 @@ class SchemaMigrationTest {
                 "INSERT INTO tb_user (user_name, user_role) VALUES ('사장님', 'OWNER') RETURNING user_id", Long.class);
 
         assertThatThrownBy(() -> jdbcTemplate.update("""
-                INSERT INTO tb_store (owner_user_id, store_name, category_code, open_yn)
-                VALUES (?, '테스트 가게', 'KOREAN', 'X')
+                INSERT INTO tb_store (owner_user_id, store_name, open_yn)
+                VALUES (?, '테스트 가게', 'X')
                 """, ownerId))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("tb_store_open_yn_ck");
@@ -215,13 +237,13 @@ class SchemaMigrationTest {
         Long ownerId = jdbcTemplate.queryForObject(
                 "INSERT INTO tb_user (user_name, user_role) VALUES ('사장님', 'OWNER') RETURNING user_id", Long.class);
         jdbcTemplate.update("""
-                INSERT INTO tb_store (owner_user_id, store_name, category_code)
-                VALUES (?, '1번 가게', 'KOREAN')
+                INSERT INTO tb_store (owner_user_id, store_name)
+                VALUES (?, '1번 가게')
                 """, ownerId);
 
         assertThatThrownBy(() -> jdbcTemplate.update("""
-                INSERT INTO tb_store (owner_user_id, store_name, category_code)
-                VALUES (?, '2번 가게', 'CHICKEN')
+                INSERT INTO tb_store (owner_user_id, store_name)
+                VALUES (?, '2번 가게')
                 """, ownerId))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("tb_store_owner_user_id_uk");

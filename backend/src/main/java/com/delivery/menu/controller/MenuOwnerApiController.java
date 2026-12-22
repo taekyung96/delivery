@@ -5,7 +5,9 @@ import com.delivery.global.idempotency.Idempotent;
 import com.delivery.global.response.ApiResponse;
 import com.delivery.menu.service.MenuService;
 import com.delivery.menu.vo.MenuItemResponseVo;
+import com.delivery.menu.vo.MenuOrderRequestVo;
 import com.delivery.menu.vo.MenuSaveRequestVo;
+import com.delivery.menu.vo.MenuSignatureRequestVo;
 import com.delivery.menu.vo.MenuSoldOutRequestVo;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -46,6 +48,12 @@ public class MenuOwnerApiController {
         return ApiResponse.success(menuService.createMenu(owner.userId(), request));
     }
 
+    @PutMapping("/order")
+    public ApiResponse<List<MenuItemResponseVo>> reorderMenus(@AuthenticationPrincipal AuthUser owner,
+                                                                @Valid @RequestBody MenuOrderRequestVo request) {
+        return ApiResponse.success(menuService.reorderMenus(owner.userId(), request));
+    }
+
     @PutMapping("/{menuId}")
     public ApiResponse<MenuItemResponseVo> updateMenu(@AuthenticationPrincipal AuthUser owner,
                                                         @PathVariable Long menuId,
@@ -58,6 +66,13 @@ public class MenuOwnerApiController {
                                                            @PathVariable Long menuId,
                                                            @Valid @RequestBody MenuSoldOutRequestVo request) {
         return ApiResponse.success(menuService.changeSoldOut(owner.userId(), menuId, request.soldOut()));
+    }
+
+    @PatchMapping("/{menuId}/signature")
+    public ApiResponse<MenuItemResponseVo> changeSignature(@AuthenticationPrincipal AuthUser owner,
+                                                             @PathVariable Long menuId,
+                                                             @Valid @RequestBody MenuSignatureRequestVo request) {
+        return ApiResponse.success(menuService.changeSignature(owner.userId(), menuId, request.signature()));
     }
 
     @PutMapping("/{menuId}/image")

@@ -8,12 +8,12 @@
 | --- | --- | --- | --- |
 | `GET /api/codes/{groupCode}` | 모두 | — | `[{ code, codeName }]` — 사용 중인 코드만, 정렬 순서대로 |
 | `GET /api/owner/store` | `OWNER` | — | `StoreDetail` 또는 `null`(아직 가게 없음) |
-| `PUT /api/owner/store` | `OWNER` | `{ storeName, categoryCode, minOrderAmount, deliveryFee }` | `StoreDetail` — 없으면 생성, 있으면 수정 |
+| `PUT /api/owner/store` | `OWNER` | `{ storeName, categoryCodes, minOrderAmount, deliveryFee }` | `StoreDetail` — 없으면 생성, 있으면 수정 |
 | `PATCH /api/owner/store/open` | `OWNER` | `{ open }` | `StoreDetail` |
 | `PUT /api/owner/store/image` | `OWNER` | multipart `file` | `StoreDetail` |
 | `GET /api/files/{attachFileId}` | 모두 | — | 이미지 바이트 (`Cache-Control: public, max-age=31536000, immutable`) |
 
-- `StoreDetail` = `{ storeId, storeName, categoryCode, minOrderAmount, deliveryFee, open, imageUrl }`. `imageUrl`은 `/api/files/{id}` 또는 `null`.
+- `StoreDetail` = `{ storeId, storeName, categoryCodes, minOrderAmount, deliveryFee, open, imageUrl }`. `imageUrl`은 `/api/files/{id}` 또는 `null`. `categoryCodes`는 문자열 배열이고, 화면 표시 순서는 코드 목록 API 순서를 따른다.
 - 가게는 로그인한 사장님 기준으로만 찾는다(경로에 storeId 없음). 사장님 1명당 가게 1개(`tb_store.owner_user_id` UK, V7).
 - 영업 상태와 사진은 저장 버튼과 별개로 즉시 반영된다.
 
@@ -22,7 +22,7 @@
 | 항목 | 규칙 | 실패 |
 | --- | --- | --- |
 | 가게 이름 | 앞뒤 공백 제거 후 1~50자 | `INVALID_INPUT` |
-| 가게 분류 | `STORE_CATEGORY`의 사용 중인 코드 | `INVALID_INPUT` |
+| 가게 분류 | 1~3개, 모두 `STORE_CATEGORY`의 사용 중인 코드 (ADR 0024) | `INVALID_INPUT` |
 | 최소 주문 금액 | 0 ~ 1,000,000원 | `INVALID_INPUT` |
 | 배달팁 | 0 ~ 100,000원 | `INVALID_INPUT` |
 | 가게 없이 영업 상태·사진 변경 | — | `STORE_NOT_FOUND` (404) |
@@ -42,13 +42,24 @@
 
 | 메서드·경로 | 요청 | 응답 `data` |
 | --- | --- | --- |
-| `GET /api/owner/menus` | — | `[MenuItem]` — 삭제 제외, 등록순 |
-| `POST /api/owner/menus` | `{ menuName, menuDescription, menuPrice }` + `Idempotency-Key` 헤더(ADR 0021) | `MenuItem` |
+| `GET /api/owner/menus` | — | `[MenuItem]` — 삭제 제외, 화면 순서(카테고리 순 → 분류 없음 → 메뉴 순) |
+| `POST /api/owner/menus` | `{ menuName, menuDescription, menuPrice, menuCategoryId }` + `Idempotency-Key` 헤더(ADR 0021) | `MenuItem` |
 | `PUT /api/owner/menus/{menuId}` | 위와 같음 | `MenuItem` |
 | `PATCH /api/owner/menus/{menuId}/sold-out` | `{ soldOut }` | `MenuItem` |
+| `PATCH /api/owner/menus/{menuId}/signature` | `{ signature }` | `MenuItem` — 대표 메뉴 표시 |
 | `PUT /api/owner/menus/{menuId}/image` | multipart `file` (가게 사진과 같은 규칙) | `MenuItem` |
 | `DELETE /api/owner/menus/{menuId}` | — | `null` — 숨김 처리(`use_yn = 'N'`), 주문 내역은 남는다 |
+| `PUT /api/owner/menus/order` | `{ groups: [{ menuCategoryId \| null, menuIds }] }` 메뉴 전체 | `[MenuItem]` |
+| `GET /api/owner/menu-categories` | — | `[{ menuCategoryId, menuCategoryName }]` — 화면 순서 |
+| `POST /api/owner/menu-categories` | `{ menuCategoryName }` + `Idempotency-Key` | 만든 카테고리(맨 뒤) |
+| `PUT /api/owner/menu-categories/{menuCategoryId}` | `{ menuCategoryName }` | 바뀐 카테고리 |
+| `DELETE /api/owner/menu-categories/{menuCategoryId}` | — | `null` — 메뉴는 남고 "분류 없음"의 맨 뒤로 |
+| `PUT /api/owner/menu-categories/order` | `{ menuCategoryIds }` 카테고리 전체 | 카테고리 목록 |
 
-- `MenuItem` = `{ menuId, menuName, menuDescription, menuPrice, soldOut, imageUrl }`.
+- `MenuItem` = `{ menuId, menuName, menuDescription, menuPrice, soldOut, signature, imageUrl, menuCategoryId }`. `menuCategoryId`는 선택이며 없으면 "분류 없음"이다.
+- 대표 메뉴는 가게당 10개까지(삭제된 메뉴는 세지 않고 품절 메뉴는 센다). 10개일 때 새로 켜면 409 `MENU_SIGNATURE_LIMIT`, 이미 켜진 메뉴를 다시 켜는 요청은 성공한다(ADR 0028). 추가·수정 요청에는 `signature`가 없고, 품절·카테고리 이동·순서 저장은 대표 여부를 바꾸지 않는다.
+- 새 메뉴와 카테고리를 바꾼 메뉴는 그 카테고리의 맨 뒤로 간다. 카테고리가 그대로면 순서도 그대로다.
+- 카테고리 이름은 앞뒤 공백 제거 후 1~20자, 가게 안 중복 불가(409 `MENU_CATEGORY_DUPLICATED`), 가게당 20개까지(400). 남의·없는 카테고리는 404 `MENU_CATEGORY_NOT_FOUND`.
+- 순서 저장은 전체 배치를 받는다. 지금 메뉴(카테고리) 집합과 다르면(누락·추가·중복·남의 것, 같은 묶음 두 번, 지워진 카테고리) 아무것도 바꾸지 않고 409 `MENU_LIST_CHANGED`. 메뉴가 없는 카테고리는 `groups`에서 빠져도 된다.
 - 검증: 이름 1~50자, 설명 0~100자(비면 `null`), 가격 0 ~ 1,000,000원. 가게가 없으면 `STORE_NOT_FOUND`, 남의 메뉴·삭제된 메뉴는 `MENU_NOT_FOUND`(404 — 있는지 드러내지 않는다).
 - 메뉴 추가는 멱등 키가 필수다. 같은 키로 다시 오면 처음 응답을 그대로 돌려주고 새로 만들지 않는다. 키가 없으면 `IDEMPOTENCY_KEY_REQUIRED`(400), 처리 중이면 `REQUEST_IN_PROGRESS`(409).

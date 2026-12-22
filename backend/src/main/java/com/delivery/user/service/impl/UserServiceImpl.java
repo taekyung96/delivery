@@ -1,5 +1,10 @@
 package com.delivery.user.service.impl;
 
+import java.util.Set;
+import java.util.Collection;
+import com.delivery.global.response.PageResponseVo;
+import com.delivery.user.vo.OwnerMailTargetVo;
+import com.delivery.user.entity.OwnerFilter;
 import com.delivery.global.crypto.CryptoProperties;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
@@ -7,6 +12,7 @@ import com.delivery.global.util.CryptoUtils;
 import com.delivery.global.util.EmailUtils;
 import com.delivery.global.util.MaskingUtils;
 import com.delivery.global.util.PasswordPolicy;
+import com.delivery.global.util.SqlUtils;
 import com.delivery.user.entity.UserEntity;
 import com.delivery.user.entity.UserPasswordHistoryEntity;
 import com.delivery.user.entity.UserRole;
@@ -211,6 +217,27 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<String> findEmail(Long userId) {
+        return userRepository.findById(userId).map(UserEntity::getUserEmail);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OwnerMailTargetVo> findMailTargets(OwnerFilter filter) {
+        return userAdminMapper.findMailTargets(filter.name()).stream()
+                .map(row -> new OwnerMailTargetVo(row.userId(), row.userName(),
+                        CryptoUtils.decrypt(row.userEmailEnc(), cryptoProperties.encryptSecretKey()), row.storeName()))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<String> findSuspendedEmailHashes(Collection<String> emailHashes) {
+        return emailHashes.isEmpty() ? Set.of() : Set.copyOf(userAdminMapper.findSuspendedEmailHashes(emailHashes));
+    }
+
+    @Override
     @Transactional
     public void updateLastLoginAt(Long userId, OffsetDateTime at) {
         userRepository.findById(userId).ifPresent(user -> user.recordLogin(at));
@@ -278,7 +305,7 @@ public class UserServiceImpl implements UserService {
             if (trimmedQ.contains("@")) {
                 emailHash = hashEmail(trimmedQ);
             } else {
-                nameLike = "%" + escapeLike(trimmedQ) + "%";
+                nameLike = SqlUtils.containsPattern(trimmedQ);
             }
         }
         OwnerStatusCountsVo counts = userAdminMapper.countByStatus(emailHash, nameLike);
@@ -288,7 +315,7 @@ public class UserServiceImpl implements UserService {
                 parsedStatus == null ? null : parsedStatus.name(), emailHash, nameLike,
                 safePage * OWNER_PAGE_SIZE, OWNER_PAGE_SIZE);
         List<OwnerListItemResponseVo> items = rows.stream().map(this::toListItem).toList();
-        int totalPages = (int) ((totalCount + OWNER_PAGE_SIZE - 1) / OWNER_PAGE_SIZE);
+        int totalPages = PageResponseVo.totalPages(totalCount, OWNER_PAGE_SIZE);
         return new OwnerListResponseVo(items, safePage, totalPages, totalCount, counts);
     }
 
@@ -319,11 +346,6 @@ public class UserServiceImpl implements UserService {
         OwnerStatus ownerStatus = OwnerStatus.of(row.userStatus(), row.hasPassword());
         return new OwnerListItemResponseVo(row.userId(), row.userName(), MaskingUtils.maskEmail(email),
                 row.storeName(), ownerStatus, row.lastLoginAt(), row.createdAt());
-    }
-
-    /** ILIKE 패턴에 쓰일 '%'·'_'를 이스케이프한다 — 검색어에 그대로 들어와도 와일드카드로 해석되지 않게 한다. */
-    private static String escapeLike(String value) {
-        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     @Override

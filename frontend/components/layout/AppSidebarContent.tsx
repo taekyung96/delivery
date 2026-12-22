@@ -1,6 +1,9 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { Logo, type LogoSize } from "@/components/common/Logo";
+import { Fragment, useContext, type ReactNode } from "react";
+import { CountPill } from "@/components/common/CountPill";
+import { Logo } from "@/components/common/Logo";
+import { RailTooltip } from "@/components/common/RailTooltip";
+import { SidebarCollapsedContext } from "@/hooks/useSidebarCollapse";
 import {
     isMenuActive,
     type AppMenuIcon,
@@ -12,18 +15,33 @@ const MENU_ICON_PATHS: Record<AppMenuIcon, string[]> = {
     receipt: ["M6 3h12v18l-3-2-3 2-3-2-3 2z", "M9 8h6M9 12h6"],
     store: ["M4 10l1.5-5h13L20 10", "M5 10v10h14V10", "M4 10h16"],
     list: ["M4 6h16M4 12h16M4 18h10"],
+    mail: ["M4 6h16v12H4z", "M4 7l8 6 8-6"],
+    shop: ["M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6"],
+    history: ["M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4"],
+    home: ["M4 11l8-7 8 7v9h-5v-6H9v6H4z"],
+    chart: ["M4 20h16M7 16v-5M12 16V6M17 16v-8"],
+    card: ["M4 6h16v13H4zM4 10h16M15 15h2"],
     person: [
         "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M17 3.5a4 4 0 0 1 0 7M22 21v-1a6 6 0 0 0-4-5.6",
     ],
 };
 
-interface AppSidebarContentProps {
+/** 왼쪽 메뉴·서랍의 바탕색과 메뉴 항목 색. */
+export const SIDEBAR_TONE = {
+    surface: "bg-white",
+    active: "bg-primary font-bold text-text-on-primary",
+    idle: "font-medium text-text-secondary hover:bg-bg-muted",
+};
+
+export interface AppSidebarContentProps {
     menu: AppMenuItem[];
+    /** 메뉴 옆에 보여줄 건수(href → 건수). 0이면 그리지 않는다. */
+    badges?: Record<string, number>;
     pathname: string;
-    /** 로고 아래에 보여줄 한 줄(예: "사장님 · 김민준"). 비우면 그리지 않는다(운영자 — 계정 카드가 대신 보여준다). */
-    subtitle?: string;
-    /** 로고 크기. 기본 small(사장님 시안), 운영자는 title(시안 2026-12-21). */
-    logoSize?: LogoSize;
+    /** 로고를 누르면 가는 역할별 첫 화면. */
+    homeHref: string;
+    /** 로고 칸 아래의 내 가게 카드(사장님). 접으면 숨긴다. */
+    storeCard?: ReactNode;
     /** 메뉴 아래 영역. 기본은 로그아웃 버튼만이지만, 운영자처럼 계정 표시를 함께 보여줄 때 커스텀한다. */
     bottomSlot: ReactNode;
     /** 메뉴 nav의 aria-label (예: "사장님 메뉴", "운영자 메뉴"). */
@@ -32,71 +50,161 @@ interface AppSidebarContentProps {
     onNavigate?: () => void;
     /** 로고 옆에 추가로 놓을 요소. 모바일 서랍의 닫기 버튼에만 쓴다. */
     headerEnd?: ReactNode;
+    /** 접기 버튼. 펼치면 로고 칸 오른쪽, 접으면 로고 칸 아래. 서랍에는 없다. */
+    toggleSlot?: ReactNode;
 }
 
 /**
- * 역할 공용 사이드바·서랍 내용: 로고·부제, 메뉴, 메뉴 아래 영역 (D7).
- * 태블릿·PC 고정 사이드바(`OwnerLayout`·`AdminLayout`)와 모바일 서랍(`AppMobileDrawer`)이 이 컴포넌트
- * 하나를 그대로 쓴다. 메뉴 목록·부제·메뉴 아래 영역은 props로 역할마다 다르게 넣는다.
+ * 역할 공용 사이드바·서랍 내용: 로고 칸, 내 가게 카드, 묶음별 메뉴, 접기 버튼·프로필 (D7).
+ * 태블릿·PC 고정 사이드바(`AppSidebar`)와 모바일 서랍(`AppMobileDrawer`)이 이 컴포넌트 하나를 쓴다.
+ * 접힘 여부는 `SidebarCollapsedContext`로 받는다(서랍은 항상 펼침).
  */
 export function AppSidebarContent({
     menu,
+    badges,
     pathname,
-    subtitle,
-    logoSize = "small",
+    homeHref,
+    storeCard,
     bottomSlot,
     navLabel,
     onNavigate,
     headerEnd,
+    toggleSlot,
 }: AppSidebarContentProps) {
+    const collapsed = useContext(SidebarCollapsedContext);
+
     return (
         <>
-            <div className="flex flex-col gap-1 px-3 pt-1 pb-5">
-                <div className="flex items-center justify-between">
-                    <Logo size={logoSize} />
-                    {headerEnd}
-                </div>
-                {subtitle && (
-                    <p className="text-caption text-text-tertiary">
-                        {subtitle}
-                    </p>
-                )}
+            <div
+                className={`flex h-18 shrink-0 items-center border-b border-border-default bg-white ${
+                    collapsed
+                        ? "justify-center"
+                        : headerEnd
+                          ? "justify-between pr-3 pl-6"
+                          : "px-6"
+                }`}
+            >
+                <Link
+                    href={homeHref}
+                    aria-label="홈으로 이동"
+                    onClick={onNavigate}
+                    className={`flex items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${collapsed ? "size-12 justify-center" : "min-h-12"}`}
+                >
+                    {collapsed ? <Logo markOnly /> : <Logo size="sidebar" />}
+                </Link>
+                {headerEnd}
             </div>
-            <nav aria-label={navLabel} className="flex flex-col gap-1">
-                {menu.map((item) => {
+            {/* 접고 펼쳐도 버튼이 다시 만들어지지 않아 포커스가 남도록 같은 자리에 그리고 위치만 바꾼다 */}
+            {toggleSlot && (
+                <div
+                    className={
+                        collapsed
+                            ? "flex justify-center pt-2"
+                            : "absolute top-3 right-2"
+                    }
+                >
+                    {toggleSlot}
+                </div>
+            )}
+            {!collapsed && storeCard}
+            <nav
+                aria-label={navLabel}
+                className={`flex flex-col gap-1 ${collapsed ? "items-center pt-1" : "px-3 pt-4"}`}
+            >
+                {menu.map((item, index) => {
                     const active = isMenuActive(item, pathname);
+                    const badge = badges?.[item.href] ?? 0;
+                    const groupStart = item.group !== menu[index - 1]?.group;
                     return (
-                        <Link
-                            key={item.href}
-                            href={item.href}
-                            aria-current={active ? "page" : undefined}
-                            onClick={onNavigate}
-                            className={`flex min-h-12 shrink-0 items-center gap-2 rounded-md px-3 text-body-sm lg:text-body ${
-                                active
-                                    ? "bg-primary-subtle font-bold text-primary"
-                                    : "font-medium text-text-secondary"
-                            }`}
-                        >
-                            <svg
-                                viewBox="0 0 24 24"
-                                aria-hidden="true"
-                                className="size-5 shrink-0"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
+                        <Fragment key={item.href}>
+                            {groupStart &&
+                                (collapsed
+                                    ? index > 0 && (
+                                          <span
+                                              aria-hidden="true"
+                                              className="my-1.5 h-px w-8 shrink-0 bg-border-default"
+                                          />
+                                      )
+                                    : item.group && (
+                                          <p
+                                              className={`px-3 text-micro font-bold text-text-tertiary ${index > 0 ? "pt-3" : ""}`}
+                                          >
+                                              {item.group}
+                                          </p>
+                                      ))}
+                            <Link
+                                href={item.href}
+                                aria-current={active ? "page" : undefined}
+                                // 접으면 글자가 없어 이름을 직접 준다. 건수는 새 주문 수다
+                                aria-label={
+                                    collapsed
+                                        ? badge > 0
+                                            ? `${item.label}, 새 주문 ${badge}건`
+                                            : item.label
+                                        : undefined
+                                }
+                                onClick={onNavigate}
+                                className={`group relative flex shrink-0 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                                    collapsed
+                                        ? "size-12 justify-center"
+                                        : "min-h-12 gap-2.5 px-3 text-body-sm lg:text-body"
+                                } ${
+                                    active
+                                        ? SIDEBAR_TONE.active
+                                        : SIDEBAR_TONE.idle
+                                }`}
                             >
-                                {MENU_ICON_PATHS[item.icon].map((d) => (
-                                    <path key={d} d={d} />
-                                ))}
-                            </svg>
-                            {item.label}
-                        </Link>
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    aria-hidden="true"
+                                    className="size-5 shrink-0"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                >
+                                    {MENU_ICON_PATHS[item.icon].map((d) => (
+                                        <path key={d} d={d} />
+                                    ))}
+                                </svg>
+                                {collapsed ? (
+                                    <>
+                                        {badge > 0 && (
+                                            <span
+                                                aria-hidden="true"
+                                                className={`absolute top-0.5 right-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-micro font-bold ${active ? "bg-white text-primary" : "bg-primary text-text-on-primary"}`}
+                                            >
+                                                {badge}
+                                            </span>
+                                        )}
+                                        <RailTooltip label={item.label} />
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className="flex-1">
+                                            {item.label}
+                                        </span>
+                                        {badge > 0 && (
+                                            <CountPill
+                                                count={badge}
+                                                highlight
+                                                onPrimary={active}
+                                            />
+                                        )}
+                                    </>
+                                )}
+                            </Link>
+                        </Fragment>
                     );
                 })}
             </nav>
             <div className="flex-1" />
-            {bottomSlot}
+            <div
+                className={`flex flex-col gap-1 border-t border-border-default py-2 ${collapsed ? "items-center" : "px-3"}`}
+            >
+                {bottomSlot}
+            </div>
         </>
     );
 }

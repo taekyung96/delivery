@@ -1,7 +1,7 @@
 interface SpinnerProps {
     size?: "sm" | "md" | "lg";
     /** current: 글자색을 따른다(버튼 안). primary: 연한 파랑 테두리 + 파랑 회전(화면 로딩). */
-    tone?: "current" | "primary";
+    tone?: "current" | "primary" | "warning";
     /** 화면 로딩 문구 없이 단독으로 쓸 때 스크린리더에 읽힐 설명. 버튼 안에서 쓸 때는 비워 둔다(장식용). */
     label?: string;
     className?: string;
@@ -14,9 +14,10 @@ const SIZE_CLASS: Record<"sm" | "md" | "lg", string> = {
     lg: "size-10 border-4",
 };
 
-const TONE_CLASS: Record<"current" | "primary", string> = {
+const TONE_CLASS: Record<"current" | "primary" | "warning", string> = {
     current: "border-current border-t-transparent",
     primary: "border-primary-subtle border-t-primary",
+    warning: "border-warning-border/40 border-t-warning-text",
 };
 
 /**

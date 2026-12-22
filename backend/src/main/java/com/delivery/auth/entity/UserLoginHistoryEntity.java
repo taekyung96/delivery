@@ -32,6 +32,8 @@ public class UserLoginHistoryEntity {
     public static final String FAILURE_REASON_LOCKED = "LOCKED";
     /** 연속 실패가 5번째에 도달해 이번 실패로 잠금이 시작됨 — 잠금 계산의 기준점이 되는 행. */
     public static final String FAILURE_REASON_LOCK_STARTED = "LOCK_STARTED";
+    /** 인증은 맞았지만 정지된 계정이라 거부됨. 잠금 계산에는 세지 않는다. */
+    public static final String FAILURE_REASON_SUSPENDED = "SUSPENDED";
     /** 간편 로그인 처리 중 오류. */
     public static final String FAILURE_REASON_SOCIAL_ERROR = "SOCIAL_ERROR";
     /**
@@ -95,7 +97,7 @@ public class UserLoginHistoryEntity {
      * 로그인 실패 이력을 만든다.
      *
      * @param failureReason FAILURE_REASON_BAD_CREDENTIALS | FAILURE_REASON_LOCKED | FAILURE_REASON_LOCK_STARTED
-     *                       | FAILURE_REASON_SOCIAL_ERROR
+     *                       | FAILURE_REASON_SOCIAL_ERROR | FAILURE_REASON_SUSPENDED
      */
     public static UserLoginHistoryEntity failure(Long userId, String userEmailHash, LoginType loginType,
                                                    String failureReason, String clientIp, String userAgent,

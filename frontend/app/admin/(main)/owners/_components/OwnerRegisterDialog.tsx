@@ -5,7 +5,7 @@ import { Button } from "@/components/common/Button";
 import { Dialog } from "@/components/common/Dialog";
 import { TextField } from "@/components/common/TextField";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
-import { ApiError } from "@/lib/api/client";
+import { messageOf } from "@/lib/api/client";
 import { registerOwner, reissuePasswordSetupLink } from "@/lib/api/adminOwner";
 import type { OwnerPasswordSetupLinkResult } from "@/types/adminOwner";
 
@@ -17,10 +17,6 @@ interface OwnerRegisterDialogProps {
 }
 
 type View = "form" | "sent" | "failed";
-
-function messageOf(err: unknown, fallback: string): string {
-    return err instanceof ApiError ? err.message : fallback;
-}
 
 /**
  * 사장님 등록 대화상자 (D4·D9). 등록 → 메일 발송 결과(성공·실패)까지 한 대화상자 안에서 보여준다.
@@ -128,7 +124,7 @@ export function OwnerRegisterDialog({
                             {error}
                         </p>
                     )}
-                    <div className="mt-1 flex gap-2">
+                    <div className="mt-1 flex gap-2 md:justify-end">
                         <Button
                             variant="secondary"
                             size="medium"
@@ -183,7 +179,7 @@ export function OwnerRegisterDialog({
                             {error}
                         </p>
                     )}
-                    <div className="mt-1 flex gap-2">
+                    <div className="mt-1 flex gap-2 md:justify-end">
                         {view === "sent" ? (
                             <Button
                                 variant="primary"

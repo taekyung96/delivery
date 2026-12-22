@@ -3,12 +3,16 @@
 import { usePathname } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { PageLoading } from "@/components/common/PageLoading";
+import { PictureFrame } from "@/components/common/PictureFrame";
 import { AppMobileDrawer } from "@/components/layout/AppMobileDrawer";
 import { AppMobileTopBar } from "@/components/layout/AppMobileTopBar";
-import { AppSidebarContent } from "@/components/layout/AppSidebarContent";
-import { LogoutButton } from "@/components/layout/LogoutButton";
+import { AppSidebar } from "@/components/layout/AppSidebar";
 import { MobileTopBarProvider } from "@/components/layout/MobileTopBarContext";
-import { OwnerStatusCard } from "@/components/layout/OwnerStatusCard";
+import { OwnerProfileMenu } from "@/components/layout/OwnerProfileMenu";
+import {
+    OwnerOrdersProvider,
+    useOwnerOrders,
+} from "@/components/layout/OwnerOrdersProvider";
 import {
     OwnerStoreProvider,
     useOwnerStore,
@@ -23,7 +27,7 @@ const DRAWER_ID = "owner-mobile-drawer";
 
 /**
  * 사장님 화면 공통 레이아웃.
- * 태블릿·PC(768px 이상): 왼쪽 고정 사이드바(로고·메뉴·로그아웃) + 오른쪽 본문.
+ * 태블릿·PC(768px 이상): 왼쪽 고정 사이드바(접을 수 있는 메뉴·프로필 메뉴) + 오른쪽 본문.
  * 모바일(768px 미만): 위쪽 바 + ≡ 버튼으로 여는 서랍식 사이드바.
  * 로그인한 사장님만 볼 수 있다. 로그인 화면(/owner/login)은 이 레이아웃 밖에 있다.
  */
@@ -40,14 +44,16 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
     // 관리 화면이 이 값을 함께 본다(O1)
     return (
         <OwnerStoreProvider>
-            <OwnerLayoutShell userName={user.userName}>
-                {children}
-            </OwnerLayoutShell>
+            <OwnerOrdersProvider>
+                <OwnerLayoutShell userName={user.userName}>
+                    {children}
+                </OwnerLayoutShell>
+            </OwnerOrdersProvider>
         </OwnerStoreProvider>
     );
 }
 
-/** 로그인·가게 정보가 준비된 뒤의 실제 레이아웃 뼈대. `useOwnerStore`로 부제·상태 카드를 채운다. */
+/** 로그인·가게 정보가 준비된 뒤의 실제 레이아웃 뼈대. `useOwnerStore`로 내 가게 카드를 채운다. */
 function OwnerLayoutShell({
     userName,
     children,
@@ -56,6 +62,9 @@ function OwnerLayoutShell({
     children: ReactNode;
 }) {
     const { store } = useOwnerStore();
+    const { board } = useOwnerOrders();
+    const newOrderCount = board?.newOrders.length ?? 0;
+    const badges = { "/owner": newOrderCount };
     const pathname = usePathname();
     const [drawerOpen, setDrawerOpen] = useState(false);
     const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -67,14 +76,24 @@ function OwnerLayoutShell({
         setDrawerOpen(false);
     }
 
-    // 로고 아래 부제 — 가게가 있으면 가게 이름, 없으면 사장님 이름 (O2)
-    const subtitle = `사장님 · ${store?.storeName ?? userName}`;
-    const bottomSlot = (
-        <>
-            <OwnerStatusCard />
-            <LogoutButton variant="text" loginPath={LOGIN_PATH.OWNER} />
-        </>
+    const storeCard = store && (
+        <div className="mx-3 mt-3 flex shrink-0 items-center gap-2.5 rounded-md bg-bg-muted p-2.5">
+            <PictureFrame
+                src={store.imageUrl}
+                alt=""
+                placeholderLabel=""
+                shape="square"
+                className="size-8 shrink-0 rounded-sm! bg-border-strong!"
+            />
+            <span className="flex min-w-0 flex-col">
+                <strong className="truncate text-label font-bold text-text-primary">
+                    {store.storeName}
+                </strong>
+                <span className="text-micro text-text-tertiary">내 가게</span>
+            </span>
+        </div>
     );
+    const bottomSlot = <OwnerProfileMenu userName={userName} />;
 
     return (
         <MobileTopBarProvider>
@@ -85,29 +104,35 @@ function OwnerLayoutShell({
                     onMenuOpen={() => setDrawerOpen(true)}
                     menuButtonRef={menuButtonRef}
                     drawerId={DRAWER_ID}
+                    alert={
+                        newOrderCount > 0 && pathname !== "/owner"
+                            ? `새 주문 ${newOrderCount}건`
+                            : undefined
+                    }
                 />
                 <AppMobileDrawer
                     open={drawerOpen}
                     onClose={() => setDrawerOpen(false)}
                     menuButtonRef={menuButtonRef}
                     menu={OWNER_MENU}
+                    badges={badges}
                     pathname={pathname}
-                    subtitle={subtitle}
+                    homeHref="/owner/home"
+                    storeCard={storeCard}
                     bottomSlot={bottomSlot}
                     navLabel="사장님 메뉴"
                     drawerId={DRAWER_ID}
                     drawerLabel="사장님 메뉴"
                 />
-                {/* 폭: 태블릿 200px(시안), PC는 화면이 넓어 240px(1024~)·280px(1280~)로 넓힌다 (docs/design/screens.md) */}
-                <aside className="hidden w-50 shrink-0 flex-col gap-1 border-r border-border-default bg-bg-subtle px-3 py-5 md:flex lg:w-60 xl:w-70">
-                    <AppSidebarContent
-                        menu={OWNER_MENU}
-                        pathname={pathname}
-                        subtitle={subtitle}
-                        bottomSlot={bottomSlot}
-                        navLabel="사장님 메뉴"
-                    />
-                </aside>
+                <AppSidebar
+                    menu={OWNER_MENU}
+                    badges={badges}
+                    pathname={pathname}
+                    homeHref="/owner/home"
+                    storeCard={storeCard}
+                    bottomSlot={bottomSlot}
+                    navLabel="사장님 메뉴"
+                />
                 <main className="flex min-w-0 flex-1 flex-col">{children}</main>
             </div>
         </MobileTopBarProvider>

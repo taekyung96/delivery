@@ -71,8 +71,9 @@ public class SecurityConfig {
                                     new BusinessException(errorCode));
                         }))
                 .authorizeHttpRequests(auth -> auth
-                        // 에러 디스패치(/error 재전달)는 인증 검사 없이 그대로 통과시킨다
-                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // 에러 디스패치(/error 재전달)와 비동기 디스패치(SSE 종료)는 인증 검사 없이 통과시킨다.
+                        // 비동기 요청의 권한은 처음 요청에서 검사한다
+                        .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
                         .requestMatchers("/api/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/refresh", "/api/auth/logout")

@@ -44,4 +44,35 @@ class MaskingUtilsTest {
     void maskIp_null_returnsNull() {
         assertThat(MaskingUtils.maskIp(null)).isNull();
     }
+
+    @Test
+    void maskAddress_keepsRoadNameOnly() {
+        assertThat(MaskingUtils.maskAddress("테헤란로 123 · 4층 401호")).isEqualTo("테헤란로 ****");
+        assertThat(MaskingUtils.maskAddress("서울 강남구 테헤란로 123")).isEqualTo("서울 강남구 테헤란로 ****");
+    }
+
+    @Test
+    void maskAddress_digitInRoadName_dropsRoadName() {
+        assertThat(MaskingUtils.maskAddress("서울 강남구 테헤란로4길 12")).isEqualTo("서울 강남구 ****");
+        assertThat(MaskingUtils.maskAddress("123-4")).isEqualTo("****");
+    }
+
+    @Test
+    void maskAddress_noDigit_keepsFirstTokenAndNeverDetail() {
+        assertThat(MaskingUtils.maskAddress("행복마을 느티나무집 · 101동")).isEqualTo("행복마을 ****");
+        assertThat(MaskingUtils.maskAddress(null)).isNull();
+    }
+
+    @Test
+    void maskPhone_hidesMiddle_withOrWithoutHyphen() {
+        assertThat(MaskingUtils.maskPhone("010-1234-5678")).isEqualTo("010-****-5678");
+        assertThat(MaskingUtils.maskPhone("01012345678")).isEqualTo("010-****-5678");
+        assertThat(MaskingUtils.maskPhone("021234567")).isEqualTo("02-****-4567");
+    }
+
+    @Test
+    void maskPhone_tooShortOrNull() {
+        assertThat(MaskingUtils.maskPhone("12345")).isEqualTo("****");
+        assertThat(MaskingUtils.maskPhone(null)).isNull();
+    }
 }

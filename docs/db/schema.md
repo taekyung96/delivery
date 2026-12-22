@@ -1,11 +1,11 @@
 # DB 스키마
 
-- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019) + `V3`~`V6`(로그인 보안·메일, ADR 0020) + `V7`(사장님 1명당 가게 1개) + `V8`(메뉴 설명) + `V9`(멱등 키, ADR 0021). 위치 `backend/src/main/resources/db/migration/`
+- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019) + `V3`~`V6`(로그인 보안·메일, ADR 0020) + `V7`(사장님 1명당 가게 1개) + `V8`(메뉴 설명) + `V9`(멱등 키, ADR 0021) + `V10`(주문 접수, ADR 0023) + `V11`(가게 분류 여러 개, ADR 0024) + `V14`(조회용 인덱스: `tb_user_login_history.created_at`, `tb_order.created_at`, `tb_order (store_id, paid_at)`) + `V15`(로그인 실패 사유에 `SUSPENDED` 추가, 컬럼 설명만 변경) + `V16`(메뉴 카테고리·순서, ADR 0027) + `V17`(대표 메뉴 표시 `tb_menu.signature_yn`, ADR 0028). 위치 `backend/src/main/resources/db/migration/`
 - 컬럼 상세는 DB 코멘트(`COMMENT ON`)가 원본이다. 이 문서는 전체 구조를 보는 용도다.
 - 스키마를 바꾸는 마이그레이션을 추가하면 이 문서의 표·ERD도 같이 고친다.
 - 이름 규칙은 `.claude/rules/db.md`와 ADR 0019를 따른다 (`tb_` 접두어, 풀네임 컬럼, `{테이블}_id` 기본키, `_yn` 여부, `_at` 일시).
 
-## 테이블 19개
+## 테이블 21개
 
 | 테이블                 | 역할                                  | 주요 제약                                                                                                          |
 | ---------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -17,14 +17,19 @@
 | `tb_user_login_history` | 로그인 시도 이력 (잠금 계산 기준)    | FK → `tb_user`(알 수 없는 이메일이면 NULL), `login_type`·`success_yn` CHECK. `updated_at` 없음(행을 고치지 않음)   |
 | `tb_password_setup_token` | 비밀번호 설정 링크 토큰 해시 (1시간, 1회용) | FK → `tb_user`, UK `token_hash`, `used_yn` CHECK                                                         |
 | `tb_user_password_history` | 지난 비밀번호 해시 (최근 3개 재사용 금지) | FK → `tb_user`. `updated_at` 없음                                                                          |
-| `tb_mail_template`     | 메일 제목·본문 템플릿                 | PK `template_code`(자연키), `use_yn` CHECK. 초기 행 `OWNER_PASSWORD_SETUP`                                         |
-| `tb_mail_send_history` | 메일 발송 결과                        | FK → `tb_mail_template`·`tb_user`, 받는 주소는 `recipient_email_enc`(암호화). 링크·토큰은 저장 안 함. `updated_at` 없음 |
+| `tb_mail_template`     | 메일 제목·본문 템플릿                 | PK `template_code`(자연키), `use_yn` CHECK(N이면 삭제한 템플릿), `template_type` CHECK(`SYSTEM`·`CAMPAIGN`), `version`(운영자 동시 수정 방지). 초기 행 `OWNER_PASSWORD_SETUP`                                         |
+| `tb_mail_send_history` | 메일 발송 결과                        | FK → `tb_mail_template`·`tb_user`·`tb_mail_campaign`(모두 NULL 가능), 받는 주소는 `recipient_email_enc`(암호화). 링크·토큰은 저장 안 함. 테스트 발송은 `test_yn=Y`, 기간 조회 인덱스 `sent_at`. `updated_at` 없음 |
+| `tb_mail_template_variable` | 캠페인용 템플릿의 치환문자 | PK (`template_code`, `variable_key`), UK (`template_code`, `variable_label`), `required_yn` CHECK |
+| `tb_mail_campaign` | 메일 캠페인(템플릿 내용 사본) | FK → `tb_mail_template`·`tb_user`, `campaign_status` CHECK(`DRAFT`·`SENDING`·`DONE`), `version`. 공통 값·파일 이름은 암호화 |
+| `tb_mail_campaign_recipient` | 캠페인 받는 사람(발송 대기열) | FK → `tb_mail_campaign`·`tb_user`, 주소·치환 값 암호화, 제외 줄 빼고 (캠페인, 이메일 해시) 유일 |
 | `tb_idempotency_key`   | 처리한 멱등 키 (이중 저장 방지, ADR 0021) | UK (`user_id`, `idempotency_key`), FK → `tb_user`, `completed_yn` CHECK. 실패한 요청의 행은 지운다 |
 | `tb_code_group`        | 표시용 코드 그룹                      | `use_yn` CHECK                                                                                                     |
 | `tb_code`              | 표시용 코드 값                        | PK (`group_code`, `code`), FK → `tb_code_group`                                                                    |
 | `tb_store`             | 가게                                  | FK·UK → `tb_user`(`owner_user_id`, 사장님 1명당 1개), FK → `tb_attach_file_group`, 금액 ≥ 0, `open_yn`·`use_yn` CHECK           |
-| `tb_menu`              | 메뉴 (`menu_description` 선택 설명)   | FK → `tb_store`, FK → `tb_attach_file_group`, 가격 ≥ 0, `sold_out_yn`·`use_yn` CHECK                               |
-| `tb_order`             | 주문                                  | UK `order_no`, FK → `tb_user`·`tb_store`, 총액 = 메뉴 금액 + 배달팁. 취소 주체 `canceled_by`로 사유 코드 그룹 결정 |
+| `tb_store_category`    | 가게가 고른 분류 (1~3개, ADR 0024)     | PK (`store_id`, `category_code`), FK → `tb_store` |
+| `tb_menu_category`     | 메뉴 카테고리 (가게당 최대 20개)       | FK → `tb_store`, UK (`store_id`, `menu_category_name`). `sort_order` 표시 순서 |
+| `tb_menu`              | 메뉴 (`menu_description` 선택 설명)   | FK → `tb_store`·`tb_attach_file_group`·`tb_menu_category`(NULL = 분류 없음), 가격 ≥ 0, `sold_out_yn`·`signature_yn`(대표 메뉴)·`use_yn` CHECK, `sort_order` |
+| `tb_order`             | 주문                                  | UK `order_no`, FK → `tb_user`·`tb_store`, 총액 = 메뉴 금액 + 배달팁. 취소 주체 `canceled_by`로 사유 코드 그룹 결정. 결제·수락·완료 시각과 조리 예상 시간, 테스트 주문 표시 `test_order_yn`(V10) |
 | `tb_order_item`        | 주문 메뉴 (주문 시점 이름·가격)       | FK → `tb_order`·`tb_menu`, 수량 ≥ 1                                                                                |
 | `tb_payment`           | 결제 승인 결과                        | UK `order_id`(주문당 결제 1건), UK `payment_key`, FK → `tb_order`                                                  |
 | `tb_shedlock`          | 예약 작업 잠금 (ShedLock 라이브러리)  | PK `name`                                                                                                          |
@@ -35,10 +40,10 @@
 - 모든 테이블에 `created_at`·`updated_at`(`timestamptz NOT NULL DEFAULT now()`). `updated_at` 갱신은 DB 트리거가 아니라 JPA(`@UpdateTimestamp`)가 맡는다.
     - **예외:** `tb_shedlock`은 라이브러리가 컬럼을 정해 둔 테이블이라 공통 컬럼을 넣지 않는다. 쌓기만 하고 고치지 않는 이력 테이블(`tb_user_login_history`, `tb_user_password_history`, `tb_mail_send_history`)은 `created_at`만 둔다.
 - 동시 변경 가능성이 있는 `tb_order`·`tb_payment`에는 `version bigint NOT NULL DEFAULT 0`(JPA `@Version` 낙관적 락용)을 둔다.
-- FK는 모두 `ON DELETE` 기본값(NO ACTION). 연쇄 삭제는 쓰지 않는다. 삭제는 `use_yn`·상태값으로 처리한다. `tb_store`·`tb_menu`는 주문 이력이 참조하므로 행을 지우지 않고 `use_yn`을 `N`으로 바꿔 숨긴다.
+- FK는 모두 `ON DELETE` 기본값(NO ACTION). 연쇄 삭제는 쓰지 않는다. 삭제는 `use_yn`·상태값으로 처리한다. `tb_store`·`tb_menu`는 주문 이력이 참조하므로 행을 지우지 않고 `use_yn`을 `N`으로 바꿔 숨긴다. `tb_menu_category`는 이력이 필요 없어 행을 지운다(참조하던 메뉴의 값은 먼저 비운다).
 - 여부 컬럼은 모두 `_yn`(`char(1)`, `Y`/`N`, CHECK). Java는 `boolean` + Hibernate `YesNoConverter`로 매핑한다.
 - PostgreSQL은 FK 컬럼에 인덱스를 자동으로 만들지 않는다. 조회에 쓰는 FK 컬럼에 `idx_테이블_컬럼` 인덱스를 만든다(`idx_tb_order_user_id`). UK가 이미 있는 컬럼(`tb_payment.order_id`)은 UK 인덱스로 대신한다.
-- `tb_store.category_code`, `tb_order.cancel_reason_code`는 `tb_code`를 FK로 참조하지 않는다. `tb_code`의 PK가 (`group_code`, `code`) 두 컬럼이라 그룹을 함께 저장해야 하는데, 취소 사유는 `CANCEL_REASON`·`REJECT_REASON` 두 그룹을 오간다. `tb_order.canceled_by`(`CUSTOMER`|`OWNER`|`SYSTEM`)가 어느 그룹인지를 정한다 — `CUSTOMER`(손님 취소)는 `CANCEL_REASON`, `OWNER`(가게 거절)는 `REJECT_REASON`, `SYSTEM`(결제 대기 만료 등)은 사유 코드 없이 취소된다. 값 검증은 서비스에서 한다.
+- `tb_store_category.category_code`, `tb_order.cancel_reason_code`는 `tb_code`를 FK로 참조하지 않는다. `tb_code`의 PK가 (`group_code`, `code`) 두 컬럼이라 그룹을 함께 저장해야 하는데, 취소 사유는 `CANCEL_REASON`·`REJECT_REASON` 두 그룹을 오간다. `tb_order.canceled_by`(`CUSTOMER`|`OWNER`|`SYSTEM`)가 어느 그룹인지를 정한다 — `CUSTOMER`(손님 취소)는 `CANCEL_REASON`, `OWNER`(가게 거절)는 `REJECT_REASON`, `SYSTEM`(결제 대기 만료 등)은 사유 코드 없이 취소된다. 값 검증은 서비스에서 한다.
 - 개인정보 컬럼(`~_enc`)은 `text`, 검색용 해시(`~_hash`)는 `varchar(64)`. 코멘트에 "AES-256-GCM 암호화" / "검색용 HMAC-SHA256"을 적는다 (db.md).
 
 ## 로그인 보안 (ADR 0020)
@@ -65,10 +70,17 @@ erDiagram
     tb_user ||--o{ tb_password_setup_token : "설정 링크"
     tb_user ||--o{ tb_user_password_history : "지난 비밀번호"
     tb_user ||--o{ tb_mail_send_history : "받는 사람"
-    tb_mail_template ||--o{ tb_mail_send_history : ""
+    tb_mail_template |o--o{ tb_mail_send_history : ""
+    tb_mail_template ||--o{ tb_mail_template_variable : "치환문자"
+    tb_mail_template ||--o{ tb_mail_campaign : "내용 복사"
+    tb_mail_campaign ||--o{ tb_mail_campaign_recipient : "받는 사람"
+    tb_mail_campaign |o--o{ tb_mail_send_history : ""
     tb_user ||--o{ tb_store : "사장님(owner_user_id)"
     tb_user ||--o{ tb_order : "손님"
+    tb_store ||--o{ tb_store_category : "분류"
     tb_store ||--o{ tb_menu : ""
+    tb_store ||--o{ tb_menu_category : ""
+    tb_menu_category |o--o{ tb_menu : "분류"
     tb_store ||--o{ tb_order : ""
     tb_order ||--|{ tb_order_item : ""
     tb_menu ||--o{ tb_order_item : "주문 시점 복사"
@@ -83,5 +95,5 @@ erDiagram
 
 - **Entity 작업**: `use_yn` 등 `_yn`(`char(1)`)은 `boolean` + `YesNoConverter`로 매핑하고 `ddl-auto: validate` 기동을 확인한다.
 - **예약 작업(ShedLock)**: `tb_shedlock`은 `timestamp`(README 스키마)라 LockProvider에 `usingDbTime()`을 쓰고, 테이블 이름 `tb_shedlock`을 지정한다.
-- **인덱스**: 결제 대기 만료·사장님 주문 목록 작업 때 `tb_order (store_id, order_status)`·`(order_status, created_at)` 인덱스를 새 마이그레이션으로 검토한다.
+- **인덱스**: `tb_order (store_id, order_status)`는 V10에서 만들었다. 결제 대기 만료 작업 때 `(order_status, created_at)` 인덱스를 새 마이그레이션으로 검토한다.
 - **테스트**: `SchemaMigrationTest`는 테이블 목록·코드 건수를 정확히 비교한다. 마이그레이션으로 테이블·코드를 추가하면 이 테스트도 함께 고친다.
