@@ -139,3 +139,19 @@
 
 - `orderedAt`은 결제 시각, 없으면 주문 생성 시각이다.
 - 로그인 이력의 이메일·IP는 서버에서 가려서 내려준다. 가입하지 않은 이메일은 주소를 저장하지 않아 `null`이다. 운영자가 조회한 사실은 기록하지 않는다.
+
+## 시스템 설정과 작업 기록 (ADR [0031](../adr/0031-system-setting-audit-log.md))
+
+모두 `ADMIN` 전용이다.
+
+| 메서드·경로 | 요청 | 응답 |
+| --- | --- | --- |
+| `GET /api/admin/settings` | — | `[{ settingKey, settingName, settingDescription, settingValue, updatedAt, updatedByName }]`. 처음 값이면 `updatedAt`·`updatedByName`은 `null` |
+| `PUT /api/admin/settings/{key}` | `{ value }` | 바뀐 설정 1건. 모르는 키는 `NOT_FOUND`(404), 범위 밖 값은 `INVALID_INPUT`(400). 같은 값이면 바꾸지 않고 기록도 없다 |
+| `GET /api/admin/audits` | `?type=ACCOUNT\|MAIL\|NOTICE\|SETTING&q=&days=&page=` | 로그인 이력과 같은 목록 모양. 항목 `auditLogId, createdAt, adminName, action, actionLabel, targetName, detail, maskedIp`, `counts`는 `all, account, mail, notice, setting`. `q`는 운영자 이름·대상 부분 검색 |
+
+| 설정 키 | 값 | 쓰는 곳 |
+| --- | --- | --- |
+| `MAIL_DAILY_LIMIT` | 정수 1~2,000 (처음 400) | 캠페인 보내기·실패 다시 보내기의 하루(최근 24시간) 한도 |
+
+작업 기록에는 고치거나 지우는 API가 없다. 남기는 작업: 사장님 등록, 설정 링크 재발송, 계정 정지, 정지 해제, 템플릿 등록·수정·삭제, 메일 보내기, 실패 다시 보내기, 캠페인 삭제, 설정 변경. 캠페인 초안 저장·미리보기·테스트 발송은 남기지 않는다. `detail`은 적을 것이 없으면 `null`이다.

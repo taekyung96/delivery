@@ -1,5 +1,7 @@
 package com.delivery.user.service.impl;
 
+import com.delivery.audit.service.AdminAuditService;
+import com.delivery.audit.entity.AuditAction;
 import java.util.Set;
 import java.util.Collection;
 import com.delivery.global.response.PageResponseVo;
@@ -72,6 +74,7 @@ public class UserServiceImpl implements UserService {
     private final UserAdminMapper userAdminMapper;
     private final PasswordEncoder passwordEncoder;
     private final CryptoProperties cryptoProperties;
+    private final AdminAuditService adminAuditService;
     private final Clock clock;
 
     @Override
@@ -87,6 +90,7 @@ public class UserServiceImpl implements UserService {
                 request.userName(), UserRole.OWNER);
         try {
             UserEntity saved = userRepository.save(owner);
+            recordAccountAction(AuditAction.OWNER_REGISTER, saved, "계정 안내 메일");
             return new OwnerRegisterResponseVo(saved.getUserId(), saved.getUserName());
         } catch (DataIntegrityViolationException e) {
             // existsByUserEmailHash 확인과 저장 사이에 동시 등록이 끼어든 경우 — 유니크 제약 위반을 중복 이메일로 변환
@@ -285,6 +289,7 @@ public class UserServiceImpl implements UserService {
         }
         UserEntity target = requireOwner(targetUserId);
         target.suspend(at);
+        recordAccountAction(AuditAction.ACCOUNT_SUSPEND, target, null);
     }
 
     @Override
@@ -292,6 +297,11 @@ public class UserServiceImpl implements UserService {
     public void activate(Long targetUserId) {
         UserEntity target = requireOwner(targetUserId);
         target.activate();
+        recordAccountAction(AuditAction.ACCOUNT_ACTIVATE, target, null);
+    }
+
+    private void recordAccountAction(AuditAction action, UserEntity owner, String detail) {
+        adminAuditService.record(action, owner.getUserName() + " 사장님", detail);
     }
 
     @Override

@@ -31,8 +31,20 @@ export const ADMIN_MENU: AppMenuItem[] = [
     },
     {
         label: "로그인 이력",
-        group: "운영",
+        group: "기록·설정",
         href: "/admin/logins",
         icon: "history",
+    },
+    {
+        label: "작업 기록",
+        group: "기록·설정",
+        href: "/admin/audits",
+        icon: "audit",
+    },
+    {
+        label: "시스템 설정",
+        group: "기록·설정",
+        href: "/admin/settings",
+        icon: "settings",
     },
 ];

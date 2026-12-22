@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.delivery.audit.mapper.AdminAuditMapper">
+
+    <sql id="searchFilter">
+        <if test="nameLike != null">
+            AND (u.user_name ILIKE #{nameLike} ESCAPE '\' OR a.target_name ILIKE #{nameLike} ESCAPE '\')
+        </if>
+        <if test="since != null">
+            AND a.created_at &gt;= #{since}
+        </if>
+    </sql>
+
+    <select id="findAudits" resultType="com.delivery.audit.vo.AdminAuditRowVo">
+        SELECT
+            a.admin_audit_log_id AS audit_log_id,
+            a.created_at AS created_at,
+            u.user_name AS admin_name,
+            a.audit_action AS action,
+            a.target_name AS target_name,
+            a.audit_detail AS detail,
+            a.client_ip AS client_ip
+        FROM tb_admin_audit_log a
+        JOIN tb_user u ON u.user_id = a.admin_user_id
+        <where>
+            <if test="actions != null">
+                <choose>
+                    <when test="actions.isEmpty()">AND FALSE</when>
+                    <otherwise>
+                        AND a.audit_action IN
+                        <foreach collection="actions" item="action" open="(" separator="," close=")">#{action}</foreach>
+                    </otherwise>
+                </choose>
+            </if>
+            <include refid="searchFilter"/>
+        </where>
+        ORDER BY a.created_at DESC, a.admin_audit_log_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countByAction" resultType="com.delivery.audit.vo.AdminAuditActionCountRowVo">
+        SELECT
+            a.audit_action AS action,
+            COUNT(*) AS total
+        FROM tb_admin_audit_log a
+        JOIN tb_user u ON u.user_id = a.admin_user_id
+        <where>
+            <include refid="searchFilter"/>
+        </where>
+        GROUP BY a.audit_action
+    </select>
+
+</mapper>

@@ -1,5 +1,8 @@
 package com.delivery.mail;
 
+import com.delivery.support.AdminContext;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.mail.service.MailAdminService;
 import com.delivery.mail.vo.MailHistoryListResponseVo;
@@ -49,6 +52,19 @@ class MailAdminIntegrationTest {
 
     @MockitoBean
     private JavaMailSender mailSender;
+
+    /** 작업 기록이 남는 메서드를 직접 부르므로 로그인한 운영자를 둔다. */
+    @BeforeEach
+    void loginAdmin() {
+        String email = UUID.randomUUID() + "@admin.test";
+        userService.createAdminIfAbsent(email, "AdminPass1!");
+        AdminContext.login(userService.findCredentialByEmail(email).orElseThrow().userId());
+    }
+
+    @AfterEach
+    void clearAdmin() {
+        AdminContext.clear();
+    }
 
     /** V12가 넣은 본문은 저장 검사를 통과하고, 다시 저장해도 그대로다. */
     @Test

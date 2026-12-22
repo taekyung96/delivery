@@ -1,5 +1,8 @@
 package com.delivery.user;
 
+import com.delivery.support.AdminContext;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.user.entity.UserEntity;
@@ -50,6 +53,19 @@ class UserServiceIntegrationTest {
 
     private static String uniqueEmail() {
         return "owner-" + UUID.randomUUID() + "@test.com";
+    }
+
+    /** 작업 기록이 남는 메서드를 직접 부르므로 로그인한 운영자를 둔다. */
+    @BeforeEach
+    void loginAdmin() {
+        String email = UUID.randomUUID() + "@admin.test";
+        userService.createAdminIfAbsent(email, "AdminPass1!");
+        AdminContext.login(userService.findCredentialByEmail(email).orElseThrow().userId());
+    }
+
+    @AfterEach
+    void clearAdmin() {
+        AdminContext.clear();
     }
 
     @Test

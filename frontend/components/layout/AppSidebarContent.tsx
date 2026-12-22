@@ -18,6 +18,8 @@ const MENU_ICON_PATHS: Record<AppMenuIcon, string[]> = {
     mail: ["M4 6h16v12H4z", "M4 7l8 6 8-6"],
     shop: ["M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6"],
     history: ["M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4"],
+    audit: ["M6 4h12v16H6zM9 9h6M9 13h6M9 17h3"],
+    settings: ["M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"],
     home: ["M4 11l8-7 8 7v9h-5v-6H9v6H4z"],
     chart: ["M4 20h16M7 16v-5M12 16V6M17 16v-8"],
     card: ["M4 6h16v13H4zM4 10h16M15 15h2"],

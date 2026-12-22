@@ -1,5 +1,9 @@
 package com.delivery.mail.service.impl;
 
+import java.util.Objects;
+import java.util.ArrayList;
+import com.delivery.audit.service.AdminAuditService;
+import com.delivery.audit.entity.AuditAction;
 import com.delivery.global.config.ClockConfig;
 import com.delivery.global.config.FrontendProperties;
 import com.delivery.global.crypto.CryptoProperties;
@@ -64,6 +68,7 @@ public class MailAdminServiceImpl implements MailAdminService {
     private final MailPreviewFactory mailPreviewFactory;
     private final FrontendProperties frontendProperties;
     private final CryptoProperties cryptoProperties;
+    private final AdminAuditService adminAuditService;
     private final Clock clock;
 
     @Override
@@ -90,7 +95,9 @@ public class MailAdminServiceImpl implements MailAdminService {
                 "CAMPAIGN_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase());
         define(template, request.templateName(), request.variables());
         applyContent(template, request.subject(), request.bodyHtml());
-        return toDetail(mailTemplateRepository.saveAndFlush(template));
+        MailTemplateEntity saved = mailTemplateRepository.saveAndFlush(template);
+        adminAuditService.record(AuditAction.TEMPLATE_CREATE, saved.getTemplateName(), null);
+        return toDetail(saved);
     }
 
     @Override
@@ -100,6 +107,10 @@ public class MailAdminServiceImpl implements MailAdminService {
         if (template.getVersion() != request.version().longValue()) {
             throw new BusinessException(ErrorCode.MAIL_TEMPLATE_CHANGED);
         }
+        String oldName = template.getTemplateName();
+        List<MailTemplateVariable> oldVariables = List.copyOf(template.getVariables());
+        String oldSubject = template.getSubject();
+        String oldBody = template.getBodyHtml();
         if (request.templateName() != null || request.variables() != null) {
             requireCampaign(template);
             define(template, request.templateName(), request.variables());
@@ -110,6 +121,22 @@ public class MailAdminServiceImpl implements MailAdminService {
         } catch (ObjectOptimisticLockingFailureException e) {
             throw new BusinessException(ErrorCode.MAIL_TEMPLATE_CHANGED);
         }
+        // 내용은 남기지 않고 바뀐 항목 이름만 기록한다
+        List<String> changed = new ArrayList<>();
+        if (!Objects.equals(oldName, template.getTemplateName())) {
+            changed.add("이름");
+        }
+        if (!oldVariables.equals(List.copyOf(template.getVariables()))) {
+            changed.add("치환문자");
+        }
+        if (!Objects.equals(oldSubject, template.getSubject())) {
+            changed.add("제목");
+        }
+        if (!Objects.equals(oldBody, template.getBodyHtml())) {
+            changed.add("본문");
+        }
+        adminAuditService.record(AuditAction.TEMPLATE_UPDATE, template.getTemplateName(),
+                changed.isEmpty() ? null : String.join(", ", changed));
         return toDetail(template);
     }
 
@@ -119,6 +146,7 @@ public class MailAdminServiceImpl implements MailAdminService {
         MailTemplateEntity template = find(templateCode);
         requireCampaign(template);
         template.hide();
+        adminAuditService.record(AuditAction.TEMPLATE_DELETE, template.getTemplateName(), null);
     }
 
     @Override

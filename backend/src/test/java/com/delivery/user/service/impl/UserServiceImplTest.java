@@ -1,5 +1,6 @@
 package com.delivery.user.service.impl;
 
+import com.delivery.audit.service.AdminAuditService;
 import com.delivery.global.crypto.CryptoProperties;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
@@ -52,7 +53,7 @@ class UserServiceImplTest {
     private final Clock clock = Clock.systemUTC();
     private final UserServiceImpl userService = new UserServiceImpl(
             userRepository, socialAccountRepository, userPasswordHistoryRepository, userAdminMapper, passwordEncoder,
-            cryptoProperties, clock);
+            cryptoProperties, mock(AdminAuditService.class), clock);
 
     @Test
     void registerOwner_concurrentUniqueViolation_translatedToDuplicateEmail() {

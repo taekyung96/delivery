@@ -1,5 +1,6 @@
 package com.delivery.mail;
 
+import com.delivery.support.AdminContext;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.mail.service.MailAdminService;
 import com.delivery.mail.service.MailCampaignDispatcher;
@@ -46,7 +47,7 @@ import static org.mockito.Mockito.verify;
  * 캠페인의 저장·발송 흐름을 실제 DB로 확인한다. 예약 작업은 꺼져 있고 작업 메서드를 직접 부른다.
  * 동시 실행을 확인하므로 롤백하지 않고 만든 행을 지운다.
  */
-@SpringBootTest(properties = {"spring.mail.password=test-only", "app.mail.campaign.daily-limit=100000"})
+@SpringBootTest(properties = "spring.mail.password=test-only")
 @Tag(TestTags.INTEGRATION)
 class MailCampaignIntegrationTest {
 
@@ -64,12 +65,17 @@ class MailCampaignIntegrationTest {
     private JavaMailSender mailSender;
 
     private Long adminId;
+    private String originalLimit;
     private MailTemplateDetailResponseVo template;
 
     @BeforeEach
     void setUp() {
         adminId = userService.createOwnerWithPassword(UUID.randomUUID() + "@example.com", "OwnerPass1!", "캠페인테스트")
                 .userId();
+        AdminContext.login(adminId);
+        originalLimit = jdbc.queryForObject(
+                "SELECT setting_value FROM tb_system_setting WHERE setting_key = 'MAIL_DAILY_LIMIT'", String.class);
+        setLimit("2000");
         given(mailSender.createMimeMessage())
                 .willAnswer(invocation -> new MimeMessage(Session.getInstance(new Properties())));
         template = mailAdminService.createTemplate(new MailTemplateCreateRequestVo("점검 안내",
@@ -81,6 +87,9 @@ class MailCampaignIntegrationTest {
     @AfterEach
     void cleanUp() {
         String code = template.templateCode();
+        AdminContext.clear();
+        setLimit(originalLimit);
+        jdbc.update("DELETE FROM tb_admin_audit_log WHERE admin_user_id = ?", adminId);
         jdbc.update("DELETE FROM tb_mail_send_history WHERE template_code = ? OR user_id = ?", code, adminId);
         jdbc.update("DELETE FROM tb_mail_campaign_recipient WHERE mail_campaign_id IN "
                 + "(SELECT mail_campaign_id FROM tb_mail_campaign WHERE template_code = ?)", code);
@@ -89,6 +98,10 @@ class MailCampaignIntegrationTest {
         jdbc.update("DELETE FROM tb_mail_template WHERE template_code = ?", code);
         jdbc.update("DELETE FROM tb_user_password_history WHERE user_id = ?", adminId);
         jdbc.update("DELETE FROM tb_user WHERE user_id = ?", adminId);
+    }
+
+    private void setLimit(String value) {
+        jdbc.update("UPDATE tb_system_setting SET setting_value = ? WHERE setting_key = 'MAIL_DAILY_LIMIT'", value);
     }
 
     private MailCampaignDetailResponseVo uploadedCampaign() {
@@ -150,7 +163,14 @@ class MailCampaignIntegrationTest {
     void concurrentSendAndDispatch_sendEachPersonOnce() {
         MailCampaignDetailResponseVo draft = uploadedCampaign();
         List<CompletableFuture<Boolean>> sends = List.of(1, 2).stream()
-                .map(i -> CompletableFuture.supplyAsync(() -> send(draft)).handle((result, e) -> e == null))
+                .map(i -> CompletableFuture.supplyAsync(() -> {
+                    AdminContext.login(adminId);
+                    try {
+                        return send(draft);
+                    } finally {
+                        AdminContext.clear();
+                    }
+                }).handle((result, e) -> e == null))
                 .toList();
         assertThat(sends.stream().map(CompletableFuture::join).filter(ok -> ok)).hasSize(1);
         assertThatThrownBy(() -> campaignService.delete(draft.campaignId())).isInstanceOf(BusinessException.class);
@@ -220,7 +240,7 @@ class MailCampaignIntegrationTest {
     void dailyLimit_rejectsWhenExceeded() {
         MailCampaignDetailResponseVo draft = uploadedCampaign();
         jdbc.update("INSERT INTO tb_mail_send_history (template_code, recipient_email_enc, success_yn, sent_at) "
-                + "SELECT ?, 'x', 'Y', now() FROM generate_series(1, 99999)", template.templateCode());
+                + "SELECT ?, 'x', 'Y', now() FROM generate_series(1, 2000)", template.templateCode());
 
         assertThatThrownBy(() -> send(draft)).hasMessageContaining("명까지 보낼 수 있어요");
     }

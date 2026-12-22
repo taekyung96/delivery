@@ -1,5 +1,7 @@
 package com.delivery.user.controller;
 
+import com.delivery.audit.service.AdminAuditService;
+import com.delivery.audit.entity.AuditAction;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.auth.service.AuthService;
 import com.delivery.auth.service.LoginHistoryService;
@@ -66,6 +68,7 @@ public class UserAdminApiController {
     private final LoginHistoryService loginHistoryService;
     private final FrontendProperties frontendProperties;
     private final AppMailProperties appMailProperties;
+    private final AdminAuditService adminAuditService;
     private final Clock clock;
 
     /** 사장님 목록. status 없으면 전체, q에 '@'가 있으면 이메일 정확 검색, 아니면 이름 부분 검색 (D1·D2·D6). */
@@ -107,7 +110,8 @@ public class UserAdminApiController {
     public ApiResponse<OwnerPasswordSetupLinkResponseVo> registerOwner(
             @Valid @RequestBody OwnerRegisterRequestVo request) {
         OwnerRegisterResponseVo owner = userService.registerOwner(request);
-        return ApiResponse.success(issueAndSendSetupLink(owner.userId(), owner.userName(), request.email().trim()));
+        return ApiResponse.success(
+                issueAndSendSetupLink(owner.userId(), owner.userName(), request.email().trim(), () -> { }));
     }
 
     /**
@@ -118,7 +122,10 @@ public class UserAdminApiController {
     @PostMapping("/owners/{userId}/password-setup-link")
     public ApiResponse<OwnerPasswordSetupLinkResponseVo> reissuePasswordSetupLink(@PathVariable Long userId) {
         OwnerContactVo owner = userService.requireActiveOwnerContact(userId);
-        return ApiResponse.success(issueAndSendSetupLink(owner.userId(), owner.userName(), owner.userEmail()));
+        // 링크를 발급한 직후 기록한다(메일 발송 실패는 발송 이력에 남는다)
+        return ApiResponse.success(issueAndSendSetupLink(owner.userId(), owner.userName(), owner.userEmail(),
+                () -> adminAuditService.record(AuditAction.OWNER_SETUP_LINK_RESEND, owner.userName() + " 사장님",
+                        "비밀번호 설정 메일")));
     }
 
     /** 사장님 계정을 정지한다. 즉시 로그인·기존 세션을 모두 끊는다 (A1·A2). */
@@ -140,8 +147,10 @@ public class UserAdminApiController {
      * 비밀번호 설정 링크 토큰을 발급하고 메일을 보낸다. 메일을 못 보냈고(D5) local 프로파일이면
      * (app.mail.expose-setup-url-when-unsent=true) 응답에 링크를 담는다.
      */
-    private OwnerPasswordSetupLinkResponseVo issueAndSendSetupLink(Long userId, String userName, String email) {
+    private OwnerPasswordSetupLinkResponseVo issueAndSendSetupLink(Long userId, String userName, String email,
+            Runnable afterIssued) {
         PasswordSetupTokenVo tokenVo = authService.issuePasswordSetupToken(userId);
+        afterIssued.run();
         String setupUrl = frontendProperties.frontendBaseUrl() + PASSWORD_SETUP_PATH + tokenVo.rawToken();
         String expiresAtText = EXPIRES_AT_FORMATTER.format(tokenVo.expiresAt());
         boolean mailSent = mailService.send(OWNER_PASSWORD_SETUP_TEMPLATE_CODE, userId, email,

@@ -1,5 +1,7 @@
 package com.delivery.user;
 
+import com.delivery.support.AdminContext;
+import org.junit.jupiter.api.BeforeEach;
 import com.delivery.auth.jwt.JwtProvider;
 import com.delivery.store.service.StoreService;
 import com.delivery.store.vo.StoreSaveRequestVo;
@@ -58,8 +60,16 @@ class OwnerAdminQueryIntegrationTest {
 
     private final List<Long> createdUserIds = new ArrayList<>();
 
+    /** 서비스로 직접 사장님을 등록할 때 작업 기록이 읽을 운영자를 둔다. */
+    @BeforeEach
+    void loginAdmin() {
+        adminCookie();
+        AdminContext.login(createdUserIds.get(0));
+    }
+
     @AfterEach
     void cleanUp() {
+        AdminContext.clear();
         for (Long userId : createdUserIds) {
             jdbcTemplate.update("DELETE FROM tb_store_category WHERE store_id IN "
                     + "(SELECT store_id FROM tb_store WHERE owner_user_id = ?)", userId);
@@ -68,6 +78,7 @@ class OwnerAdminQueryIntegrationTest {
             jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_social_account WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_idempotency_key WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_admin_audit_log WHERE admin_user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
         }
     }

@@ -7,6 +7,8 @@ export type AppMenuIcon =
     | "mail"
     | "shop"
     | "history"
+    | "audit"
+    | "settings"
     | "home"
     | "chart"
     | "card";

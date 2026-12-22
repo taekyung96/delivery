@@ -1,6 +1,11 @@
 import { apiFetch } from "@/lib/api/client";
 import { queryString } from "@/lib/api/queryString";
 import type {
+    AuditCounts,
+    AuditItem,
+    AuditType,
+    SystemSetting,
+    SystemSettingKey,
     LoginHistoryCounts,
     LoginHistoryItem,
     LoginResult,
@@ -47,4 +52,27 @@ export function fetchAdminStores(params: {
 
 export function fetchAdminStore(storeId: number): Promise<StoreAdminDetail> {
     return apiFetch(`/api/admin/stores/${storeId}`);
+}
+
+export function fetchAudits(params: {
+    type?: AuditType;
+    q?: string;
+    days?: number;
+    page: number;
+}): Promise<PageResult<AuditItem, AuditCounts>> {
+    return apiFetch(`/api/admin/audits?${queryString(params)}`);
+}
+
+export function fetchSystemSettings(): Promise<SystemSetting[]> {
+    return apiFetch("/api/admin/settings");
+}
+
+export function changeSystemSetting(
+    key: SystemSettingKey,
+    value: string,
+): Promise<SystemSetting> {
+    return apiFetch(`/api/admin/settings/${key}`, {
+        method: "PUT",
+        body: JSON.stringify({ value }),
+    });
 }
