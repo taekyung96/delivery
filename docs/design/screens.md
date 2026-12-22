@@ -9,7 +9,7 @@
 
 화면을 만들거나 고치기 전에 아래 시안 파일을 연다(`.claude/rules/frontend.md` — 디자인). 시안 파일은 시안 아티팩트의 `project/` 아래에 있다.
 
-시안 캔버스는 **손님 · 사장님 · 운영자 3페이지**로 나뉘고, 각 페이지는 위에서부터 **모바일 → 태블릿 → PC** 순서다. 시안이 없는 기기 칸에는 "어떤 규칙으로 처리하는지" 메모가 붙어 있다.
+시안 캔버스의 페이지는 **`기기 · 역할`**(모바일·태블릿·PC × 손님·사장님·운영자)로 나뉘고, 페이지 안은 메뉴별 구역이다. 공용 상태는 `공통`, 바뀐 옛 시안은 `이전 시안` 페이지에 있다. 시안이 없는 기기에는 "어떤 규칙으로 처리하는지" 메모가 붙어 있다. 정리 규칙은 `.claude/rules/frontend.md`의 "시안 캔버스 정리 규칙"을 따른다.
 
 | 경로 / 공용 영역                                    | 시안 파일                                                                                                                            | 비고                                                                                                                                                                     |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -47,6 +47,8 @@
 | `/admin/stores` (가게 조회) | `AdminStores` · 모바일 `AdminMobileStores` | 1280px 미만은 등록일 열 생략 |
 | `/admin/stores/{storeId}` (가게 상세) | `AdminStoreDetail` | 태블릿·모바일은 시안 없음. 1024px 미만 한 칸 |
 | `/owner/orders` (지난 주문) | `OwnerOrderHistory` · 모바일 `OwnerMobileOrderHistory` | 768px 이상은 옆 패널(`?orderId=`), 모바일은 `/owner/orders/{id}?from=history` |
+| `/owner/home` 비밀번호 90일 안내 | `OwnerPasswordSoon`(7일 전부터)·`OwnerPasswordOver`(90일 지남)·`OwnerPasswordLater`(안내에서 들어온 변경 화면) · 모바일 `OwnerMobilePasswordOver` (`mock-idle/`) | 승인 대기. 메모 `oPwRule` |
+| 운영자 자동 로그아웃 (`(main)` 전체, `/admin/login`, `/admin/settings`) | `AdminIdleWarning`·`AdminLoginIdle`·`AdminSettingsIdle`·`AdminSettingsIdleEdit` · 모바일 `AdminMobileIdleWarning`·`AdminMobileSettingsIdle` (`mock-idle/`) | 승인 대기. 1시간, 메모 `aIdleRule` |
 | `/login` 손님 로그인                                | `Login.dc.html` · PC `LoginWeb.dc.html`                                                                                              | 태블릿(768~)도 PC와 같은 가운데 카드. 사장님 로그인 링크는 두지 않는다(사장님·운영자 화면은 손님에게 노출하지 않음). 버튼은 `lib/constants/socialLogin.ts`               |
 | 가게 목록                                           | `StoreList`·`StoreListEmpty`·`StoreListWeb.dc.html`                                                                                  |                                                                                                                                                                          |
 | 가게 상세                                           | `StoreDetail`·`StoreDetailWeb.dc.html`                                                                                               |                                                                                                                                                                          |
