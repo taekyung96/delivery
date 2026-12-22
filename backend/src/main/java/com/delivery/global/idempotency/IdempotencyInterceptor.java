@@ -52,10 +52,13 @@ public class IdempotencyInterceptor implements HandlerInterceptor {
             request.setAttribute(CLAIMED_ID_ATTRIBUTE, store.claim(userId, key, method, path));
             return true;
         } catch (DataIntegrityViolationException e) {
-            // 같은 회원이 같은 키를 이미 썼다 — 완료면 처음 응답을 그대로, 아니면 처리 중
+            // 같은 회원이 같은 키를 이미 썼다 — 다른 API면 충돌, 처리 중이면 거절, 완료면 처음 응답을 그대로
             IdempotencyKeyEntity existing = store.find(userId, key)
                     .orElseThrow(() -> new BusinessException(ErrorCode.REQUEST_IN_PROGRESS));
-            if (!existing.isCompleted() || !existing.isSameRequest(method, path)) {
+            if (!existing.isSameRequest(method, path)) {
+                throw new BusinessException(ErrorCode.IDEMPOTENCY_KEY_CONFLICT);
+            }
+            if (!existing.isCompleted()) {
                 throw new BusinessException(ErrorCode.REQUEST_IN_PROGRESS);
             }
             replay(response, existing);
