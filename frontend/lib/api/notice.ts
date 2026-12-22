@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/api/client";
+import { apiBlob, apiFetch } from "@/lib/api/client";
 import { queryString } from "@/lib/api/queryString";
 import type { PageResult } from "@/types/adminQuery";
 import type {
@@ -63,6 +63,49 @@ export function removeNoticeImage(
     return apiFetch(`/api/admin/notices/${noticeId}/image`, {
         method: "DELETE",
     });
+}
+
+/** 첨부파일 1개를 올린다. 같은 key로 다시 보내면 한 번만 올라간다. 새 파일 ID를 돌려준다. */
+export function uploadNoticeFile(
+    noticeId: number,
+    file: File,
+    key: string,
+): Promise<number> {
+    const formData = new FormData();
+    formData.append("file", file);
+    return apiFetch(`/api/admin/notices/${noticeId}/files`, {
+        method: "POST",
+        headers: { "Idempotency-Key": key },
+        body: formData,
+    });
+}
+
+export function removeNoticeFile(
+    noticeId: number,
+    attachFileId: number,
+): Promise<NoticeAdminDetail> {
+    return apiFetch(`/api/admin/notices/${noticeId}/files/${attachFileId}`, {
+        method: "DELETE",
+    });
+}
+
+export function downloadOwnerNoticeFile(
+    noticeId: number,
+    attachFileId: number,
+): Promise<Blob> {
+    return apiBlob(`/api/owner/notices/${noticeId}/files/${attachFileId}`);
+}
+
+export function fetchUnreadNoticeCount(): Promise<number> {
+    return apiFetch("/api/owner/notices/unread-count");
+}
+
+export function markNoticeRead(noticeId: number): Promise<void> {
+    return apiFetch(`/api/owner/notices/${noticeId}/read`, { method: "PUT" });
+}
+
+export function markAllNoticesRead(): Promise<void> {
+    return apiFetch("/api/owner/notices/read-all", { method: "PUT" });
 }
 
 export function fetchOwnerNotices(

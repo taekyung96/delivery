@@ -1,9 +1,13 @@
 package com.delivery.file.service;
 
+import com.delivery.file.vo.AttachFileVo;
+import com.delivery.file.vo.CheckedFileVo;
+import com.delivery.file.vo.DownloadFileVo;
 import com.delivery.file.vo.StoredFileVo;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -31,6 +35,29 @@ public interface FileService {
      */
     Map<Long, Long> findActiveFileIds(Collection<Long> groupIds);
 
-    /** 파일 바이트와 MIME 타입. 삭제 표시(use_yn='N')됐거나 없으면 빈 값. */
+    /** 누구나 볼 수 있는 묶음의 파일. 첨부파일 묶음의 것, 삭제 표시됐거나 없는 것은 빈 값. */
     Optional<StoredFileVo> loadFile(Long attachFileId);
+
+    /** 첨부파일 형식·크기를 확인한다. 받을 수 없으면 BusinessException. */
+    CheckedFileVo checkAttachment(MultipartFile file);
+
+    /** 로그인 없이 볼 수 없는 새 묶음. */
+    Long createPrivateGroup();
+
+    /**
+     * 확인한 첨부파일을 저장해 묶음에 더한다. 이미 maxCount개면 거절한다.
+     *
+     * @param afterSave 파일 정보를 저장하는 트랜잭션에서 이어서 할 일
+     * @return 새 파일 ID
+     */
+    Long addAttachment(Long groupId, String purpose, CheckedFileVo file, int maxCount, Runnable afterSave);
+
+    /** 묶음에서 파일을 뺀다. 그 묶음의 파일이 아니면 NOT_FOUND. */
+    void removeAttachment(Long groupId, Long attachFileId);
+
+    /** 묶음별 첨부파일 목록(쿼리 한 번). 파일이 없는 묶음은 들어 있지 않다. */
+    Map<Long, List<AttachFileVo>> findAttachments(Collection<Long> groupIds);
+
+    /** 그 묶음의 파일 1건. 그룹이 없거나 그 묶음의 파일이 아니면 빈 값. */
+    Optional<DownloadFileVo> loadAttachment(Long groupId, Long attachFileId);
 }

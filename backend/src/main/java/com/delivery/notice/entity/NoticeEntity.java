@@ -69,6 +69,11 @@ public class NoticeEntity extends BaseTimeEntity {
     @Column(name = "image_attach_file_group_id")
     private Long imageAttachFileGroupId;
 
+    // 첨부는 파일 API로 따로 바꾸므로 버전을 올리지 않는다
+    @OptimisticLock(excluded = true)
+    @Column(name = "attach_file_group_id")
+    private Long attachFileGroupId;
+
     @Column(name = "created_by_user_id", nullable = false, updatable = false)
     private Long createdByUserId;
 
@@ -107,6 +112,10 @@ public class NoticeEntity extends BaseTimeEntity {
     /** 사진 연결만 끊는다. */
     public void unlinkImage() {
         this.imageAttachFileGroupId = null;
+    }
+
+    public void linkAttachGroup(Long attachFileGroupId) {
+        this.attachFileGroupId = attachFileGroupId;
     }
 
     public void delete() {

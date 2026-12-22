@@ -3,6 +3,7 @@ package com.delivery.mail.controller;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.global.idempotency.Idempotent;
 import com.delivery.global.response.ApiResponse;
+import com.delivery.global.response.FileDownload;
 import com.delivery.mail.service.MailAdminService;
 import com.delivery.mail.vo.MailHistoryListResponseVo;
 import com.delivery.mail.vo.MailPreviewRequestVo;
@@ -63,7 +64,7 @@ public class MailAdminApiController {
 
     @GetMapping("/templates/{code}/recipient-form")
     public ResponseEntity<byte[]> recipientForm(@PathVariable String code) {
-        return ExcelDownload.of("명단 양식.xlsx", mailAdminService.recipientForm(code));
+        return FileDownload.excel("명단 양식.xlsx", mailAdminService.recipientForm(code));
     }
 
     @PostMapping("/templates/preview")

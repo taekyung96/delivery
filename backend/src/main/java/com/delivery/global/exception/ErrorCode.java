@@ -46,7 +46,7 @@ public enum ErrorCode {
     IDEMPOTENCY_KEY_CONFLICT(HttpStatus.UNPROCESSABLE_CONTENT,
             "다른 요청에 쓴 키예요. 화면을 새로 고친 뒤 다시 시도해 주세요"),
     INVALID_FILE_TYPE(HttpStatus.BAD_REQUEST, "jpg·png·webp 사진만 올릴 수 있어요"),
-    FILE_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "5MB 이하 사진만 올릴 수 있어요"),
+    FILE_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "파일이 너무 커요"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했어요");
 
     private final HttpStatus httpStatus;

@@ -1,7 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useMemo, useState, type FormEvent } from "react";
+import {
+    useEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+    type FormEvent,
+} from "react";
+import { AttachmentList } from "@/components/common/AttachmentList";
 import { Button } from "@/components/common/Button";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Dialog } from "@/components/common/Dialog";
@@ -47,6 +55,7 @@ import {
     toSeoulInput,
 } from "@/lib/utils/seoulTime";
 import type { NoticeAdminDetail } from "@/types/notice";
+import { NoticeFilesField, useNoticeFiles } from "./NoticeFiles";
 
 const LIST_PATH = "/admin/notices";
 /** 서버 검증과 같은 길이. */
@@ -74,7 +83,29 @@ interface NoticeFormProps {
 }
 
 /** 공지 작성·수정 폼과 미리보기. 1024px 미만에서는 미리보기를 창으로 연다. */
-export function NoticeForm({ notice, onSaved, onReload }: NoticeFormProps) {
+export function NoticeForm({
+    notice: initialNotice,
+    onSaved,
+    onReload,
+}: NoticeFormProps) {
+    // 저장은 됐는데 첨부파일이 실패하면 이 화면에 남아 저장된 공지를 이어서 고친다
+    const [notice, setNotice] = useState(initialNotice);
+    const files = useNoticeFiles(initialNotice?.files ?? []);
+    // 새 공지를 저장한 채 화면을 떠나면 다음 작성은 빈 폼으로 시작한다
+    const savedNewRef = useRef(false);
+    const onSavedRef = useRef(onSaved);
+    useEffect(() => {
+        onSavedRef.current = onSaved;
+    });
+    useEffect(
+        () => () => {
+            if (savedNewRef.current) {
+                savedNewRef.current = false;
+                onSavedRef.current?.();
+            }
+        },
+        [],
+    );
     const router = useRouter();
     const { showToast } = useToast();
     // 모바일은 아래에 저장 바가 고정돼 있어 토스트를 그 위로 띄운다
@@ -112,7 +143,8 @@ export function NoticeForm({ notice, onSaved, onReload }: NoticeFormProps) {
     const shownImage = photo.previewUrl ?? imageUrl;
 
     useUnsavedGuard(
-        photo.file !== null ||
+        files.dirty ||
+            photo.file !== null ||
             title !== (notice?.noticeTitle ?? "") ||
             noticeType !== (notice?.noticeType ?? "NOTICE") ||
             audience !== (notice?.noticeAudience ?? "OWNER") ||
@@ -171,25 +203,46 @@ export function NoticeForm({ notice, onSaved, onReload }: NoticeFormProps) {
             version: notice?.version,
         };
         try {
-            const outcome = await saveAction.run(() =>
-                saveWithPhoto(
+            const outcome = await saveAction.run(async () => {
+                const result = await saveWithPhoto(
                     () =>
                         notice
                             ? updateNotice(notice.noticeId, request)
                             : createNotice(request),
                     photo.file,
                     (saved, file) => uploadNoticeImage(saved.noticeId, file),
-                ),
-            );
+                );
+                return {
+                    ...result,
+                    filesSaved: await files.commit(result.saved.noticeId),
+                };
+            });
             if (!outcome) {
                 return;
             }
-            const { saved, photoFailed } = outcome;
+            const { saved, photoFailed, filesSaved } = outcome;
+            if (!filesSaved) {
+                savedNewRef.current = initialNotice === null;
+                setNotice(saved);
+                setInitialBody(bodyHtml);
+                if (!photoFailed) {
+                    photo.clear();
+                    setImageUrl(saved.imageUrl);
+                }
+                showToast({
+                    variant: "error",
+                    message: photoFailed
+                        ? PHOTO_FAILED_MESSAGE
+                        : "공지는 저장했지만 첨부파일 일부를 반영하지 못했어요",
+                });
+                return;
+            }
             showToast(
                 photoFailed
                     ? { variant: "error", message: PHOTO_FAILED_MESSAGE }
                     : { variant: "success", message: "공지를 저장했어요" },
             );
+            savedNewRef.current = false;
             onSaved?.();
             // 사진만 실패하면 방금 저장한 공지의 수정 화면에서 다시 고르게 한다
             if (photoFailed) {
@@ -264,6 +317,7 @@ export function NoticeForm({ notice, onSaved, onReload }: NoticeFormProps) {
                         title={title.trim() || "제목"}
                         bodyHtml={bodyHtml}
                         imageUrl={shownImage}
+                        attachments={<AttachmentList files={files.shown} />}
                     />
                     <NoticeActions />
                 </div>
@@ -416,6 +470,10 @@ export function NoticeForm({ notice, onSaved, onReload }: NoticeFormProps) {
                                 </p>
                             )}
                         </div>
+                        <NoticeFilesField
+                            files={files}
+                            disabled={saveAction.pending}
+                        />
                         {(
                             [
                                 [

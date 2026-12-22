@@ -36,6 +36,8 @@ interface NoticeContentProps {
     imageUrl?: string | null;
     /** 배지 줄 오른쪽(모달의 넘기기 버튼). */
     aside?: ReactNode;
+    /** 본문 아래 첨부파일 목록. */
+    attachments?: ReactNode;
 }
 
 /** 공지 1건의 내용. 모달·목록·미리보기가 같이 쓴다. */
@@ -48,6 +50,7 @@ export function NoticeContent({
     bodyHtml,
     imageUrl,
     aside,
+    attachments,
 }: NoticeContentProps) {
     return (
         <div className="flex min-w-0 flex-col gap-4">
@@ -74,6 +77,7 @@ export function NoticeContent({
                 className={BODY_CLASS}
                 dangerouslySetInnerHTML={{ __html: bodyHtml }}
             />
+            {attachments}
         </div>
     );
 }

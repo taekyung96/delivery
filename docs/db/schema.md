@@ -9,7 +9,7 @@
 
 | 테이블                 | 역할                                  | 주요 제약                                                                                                          |
 | ---------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `tb_attach_file_group` | 첨부파일 묶음                         | —                                                                                                                  |
+| `tb_attach_file_group` | 첨부파일 묶음                         | `public_yn` CHECK (`N`이면 `/api/files`로 볼 수 없음)                                                              |
 | `tb_attach_file`       | 첨부파일 1건                          | FK → `tb_attach_file_group`, UK `stored_name`, `use_yn` CHECK                                                      |
 | `tb_user`              | 사용자 (역할 3종: 손님·사장님·운영자) | UK `user_email_hash` (NULL 여러 건 허용), `user_status` CHECK(`ACTIVE`·`SUSPENDED`). 로그인 보안 컬럼은 아래 표 |
 | `tb_social_account`    | 간편 로그인 연결                      | FK → `tb_user`, UK (`provider`, `provider_user_id`)                                                                |
@@ -39,14 +39,15 @@
 | `tb_user_otp`          | 인증 앱 연결 (ADR 0033)               | PK·FK `user_id`. `otp_secret_enc`(연결 전 NULL)·`pending_secret_enc`(연결 중) 암호화, `last_used_step`, `registered_at` |
 | `tb_user_otp_recovery_code` | 2차 인증 복구 코드 해시 (10개, 1회용) | FK → `tb_user`, UK (`user_id`, `recovery_code_hash`), `used_yn` CHECK |
 | `tb_admin_audit_log`   | 운영자 작업 기록 (추가 전용)          | FK → `tb_user`(`admin_user_id`), 인덱스 `created_at`. `updated_at` 없음 |
-| `tb_notice`            | 공지·이벤트 (ADR 0032)                | FK → `tb_user`(`created_by_user_id`)·`tb_attach_file_group`(NULL 가능), `notice_type`·`notice_audience`·`popup_yn`·`important_yn`·`use_yn` CHECK, `ends_at > starts_at`, `version`, 인덱스 `starts_at` |
+| `tb_notice`            | 공지·이벤트 (ADR 0032)                | FK → `tb_user`(`created_by_user_id`)·`tb_attach_file_group`(NULL 가능), `notice_type`·`notice_audience`·`popup_yn`·`important_yn`·`use_yn` CHECK, `ends_at > starts_at`, `version`, 인덱스 `starts_at`. `attach_file_group_id`(첨부파일 묶음, NULL 가능) |
+| `tb_notice_read`       | 공지 읽음 (추가 전용, ADR 0034)       | PK `(notice_id, user_id)`, FK → `tb_notice`·`tb_user`, 인덱스 `user_id`. `updated_at` 없음 |
 | `tb_shedlock`          | 예약 작업 잠금 (ShedLock 라이브러리)  | PK `name`                                                                                                          |
 
 ## 공통 규칙
 
 - PK는 `bigserial`(자동 증가 정수), 이름은 `{테이블}_id`(`tb_store.store_id`). JPA는 `GenerationType.IDENTITY`로 매핑한다.
 - 모든 테이블에 `created_at`·`updated_at`(`timestamptz NOT NULL DEFAULT now()`). `updated_at` 갱신은 DB 트리거가 아니라 JPA(`@UpdateTimestamp`)가 맡는다.
-    - **예외:** `tb_shedlock`은 라이브러리가 컬럼을 정해 둔 테이블이라 공통 컬럼을 넣지 않는다. 쌓기만 하고 고치지 않는 이력 테이블(`tb_user_login_history`, `tb_user_password_history`, `tb_mail_send_history`, `tb_admin_audit_log`)은 `created_at`만 둔다.
+    - **예외:** `tb_shedlock`은 라이브러리가 컬럼을 정해 둔 테이블이라 공통 컬럼을 넣지 않는다. 쌓기만 하고 고치지 않는 이력 테이블(`tb_user_login_history`, `tb_user_password_history`, `tb_mail_send_history`, `tb_admin_audit_log`)은 `created_at`만 둔다. `tb_notice_read`는 `read_at`만 둔다.
 - 동시 변경 가능성이 있는 `tb_order`·`tb_payment`에는 `version bigint NOT NULL DEFAULT 0`(JPA `@Version` 낙관적 락용)을 둔다.
 - FK는 모두 `ON DELETE` 기본값(NO ACTION). 연쇄 삭제는 쓰지 않는다. 삭제는 `use_yn`·상태값으로 처리한다. `tb_store`·`tb_menu`는 주문 이력이 참조하므로 행을 지우지 않고 `use_yn`을 `N`으로 바꿔 숨긴다. `tb_menu_category`는 이력이 필요 없어 행을 지운다(참조하던 메뉴의 값은 먼저 비운다). `tb_menu_option_group`·`tb_menu_option`도 행을 지운다(주문에는 복사본이 남는다).
 - 여부 컬럼은 모두 `_yn`(`char(1)`, `Y`/`N`, CHECK). Java는 `boolean` + Hibernate `YesNoConverter`로 매핑한다.
@@ -106,6 +107,9 @@ erDiagram
     tb_code_group ||--|{ tb_code : ""
     tb_user ||--o{ tb_notice : "작성한 운영자"
     tb_attach_file_group |o--o{ tb_notice : "공지 사진"
+    tb_attach_file_group |o--o{ tb_notice : "공지 첨부파일"
+    tb_notice ||--o{ tb_notice_read : ""
+    tb_user ||--o{ tb_notice_read : "읽은 회원"
 ```
 
 ## 이후 작업에서 챙길 것

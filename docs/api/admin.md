@@ -172,13 +172,20 @@
 | 메서드·경로 | 요청 | 응답 |
 | --- | --- | --- |
 | `GET /api/admin/notices` | `?status=ACTIVE\|SCHEDULED\|ENDED&page=` | 목록 모양. 항목 `noticeId, noticeType, noticeAudience, noticeTitle, startsAt, endsAt, important, status, authorName`, `counts`는 `total, active, scheduled, ended`. 게시 중 → 예정 → 종료 순 |
-| `GET /api/admin/notices/{id}` | — | `noticeId, noticeType, noticeAudience, noticeTitle, bodyHtml, startsAt, endsAt, popup, important, imageUrl, version` |
+| `GET /api/admin/notices/{id}` | — | `noticeId, noticeType, noticeAudience, noticeTitle, bodyHtml, startsAt, endsAt, popup, important, imageUrl, version, files: [{attachFileId, fileName, fileSize}]` |
 | `POST /api/admin/notices` | 아래 본문, `Idempotency-Key` | 상세 |
 | `PUT /api/admin/notices/{id}` | 아래 본문 + `version` | 상세. 그사이 다른 운영자가 고쳤으면 `NOTICE_CHANGED`(409) |
 | `DELETE /api/admin/notices/{id}` | — | `null`. 행과 파일은 남기고 `use_yn='N'` |
 | `PUT /api/admin/notices/{id}/image` | multipart `file` | 상세 (메뉴 사진과 같은 검사) |
 | `DELETE /api/admin/notices/{id}/image` | — | 상세. 연결만 끊는다 |
-| `GET /api/owner/notices` (`OWNER`) | `?page=` | 게시를 시작한 사장님·모두 대상 공지(종료 포함). 항목 `noticeId, noticeType, noticeTitle, bodyHtml, startsAt, important, ended, imageUrl` |
+| `POST /api/admin/notices/{id}/files` | multipart `file` 1개, `Idempotency-Key` | 새 파일 ID(숫자). 6번째·형식 오류는 400, 10MB 초과는 `FILE_TOO_LARGE`(413) |
+| `DELETE /api/admin/notices/{id}/files/{fileId}` | — | 상세. 그 공지의 파일이 아니면 404 |
+| `GET /api/admin/notices/{id}/files/{fileId}` | — | 파일 (`attachment`, `nosniff`, `no-store`) |
+| `GET /api/owner/notices/{id}/files/{fileId}` (`OWNER`) | — | 파일. 지금 목록에서 볼 수 있는 공지가 아니면 404 |
+| `GET /api/owner/notices/unread-count` (`OWNER`) | — | 안 읽은 공지 수(숫자). 시작했고 끝나지 않은 것만 |
+| `PUT /api/owner/notices/{id}/read` (`OWNER`) | — | `null`. 여러 번 불러도 같다. 볼 수 없는 공지는 404 |
+| `PUT /api/owner/notices/read-all` (`OWNER`) | — | `null`. 안 읽은 공지를 모두 읽음으로 |
+| `GET /api/owner/notices` (`OWNER`) | `?page=` | 게시를 시작한 사장님·모두 대상 공지(종료 포함). 항목 `noticeId, noticeType, noticeTitle, bodyHtml, startsAt, important, ended, imageUrl, unread, files` |
 | `GET /api/owner/notices/popups` (`OWNER`) | — | 게시 중이고 모달인 공지 최대 5개(중요 먼저, 최근 시작 순) |
 
 - 본문: `noticeType`(`NOTICE`·`EVENT`), `noticeAudience`(`OWNER`·`CUSTOMER`·`ALL`), `noticeTitle`(100자), `bodyHtml`(20,000자), `startsAt`·`endsAt`(오프셋 있는 ISO 8601, 끝이 더 뒤), `popup`, `important`.

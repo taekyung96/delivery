@@ -10,6 +10,10 @@ import { AppSidebar } from "@/components/layout/AppSidebar";
 import { MobileTopBarProvider } from "@/components/layout/MobileTopBarContext";
 import { OwnerProfileMenu } from "@/components/layout/OwnerProfileMenu";
 import {
+    OwnerNoticeUnreadProvider,
+    useNoticeUnread,
+} from "@/components/layout/OwnerNoticeUnreadProvider";
+import {
     OwnerOrdersProvider,
     useOwnerOrders,
 } from "@/components/layout/OwnerOrdersProvider";
@@ -45,9 +49,11 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
     return (
         <OwnerStoreProvider>
             <OwnerOrdersProvider>
-                <OwnerLayoutShell userName={user.userName}>
-                    {children}
-                </OwnerLayoutShell>
+                <OwnerNoticeUnreadProvider>
+                    <OwnerLayoutShell userName={user.userName}>
+                        {children}
+                    </OwnerLayoutShell>
+                </OwnerNoticeUnreadProvider>
             </OwnerOrdersProvider>
         </OwnerStoreProvider>
     );
@@ -64,7 +70,14 @@ function OwnerLayoutShell({
     const { store } = useOwnerStore();
     const { board } = useOwnerOrders();
     const newOrderCount = board?.newOrders.length ?? 0;
-    const badges = { "/owner": newOrderCount };
+    const { count: unreadCount } = useNoticeUnread();
+    const badges = {
+        "/owner": { count: newOrderCount, label: `새 주문 ${newOrderCount}건` },
+        "/owner/notices": {
+            count: unreadCount,
+            label: `안 읽은 공지 ${unreadCount}개`,
+        },
+    };
     const pathname = usePathname();
     const [drawerOpen, setDrawerOpen] = useState(false);
     const menuButtonRef = useRef<HTMLButtonElement>(null);

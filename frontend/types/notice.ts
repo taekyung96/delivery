@@ -1,3 +1,5 @@
+import type { AttachFile } from "@/types/attachment";
+
 export type NoticeType = "NOTICE" | "EVENT";
 export type NoticeAudience = "OWNER" | "CUSTOMER" | "ALL";
 export type NoticeStatus = "SCHEDULED" | "ACTIVE" | "ENDED";
@@ -39,6 +41,7 @@ export interface NoticeSaveRequest {
 export interface NoticeAdminDetail extends Required<NoticeSaveRequest> {
     noticeId: number;
     imageUrl: string | null;
+    files: AttachFile[];
 }
 
 /** 사장님에게 보여 주는 공지. bodyHtml은 서버가 정화한 값이다. */
@@ -51,4 +54,7 @@ export interface OwnerNotice {
     important: boolean;
     ended: boolean;
     imageUrl: string | null;
+    /** 끝나지 않았고 아직 읽지 않은 공지. */
+    unread: boolean;
+    files: AttachFile[];
 }

@@ -3,6 +3,9 @@ package com.delivery.notice.service.impl;
 import com.delivery.audit.entity.AuditAction;
 import com.delivery.audit.service.AdminAuditService;
 import com.delivery.file.service.FileService;
+import com.delivery.file.vo.AttachFileVo;
+import com.delivery.file.vo.CheckedFileVo;
+import com.delivery.file.vo.DownloadFileVo;
 import com.delivery.global.config.ClockConfig;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
@@ -32,9 +35,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * 공지·이벤트 구현.
@@ -44,12 +49,15 @@ import java.util.Objects;
 public class NoticeServiceImpl implements NoticeService {
 
     private static final String IMAGE_PURPOSE = "notice";
+    private static final String ATTACH_PURPOSE = "notice-file";
+    private static final int ATTACH_MAX_COUNT = 5;
     private static final int POPUP_MAX_COUNT = 5;
     private static final List<NoticeAudience> OWNER_AUDIENCES = List.of(NoticeAudience.OWNER, NoticeAudience.ALL);
 
     private final NoticeRepository noticeRepository;
     private final NoticeMapper noticeMapper;
     private final FileService fileService;
+    private final NoticeAttachGroupLinker attachGroupLinker;
     private final AdminAuditService adminAuditService;
     private final Clock clock;
 
@@ -135,26 +143,91 @@ public class NoticeServiceImpl implements NoticeService {
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public PageResponseVo<NoticeOwnerResponseVo, Void> listForOwner(int page) {
-        int safePage = Math.max(page, 0);
-        OffsetDateTime now = OffsetDateTime.now(clock);
-        Page<NoticeEntity> found = noticeRepository.findStarted(OWNER_AUDIENCES, now,
-                PageRequest.of(safePage, PageResponseVo.PAGE_SIZE));
-        return PageResponseVo.of(toOwnerResponses(found.getContent(), now), safePage, found.getTotalElements(), null);
+    public Long addFile(Long noticeId, MultipartFile file) {
+        require(noticeId);
+        // 받을 수 없는 파일로는 묶음을 만들지 않는다
+        CheckedFileVo checked = fileService.checkAttachment(file);
+        Long groupId = attachGroupLinker.ensureGroup(noticeId);
+        return fileService.addAttachment(groupId, ATTACH_PURPOSE, checked, ATTACH_MAX_COUNT,
+                () -> record(AuditAction.NOTICE_FILE_ADD, require(noticeId)));
+    }
+
+    @Override
+    @Transactional
+    public NoticeAdminDetailResponseVo removeFile(Long noticeId, Long attachFileId) {
+        NoticeEntity notice = require(noticeId);
+        fileService.removeAttachment(notice.getAttachFileGroupId(), attachFileId);
+        record(AuditAction.NOTICE_FILE_REMOVE, notice);
+        return toDetail(notice);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<NoticeOwnerResponseVo> popupsForOwner() {
+    public DownloadFileVo downloadFile(Long noticeId, Long attachFileId) {
+        return attachment(require(noticeId), attachFileId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DownloadFileVo downloadFileForOwner(Long noticeId, Long attachFileId) {
+        return attachment(requireVisible(noticeId), attachFileId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long unreadCount(Long userId) {
+        return noticeRepository.countUnread(userId, OWNER_AUDIENCES, OffsetDateTime.now(clock));
+    }
+
+    @Override
+    @Transactional
+    public void markRead(Long userId, Long noticeId) {
+        requireVisible(noticeId);
+        noticeRepository.markRead(List.of(noticeId), userId);
+    }
+
+    @Override
+    @Transactional
+    public void markAllRead(Long userId) {
+        List<Long> unread = noticeRepository.findUnreadIds(userId, OWNER_AUDIENCES, OffsetDateTime.now(clock));
+        if (!unread.isEmpty()) {
+            noticeRepository.markRead(unread, userId);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponseVo<NoticeOwnerResponseVo, Void> listForOwner(Long userId, int page) {
+        int safePage = Math.max(page, 0);
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        Page<NoticeEntity> found = noticeRepository.findStarted(OWNER_AUDIENCES, now,
+                PageRequest.of(safePage, PageResponseVo.PAGE_SIZE));
+        return PageResponseVo.of(toOwnerResponses(found.getContent(), userId, now), safePage,
+                found.getTotalElements(), null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<NoticeOwnerResponseVo> popupsForOwner(Long userId) {
         OffsetDateTime now = OffsetDateTime.now(clock);
         // shortcut: 숨김은 브라우저가 걸러서 앞선 5개를 모두 숨기면 6번째는 모달에 안 뜬다, 문제가 되면 숨긴 ID를 받아 거른다
-        return toOwnerResponses(noticeRepository.findPopups(OWNER_AUDIENCES, now, Limit.of(POPUP_MAX_COUNT)), now);
+        return toOwnerResponses(noticeRepository.findPopups(OWNER_AUDIENCES, now, Limit.of(POPUP_MAX_COUNT)),
+                userId, now);
     }
 
     private NoticeEntity require(Long noticeId) {
         return noticeRepository.findByNoticeIdAndUseTrue(noticeId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOTICE_NOT_FOUND));
+    }
+
+    private NoticeEntity requireVisible(Long noticeId) {
+        return noticeRepository.findVisible(noticeId, OWNER_AUDIENCES, OffsetDateTime.now(clock))
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOTICE_NOT_FOUND));
+    }
+
+    private DownloadFileVo attachment(NoticeEntity notice, Long attachFileId) {
+        return fileService.loadAttachment(notice.getAttachFileGroupId(), attachFileId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
     }
 
     private void apply(NoticeEntity notice, NoticeSaveRequestVo request) {
@@ -188,11 +261,31 @@ public class NoticeServiceImpl implements NoticeService {
         Long fileId = fileService.findActiveFileId(notice.getImageAttachFileGroupId()).orElse(null);
         return new NoticeAdminDetailResponseVo(notice.getNoticeId(), notice.getNoticeType(),
                 notice.getNoticeAudience(), notice.getNoticeTitle(), notice.getBodyHtml(), notice.getStartsAt(),
-                notice.getEndsAt(), notice.isPopup(), notice.isImportant(), FileUrls.of(fileId), notice.getVersion());
+                notice.getEndsAt(), notice.isPopup(), notice.isImportant(), FileUrls.of(fileId), notice.getVersion(),
+                filesOf(attachmentsOf(List.of(notice)), notice));
     }
 
-    /** 사진 ID는 목록 전체를 한 번에 찾는다. */
-    private List<NoticeOwnerResponseVo> toOwnerResponses(List<NoticeEntity> notices, OffsetDateTime now) {
+    private static List<AttachFileVo> filesOf(Map<Long, List<AttachFileVo>> files, NoticeEntity notice) {
+        // Map.of()는 null 키 조회를 거부해 묶음이 없는 공지를 먼저 거른다
+        return notice.getAttachFileGroupId() == null
+                ? List.of()
+                : files.getOrDefault(notice.getAttachFileGroupId(), List.of());
+    }
+
+    /** 첨부 묶음 ID → 파일 목록. 여러 공지를 한 번에 읽는다. */
+    private Map<Long, List<AttachFileVo>> attachmentsOf(List<NoticeEntity> notices) {
+        return fileService.findAttachments(notices.stream()
+                .map(NoticeEntity::getAttachFileGroupId)
+                .filter(Objects::nonNull)
+                .toList());
+    }
+
+    /** 사진 ID·첨부파일·읽음은 목록 전체를 한 번에 찾는다. */
+    private List<NoticeOwnerResponseVo> toOwnerResponses(List<NoticeEntity> notices, Long userId,
+            OffsetDateTime now) {
+        Map<Long, List<AttachFileVo>> files = attachmentsOf(notices);
+        Set<Long> unread = notices.isEmpty() ? Set.of() : new HashSet<>(noticeRepository.findUnreadIdsIn(
+                notices.stream().map(NoticeEntity::getNoticeId).toList(), userId, OWNER_AUDIENCES, now));
         Map<Long, Long> fileIds = fileService.findActiveFileIds(notices.stream()
                 .map(NoticeEntity::getImageAttachFileGroupId)
                 .filter(Objects::nonNull)
@@ -203,7 +296,9 @@ public class NoticeServiceImpl implements NoticeService {
                         notice.statusAt(now) == NoticeStatus.ENDED,
                         notice.getImageAttachFileGroupId() == null
                                 ? null
-                                : FileUrls.of(fileIds.get(notice.getImageAttachFileGroupId()))))
+                                : FileUrls.of(fileIds.get(notice.getImageAttachFileGroupId())),
+                        unread.contains(notice.getNoticeId()),
+                        filesOf(files, notice)))
                 .toList();
     }
 

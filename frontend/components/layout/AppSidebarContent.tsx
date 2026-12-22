@@ -36,10 +36,16 @@ export const SIDEBAR_TONE = {
     idle: "font-medium text-text-secondary hover:bg-bg-muted",
 };
 
+export interface MenuBadge {
+    count: number;
+    /** 읽어 주는 이름 (예: "새 주문 2건"). */
+    label: string;
+}
+
 export interface AppSidebarContentProps {
     menu: AppMenuItem[];
     /** 메뉴 옆에 보여줄 건수(href → 건수). 0이면 그리지 않는다. */
-    badges?: Record<string, number>;
+    badges?: Record<string, MenuBadge>;
     pathname: string;
     /** 로고를 누르면 가는 역할별 첫 화면. */
     homeHref: string;
@@ -116,7 +122,7 @@ export function AppSidebarContent({
             >
                 {menu.map((item, index) => {
                     const active = isMenuActive(item, pathname);
-                    const badge = badges?.[item.href] ?? 0;
+                    const badge = badges?.[item.href]?.count ?? 0;
                     const groupStart = item.group !== menu[index - 1]?.group;
                     return (
                         <Fragment key={item.href}>
@@ -138,13 +144,13 @@ export function AppSidebarContent({
                             <Link
                                 href={item.href}
                                 aria-current={active ? "page" : undefined}
-                                // 접으면 글자가 없어 이름을 직접 준다. 건수는 새 주문 수다
+                                // 접으면 글자가 없어 이름을 직접 준다. 건수가 있으면 무슨 수인지 함께 읽는다
                                 aria-label={
-                                    collapsed
-                                        ? badge > 0
-                                            ? `${item.label}, 새 주문 ${badge}건`
-                                            : item.label
-                                        : undefined
+                                    badge > 0
+                                        ? `${item.label}, ${badges?.[item.href]?.label}`
+                                        : collapsed
+                                          ? item.label
+                                          : undefined
                                 }
                                 onClick={onNavigate}
                                 className={`group relative flex shrink-0 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${

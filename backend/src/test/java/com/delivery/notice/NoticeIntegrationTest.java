@@ -255,11 +255,14 @@ class NoticeIntegrationTest {
         assertThat(JsonPath.<String>read(uploaded, "$.data.imageUrl")).startsWith("/api/files/");
         assertThat(number(uploaded, "$.data.version")).isEqualTo(version);
         assertThat(JsonPath.<String>read(ownerPopups(), "$.data[0].imageUrl")).startsWith("/api/files/");
+        attach(noticeId);
         long popupQueries = countQueries("/api/owner/notices/popups");
         long listQueries = countQueries("/api/owner/notices");
 
         for (int i = 0; i < 2; i++) {
-            upload(number(create(notice("사진 " + i, "OWNER", NOW, NOW.plusDays(1))), "$.data.noticeId"));
+            long more = number(create(notice("사진 " + i, "OWNER", NOW, NOW.plusDays(1))), "$.data.noticeId");
+            upload(more);
+            attach(more);
         }
         assertThat(countQueries("/api/owner/notices/popups")).isEqualTo(popupQueries);
         assertThat(countQueries("/api/owner/notices")).isEqualTo(listQueries);
@@ -328,6 +331,14 @@ class NoticeIntegrationTest {
         imageGroupIds.add(jdbc.queryForObject("SELECT image_attach_file_group_id FROM tb_notice WHERE notice_id = ?",
                 Long.class, noticeId));
         return uploaded;
+    }
+
+    private void attach(long noticeId) throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", png());
+        mockMvc.perform(multipart("/api/admin/notices/" + noticeId + "/files").file(file).with(csrf()).cookie(admin)
+                .header("Idempotency-Key", UUID.randomUUID().toString())).andExpect(status().isOk());
+        imageGroupIds.add(jdbc.queryForObject("SELECT attach_file_group_id FROM tb_notice WHERE notice_id = ?",
+                Long.class, noticeId));
     }
 
     private static byte[] png() throws IOException {

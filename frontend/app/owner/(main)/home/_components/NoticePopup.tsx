@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AttachmentList } from "@/components/common/AttachmentList";
 import { Dialog } from "@/components/common/Dialog";
 import {
     NoticeActions,
     NoticeContent,
 } from "@/components/common/NoticeContent";
+import { useNoticeUnread } from "@/components/layout/OwnerNoticeUnreadProvider";
 import { useAuth } from "@/hooks/useAuth";
-import { fetchNoticePopups } from "@/lib/api/notice";
+import { downloadOwnerNoticeFile, fetchNoticePopups } from "@/lib/api/notice";
 import {
     closeNotices,
     hideNoticesToday,
@@ -87,6 +89,13 @@ export function NoticePopup() {
     }, [userId]);
 
     const notice = notices[index];
+    const { markRead } = useNoticeUnread();
+    // 모달에서 보인 장만 읽음이다
+    useEffect(() => {
+        if (notice?.unread) {
+            markRead(notice.noticeId);
+        }
+    }, [notice, markRead]);
     if (userId === undefined || !notice) {
         return null;
     }
@@ -111,6 +120,14 @@ export function NoticePopup() {
                 title={notice.noticeTitle}
                 bodyHtml={notice.bodyHtml}
                 imageUrl={notice.imageUrl}
+                attachments={
+                    <AttachmentList
+                        files={notice.files}
+                        load={(fileId) =>
+                            downloadOwnerNoticeFile(notice.noticeId, fileId)
+                        }
+                    />
+                }
                 aside={
                     notices.length > 1 && (
                         <span className="-my-2 flex items-center">
