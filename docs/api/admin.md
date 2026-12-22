@@ -154,6 +154,7 @@
 | --- | --- | --- |
 | `MAIL_DAILY_LIMIT` | 정수 1~2,000 (처음 400) | 캠페인 보내기·실패 다시 보내기의 하루(최근 24시간) 한도 |
 | `ADMIN_OTP_ENABLED` | `Y`·`N` (처음 `N`) | 운영자 로그인의 2차 인증 (ADR [0033](../adr/0033-admin-otp.md)). 켤 때 내 인증 앱이 없으면 `OTP_NOT_REGISTERED`(409) |
+| `ADMIN_IDLE_MINUTES` | 정수 10~480 (처음 60) | 운영자 자동 로그아웃 시간(분) (ADR [0035](../adr/0035-admin-idle-logout-password-expiry.md)) |
 
 ### 내 인증 앱 연결
 

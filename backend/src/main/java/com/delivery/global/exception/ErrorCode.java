@@ -24,6 +24,7 @@ public enum ErrorCode {
     ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "이용이 정지된 계정이에요"),
     INVALID_SETUP_TOKEN(HttpStatus.BAD_REQUEST, "링크가 만료됐거나 이미 사용됐어요"),
     INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "다시 로그인해 주세요"),
+    SESSION_IDLE(HttpStatus.UNAUTHORIZED, "오랫동안 사용하지 않아 로그아웃했어요"),
     CSRF_INVALID(HttpStatus.FORBIDDEN, "요청이 만료됐어요. 다시 시도해 주세요"),
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 등록된 이메일이에요"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없어요"),

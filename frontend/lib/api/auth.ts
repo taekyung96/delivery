@@ -79,6 +79,11 @@ export function fetchMe(): Promise<AuthUser> {
     });
 }
 
+/** 운영자가 화면을 사용했음을 알리고 자동 로그아웃 기준 시간을 받는다. */
+export function postActivity(): Promise<{ idleMinutes: number }> {
+    return apiFetch("/api/auth/activity", { method: "POST" });
+}
+
 function postOtp<T>(path: string, body?: object): Promise<T> {
     return apiFetch<T>(path, {
         method: "POST",

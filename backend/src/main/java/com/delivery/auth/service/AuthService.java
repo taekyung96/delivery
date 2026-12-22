@@ -1,6 +1,7 @@
 package com.delivery.auth.service;
 
 import com.delivery.auth.oauth.OAuthUserInfo;
+import com.delivery.auth.vo.AuthActivityResult;
 import com.delivery.auth.vo.AuthLoginRequestVo;
 import com.delivery.auth.vo.AuthPasswordSetupInfoResponseVo;
 import com.delivery.auth.vo.AuthPasswordSetupResponseVo;
@@ -68,4 +69,10 @@ public interface AuthService {
      * 2차 인증 대상은 코드까지 통과한 뒤에만 부른다 (T5).
      */
     AuthTokens completeLogin(Long userId, String userEmailHash, LoginClientInfo clientInfo);
+
+    /**
+     * 운영자가 화면을 사용했음을 남기고 Access 토큰만 새로 만든다. Refresh 토큰은 바꾸지 않는다.
+     * 폐기·만료됐거나 기준 시간이 지난 세션이면 INVALID_REFRESH_TOKEN.
+     */
+    AuthActivityResult recordActivity(Long userId, String refreshToken);
 }

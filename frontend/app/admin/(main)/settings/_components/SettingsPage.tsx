@@ -17,7 +17,26 @@ import { formatFullDateTime } from "@/lib/utils/formatDateTime";
 import { subjectParticle } from "@/lib/utils/koreanParticle";
 import type { SystemSetting } from "@/types/adminQuery";
 import { AdminOtpDialogs, type AdminOtpDialog } from "./AdminOtpDialogs";
-import { MailLimitDialog } from "./MailLimitDialog";
+import { NumberSettingDialog, type NumberSetting } from "./NumberSettingDialog";
+
+/** 값을 눌러 바꾸는 숫자 설정. */
+const IDLE_MINUTES: NumberSetting = {
+    key: "ADMIN_IDLE_MINUTES",
+    min: 10,
+    max: 480,
+    label: "시간 (분)",
+    hint: "10분에서 480분까지 정할 수 있어요. 바꾸면 지금 로그인한 운영자에게도 바로 적용돼요.",
+    savedMessage: "시간을 바꿨어요",
+    failedMessage: "시간을 바꾸지 못했어요",
+};
+const MAIL_LIMIT: NumberSetting = {
+    key: "MAIL_DAILY_LIMIT",
+    min: 1,
+    max: 2000,
+    label: "하루에 보낼 수 있는 수 (1~2,000)",
+    savedMessage: "한도를 바꿨어요",
+    failedMessage: "한도를 바꾸지 못했어요",
+};
 
 /** "2026-12-22 17:20 · 김운영이 바꿈" */
 function changedText(
@@ -56,9 +75,32 @@ function SettingRow({
     );
 }
 
+/** 숫자 설정 한 줄의 오른쪽: 현재 값과 "변경". */
+function NumberValue({
+    setting,
+    unit,
+    onEdit,
+}: {
+    setting: SystemSetting;
+    unit: string;
+    onEdit: () => void;
+}) {
+    return (
+        <div className="flex shrink-0 flex-col items-end gap-2 md:flex-row md:items-center">
+            <strong className="text-body whitespace-nowrap tabular-nums">
+                {Number(setting.settingValue).toLocaleString("ko-KR")}
+                {unit}
+            </strong>
+            <Button variant="outline" size="medium" onClick={onEdit}>
+                변경
+            </Button>
+        </div>
+    );
+}
+
 /** 운영자가 바꿀 수 있는 시스템 설정 화면. */
 export function SettingsPage() {
-    const [editing, setEditing] = useState(false);
+    const [editing, setEditing] = useState<NumberSetting | null>(null);
     const [otpDialog, setOtpDialog] = useState<AdminOtpDialog | null>(null);
     const { run, pending } = useAsyncAction();
     const { showToast } = useToast();
@@ -68,7 +110,13 @@ export function SettingsPage() {
         "설정을 불러오지 못했어요",
     );
     const mailLimit = data?.find(
-        (setting) => setting.settingKey === "MAIL_DAILY_LIMIT",
+        (setting) => setting.settingKey === MAIL_LIMIT.key,
+    );
+    const idleMinutes = data?.find(
+        (setting) => setting.settingKey === IDLE_MINUTES.key,
+    );
+    const editingValue = data?.find(
+        (setting) => setting.settingKey === editing?.key,
     );
     const adminOtp = data?.find(
         (setting) => setting.settingKey === "ADMIN_OTP_ENABLED",
@@ -104,30 +152,46 @@ export function SettingsPage() {
                         // 저장 뒤 다시 불러올 때는 화면을 그대로 둔다
                         loading={loading && !data}
                         loadingLabel="설정을 불러오는 중이에요"
-                        empty={!mailLimit && !adminOtp}
+                        empty={!mailLimit && !adminOtp && !idleMinutes}
                         emptyText="바꿀 수 있는 설정이 없어요."
                     >
-                        {adminOtp && (
+                        {(adminOtp || idleMinutes) && (
                             <SectionCard title="보안" className="max-md:p-4">
-                                <SettingRow
-                                    setting={adminOtp}
-                                    meta={changedText(
-                                        adminOtp,
-                                        otpOn ? "켬" : "끔",
-                                    )}
-                                >
-                                    <div className="flex shrink-0 items-center gap-2">
-                                        <span className="text-caption text-text-tertiary">
-                                            {otpOn ? "켜짐" : "꺼짐"}
-                                        </span>
-                                        <Switch
-                                            checked={otpOn}
-                                            onChange={handleOtpSwitch}
-                                            label={adminOtp.settingName}
-                                            disabled={pending}
+                                {adminOtp && (
+                                    <SettingRow
+                                        setting={adminOtp}
+                                        meta={changedText(
+                                            adminOtp,
+                                            otpOn ? "켬" : "끔",
+                                        )}
+                                    >
+                                        <div className="flex shrink-0 items-center gap-2">
+                                            <span className="text-caption text-text-tertiary">
+                                                {otpOn ? "켜짐" : "꺼짐"}
+                                            </span>
+                                            <Switch
+                                                checked={otpOn}
+                                                onChange={handleOtpSwitch}
+                                                label={adminOtp.settingName}
+                                                disabled={pending}
+                                            />
+                                        </div>
+                                    </SettingRow>
+                                )}
+                                {idleMinutes && (
+                                    <SettingRow
+                                        setting={idleMinutes}
+                                        meta={changedText(idleMinutes)}
+                                    >
+                                        <NumberValue
+                                            setting={idleMinutes}
+                                            unit="분"
+                                            onEdit={() =>
+                                                setEditing(IDLE_MINUTES)
+                                            }
                                         />
-                                    </div>
-                                </SettingRow>
+                                    </SettingRow>
+                                )}
                             </SectionCard>
                         )}
                         {mailLimit && (
@@ -136,21 +200,11 @@ export function SettingsPage() {
                                     setting={mailLimit}
                                     meta={changedText(mailLimit)}
                                 >
-                                    <div className="flex shrink-0 flex-col items-end gap-2 md:flex-row md:items-center">
-                                        <strong className="text-body whitespace-nowrap tabular-nums">
-                                            {Number(
-                                                mailLimit.settingValue,
-                                            ).toLocaleString("ko-KR")}
-                                            통
-                                        </strong>
-                                        <Button
-                                            variant="outline"
-                                            size="medium"
-                                            onClick={() => setEditing(true)}
-                                        >
-                                            변경
-                                        </Button>
-                                    </div>
+                                    <NumberValue
+                                        setting={mailLimit}
+                                        unit="통"
+                                        onEdit={() => setEditing(MAIL_LIMIT)}
+                                    />
                                 </SettingRow>
                             </SectionCard>
                         )}
@@ -161,13 +215,14 @@ export function SettingsPage() {
                     </ListState>
                 </div>
             </PageBody>
-            {editing && mailLimit && (
-                <MailLimitDialog
-                    title={mailLimit.settingName}
-                    value={mailLimit.settingValue}
-                    onClose={() => setEditing(false)}
+            {editing && editingValue && (
+                <NumberSettingDialog
+                    setting={editing}
+                    title={editingValue.settingName}
+                    value={editingValue.settingValue}
+                    onClose={() => setEditing(null)}
                     onSaved={() => {
-                        setEditing(false);
+                        setEditing(null);
                         reload();
                     }}
                 />

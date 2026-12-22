@@ -3,6 +3,8 @@ package com.delivery.auth.controller;
 import com.delivery.auth.cookie.AuthCookieManager;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.auth.service.AuthService;
+import com.delivery.auth.vo.AuthActivityResponseVo;
+import com.delivery.auth.vo.AuthActivityResult;
 import com.delivery.auth.vo.AuthLoginRequestVo;
 import com.delivery.auth.vo.AuthLoginResponseVo;
 import com.delivery.auth.vo.AuthPasswordChangeRequestVo;
@@ -72,6 +74,16 @@ public class AuthApiController {
         return ApiResponse.success(AuthUserResponseVo.from(tokens.user()));
     }
 
+    /** 운영자가 화면을 사용했음을 알린다. Access 쿠키만 새로 내려준다. */
+    @PostMapping("/activity")
+    public ApiResponse<AuthActivityResponseVo> activity(@AuthenticationPrincipal AuthUser authUser,
+            @CookieValue(name = AuthCookieManager.REFRESH_TOKEN, required = false) String refreshToken,
+            HttpServletResponse response) {
+        AuthActivityResult result = authService.recordActivity(authUser.userId(), refreshToken);
+        authCookieManager.addAccessToken(response, result.accessToken(), result.accessTokenTtl());
+        return ApiResponse.success(new AuthActivityResponseVo(result.idleMinutes()));
+    }
+
     @PostMapping("/logout")
     public ApiResponse<Void> logout(
             @CookieValue(name = AuthCookieManager.REFRESH_TOKEN, required = false) String refreshToken,
@@ -83,8 +95,10 @@ public class AuthApiController {
 
     @GetMapping("/me")
     public ApiResponse<AuthUserResponseVo> me(@AuthenticationPrincipal AuthUser authUser) {
+        // 변경 사유는 DB가 아니라 이 세션(Access 토큰)이 막혀 있는지를 따른다
         return ApiResponse.success(AuthUserResponseVo.from(userService.findSummary(authUser.userId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED))));
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED))
+                .blockingOnly(authUser.passwordChangeRequired())));
     }
 
     @PostMapping("/password")

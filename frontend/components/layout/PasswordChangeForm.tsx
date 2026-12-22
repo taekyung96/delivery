@@ -136,6 +136,11 @@ export function PasswordChangeForm({
                     <h1 className="text-title-2 font-bold text-text-primary">
                         비밀번호를 바꿔 주세요
                     </h1>
+                    {!user.passwordChangeReason && (
+                        <p className="text-body-sm text-text-secondary">
+                            바꾸면 다른 기기에서는 모두 로그아웃돼요.
+                        </p>
+                    )}
                 </div>
                 {user.passwordChangeReason === "EXPIRED" && (
                     <NoticeBox
@@ -210,7 +215,16 @@ export function PasswordChangeForm({
                     비밀번호 바꾸기
                 </Button>
                 <div className="flex justify-center">
-                    <LogoutButton variant="link" loginPath={loginPath} />
+                    {user.passwordChangeReason ? (
+                        <LogoutButton variant="link" loginPath={loginPath} />
+                    ) : (
+                        <a
+                            href={continuePath}
+                            className="inline-flex min-h-11 items-center px-3 text-label text-text-secondary underline"
+                        >
+                            나중에 바꾸기
+                        </a>
+                    )}
                 </div>
             </form>
         </AuthCard>

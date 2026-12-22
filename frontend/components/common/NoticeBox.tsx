@@ -10,6 +10,8 @@ interface NoticeBoxProps {
     /** 왼쪽 아이콘과 오른쪽 동작 버튼 (선택). */
     icon?: ReactNode;
     action?: ReactNode;
+    /** 768px 미만에서 동작 버튼을 글 아래에 꽉 차게 둔다. */
+    stackAction?: boolean;
     /** 기본값(warn=alert, info=status) 대신 쓸 role. */
     role?: "alert" | "status";
 }
@@ -40,13 +42,14 @@ export function NoticeBox({
     description,
     icon,
     action,
+    stackAction = false,
     role = variant === "warn" ? "alert" : "status",
 }: NoticeBoxProps) {
     const classes = VARIANT_CLASS[variant];
     return (
         <div
             role={role}
-            className={`flex items-center gap-3 rounded-md px-4 py-3 ${classes.box}`}
+            className={`flex gap-3 rounded-md px-4 py-3 ${stackAction ? "flex-col md:flex-row md:items-center" : "items-center"} ${classes.box}`}
         >
             {icon}
             <span className="flex min-w-0 flex-1 flex-col gap-1">

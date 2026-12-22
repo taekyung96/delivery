@@ -30,8 +30,12 @@ public class AuthCookieManager {
     private final AuthCookieProperties authCookieProperties;
 
     public void addTokens(HttpServletResponse response, AuthTokens tokens) {
-        addCookie(response, ACCESS_TOKEN, tokens.accessToken(), "/", jwtProperties.accessTokenTtl());
+        addAccessToken(response, tokens.accessToken(), tokens.accessTokenTtl());
         addCookie(response, REFRESH_TOKEN, tokens.refreshToken(), REFRESH_TOKEN_PATH, jwtProperties.refreshTokenTtl());
+    }
+
+    public void addAccessToken(HttpServletResponse response, String token, Duration ttl) {
+        addCookie(response, ACCESS_TOKEN, token, "/", ttl);
     }
 
     public void addOtpPending(HttpServletResponse response, String token) {

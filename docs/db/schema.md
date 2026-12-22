@@ -1,6 +1,6 @@
 # DB 스키마
 
-- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019) + `V3`~`V6`(로그인 보안·메일, ADR 0020) + `V7`(사장님 1명당 가게 1개) + `V8`(메뉴 설명) + `V9`(멱등 키, ADR 0021) + `V10`(주문 접수, ADR 0023) + `V11`(가게 분류 여러 개, ADR 0024) + `V14`(조회용 인덱스: `tb_user_login_history.created_at`, `tb_order.created_at`, `tb_order (store_id, paid_at)`) + `V15`(로그인 실패 사유에 `SUSPENDED` 추가, 컬럼 설명만 변경) + `V16`(메뉴 카테고리·순서, ADR 0027) + `V17`(대표 메뉴 표시 `tb_menu.signature_yn`, ADR 0028) + `V18`(메뉴 옵션·주문 옵션, ADR 0030) + `V19`(시스템 설정·운영자 작업 기록, ADR 0031) + `V20`(공지·이벤트, ADR 0032) + `V21`(운영자 2차 인증, ADR 0033). 위치 `backend/src/main/resources/db/migration/`
+- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019) + `V3`~`V6`(로그인 보안·메일, ADR 0020) + `V7`(사장님 1명당 가게 1개) + `V8`(메뉴 설명) + `V9`(멱등 키, ADR 0021) + `V10`(주문 접수, ADR 0023) + `V11`(가게 분류 여러 개, ADR 0024) + `V14`(조회용 인덱스: `tb_user_login_history.created_at`, `tb_order.created_at`, `tb_order (store_id, paid_at)`) + `V15`(로그인 실패 사유에 `SUSPENDED` 추가, 컬럼 설명만 변경) + `V16`(메뉴 카테고리·순서, ADR 0027) + `V17`(대표 메뉴 표시 `tb_menu.signature_yn`, ADR 0028) + `V18`(메뉴 옵션·주문 옵션, ADR 0030) + `V19`(시스템 설정·운영자 작업 기록, ADR 0031) + `V20`(공지·이벤트, ADR 0032) + `V21`(운영자 2차 인증, ADR 0033) + `V22`(공지 첨부·읽음, ADR 0034) + `V23`(자동 로그아웃·90일 적용 시점, ADR 0035). 위치 `backend/src/main/resources/db/migration/`
 - 컬럼 상세는 DB 코멘트(`COMMENT ON`)가 원본이다. 이 문서는 전체 구조를 보는 용도다.
 - 스키마를 바꾸는 마이그레이션을 추가하면 이 문서의 표·ERD도 같이 고친다.
 - 이름 규칙은 `.claude/rules/db.md`와 ADR 0019를 따른다 (`tb_` 접두어, 풀네임 컬럼, `{테이블}_id` 기본키, `_yn` 여부, `_at` 일시).
@@ -13,7 +13,7 @@
 | `tb_attach_file`       | 첨부파일 1건                          | FK → `tb_attach_file_group`, UK `stored_name`, `use_yn` CHECK                                                      |
 | `tb_user`              | 사용자 (역할 3종: 손님·사장님·운영자) | UK `user_email_hash` (NULL 여러 건 허용), `user_status` CHECK(`ACTIVE`·`SUSPENDED`). 로그인 보안 컬럼은 아래 표 |
 | `tb_social_account`    | 간편 로그인 연결                      | FK → `tb_user`, UK (`provider`, `provider_user_id`)                                                                |
-| `tb_refresh_token`     | Refresh 토큰 해시                     | FK → `tb_user`, UK `token_hash`, `revoked_yn` CHECK                                                                |
+| `tb_refresh_token`     | Refresh 토큰 해시                     | FK → `tb_user`, UK `token_hash`, `revoked_yn`·`password_expired_yn` CHECK. `last_active_at`(마지막 사용, 재발급해도 유지) |
 | `tb_user_login_history` | 로그인 시도 이력 (잠금 계산 기준)    | FK → `tb_user`(알 수 없는 이메일이면 NULL), `login_type`·`success_yn` CHECK. `updated_at` 없음(행을 고치지 않음)   |
 | `tb_password_setup_token` | 비밀번호 설정 링크 토큰 해시 (1시간, 1회용) | FK → `tb_user`, UK `token_hash`, `used_yn` CHECK                                                         |
 | `tb_user_password_history` | 지난 비밀번호 해시 (최근 3개 재사용 금지) | FK → `tb_user`. `updated_at` 없음                                                                          |
@@ -35,7 +35,7 @@
 | `tb_order_item`        | 주문 메뉴 (주문 시점 이름·가격)       | FK → `tb_order`·`tb_menu`, 수량 ≥ 1. `unit_price`는 옵션 추가 금액을 더한 1개 가격                                                                                |
 | `tb_order_item_option` | 주문 메뉴의 옵션 (주문 시점 복사본)   | FK → `tb_order_item`, `extra_amount` ≥ 0. 메뉴 옵션 테이블은 참조하지 않는다 |
 | `tb_payment`           | 결제 승인 결과                        | UK `order_id`(주문당 결제 1건), UK `payment_key`, FK → `tb_order`                                                  |
-| `tb_system_setting`    | 운영자가 바꾸는 설정 (ADR 0031)       | PK `setting_key`(자연키), FK → `tb_user`(`updated_by_user_id`, 처음 값이면 NULL). 비밀값은 두지 않는다. 초기 행 `MAIL_DAILY_LIMIT`·`ADMIN_OTP_ENABLED`(`N`) |
+| `tb_system_setting`    | 운영자가 바꾸는 설정 (ADR 0031)       | PK `setting_key`(자연키), FK → `tb_user`(`updated_by_user_id`, 처음 값이면 NULL). 비밀값은 두지 않는다. 초기 행 `MAIL_DAILY_LIMIT`·`ADMIN_OTP_ENABLED`(`N`)·`ADMIN_IDLE_MINUTES`(60) |
 | `tb_user_otp`          | 인증 앱 연결 (ADR 0033)               | PK·FK `user_id`. `otp_secret_enc`(연결 전 NULL)·`pending_secret_enc`(연결 중) 암호화, `last_used_step`, `registered_at` |
 | `tb_user_otp_recovery_code` | 2차 인증 복구 코드 해시 (10개, 1회용) | FK → `tb_user`, UK (`user_id`, `recovery_code_hash`), `used_yn` CHECK |
 | `tb_admin_audit_log`   | 운영자 작업 기록 (추가 전용)          | FK → `tb_user`(`admin_user_id`), 인덱스 `created_at`. `updated_at` 없음 |

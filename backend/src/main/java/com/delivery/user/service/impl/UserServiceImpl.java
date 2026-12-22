@@ -190,7 +190,10 @@ public class UserServiceImpl implements UserService {
                 ? null
                 : PasswordChangeReason.of(user.isPasswordChangeRequired(), user.getPasswordChangedAt(),
                         OffsetDateTime.now(clock));
-        return new UserSummaryVo(user.getUserId(), user.getUserName(), user.getUserRole(), reason);
+        OffsetDateTime expiresAt = user.getUserRole() == UserRole.CUSTOMER
+                ? null
+                : PasswordChangeReason.expiresAt(user.getPasswordChangedAt());
+        return new UserSummaryVo(user.getUserId(), user.getUserName(), user.getUserRole(), reason, expiresAt);
     }
 
     @Override

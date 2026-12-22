@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { isForcedLeave } from "@/lib/utils/leavePage";
 
 const MESSAGE = "저장하지 않은 내용이 있어요. 나갈까요?";
 
@@ -14,7 +15,9 @@ export function useUnsavedGuard(dirty: boolean): void {
             return;
         }
         function handleBeforeUnload(event: BeforeUnloadEvent) {
-            event.preventDefault();
+            if (!isForcedLeave()) {
+                event.preventDefault();
+            }
         }
         function handleClick(event: MouseEvent) {
             const link = (event.target as Element).closest?.(

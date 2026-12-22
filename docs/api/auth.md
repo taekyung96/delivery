@@ -16,6 +16,7 @@
 | `GET /api/auth/csrf` | 모두 | — | `null` | `XSRF-TOKEN` 설정 |
 | `POST /api/auth/login` | 모두 | `{ email, password }` | `{ user, otpStep }` (§3) | `ACCESS_TOKEN`(`Path=/`), `REFRESH_TOKEN`(`Path=/api/auth`) 설정. 2차 인증 대상이면 `OTP_PENDING`만 |
 | `POST /api/auth/refresh` | 모두 | `REFRESH_TOKEN` 쿠키 | `AuthUser` | 두 토큰 새로 설정(로테이션) |
+| `POST /api/auth/activity` | `ADMIN` | `REFRESH_TOKEN` 쿠키 | `{ idleMinutes }` | Access 토큰만 새로 설정. 살아 있는 세션이 아니면 401 |
 | `POST /api/auth/logout` | 모두 | `REFRESH_TOKEN` 쿠키(없어도 됨) | `null` | 두 토큰 삭제(값 비우고 `Max-Age=0`) |
 | `GET /api/auth/me` | 로그인 | — | `AuthUser` | — |
 | `POST /api/auth/password` | 로그인 | `{ currentPassword, newPassword }` | `AuthUser` | 두 토큰 새로 설정. 다른 기기의 토큰은 모두 폐기 |
@@ -26,8 +27,8 @@
 | `POST /api/admin/users/{userId}/suspend` | `ADMIN` | — | `null` | — (대상의 토큰 전부 폐기) |
 | `POST /api/admin/users/{userId}/activate` | `ADMIN` | — | `null` | — |
 
-- `AuthUser` = `{ userId, userName, userRole, passwordChangeReason }`. `userRole`은 `CUSTOMER`·`OWNER`·`ADMIN` 중 하나, `passwordChangeReason`은 `EXPIRED`(바꾼 지 90일 경과)·`INITIAL`(운영자 초기 비밀번호)·`null`.
-- `passwordChangeReason`이 있으면 비밀번호를 바꾸기 전까지 아래 5개 외의 요청은 `PASSWORD_CHANGE_REQUIRED`(403)로 막힌다: `POST /api/auth/password`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/auth/csrf`, `POST /api/auth/refresh`. 화면은 이 오류를 받으면 비밀번호 변경 화면으로 보낸다.
+- `AuthUser` = `{ userId, userName, userRole, passwordChangeReason, passwordExpiresAt }`. `userRole`은 `CUSTOMER`·`OWNER`·`ADMIN` 중 하나, `passwordChangeReason`은 `EXPIRED`(바꾼 지 90일 경과)·`INITIAL`(운영자 초기 비밀번호)·`null`. **막아야 할 때만** 값이 있다 — `EXPIRED`는 만료된 뒤 새로 로그인한 세션만이고, 로그인 중에 90일이 지나면 `null`이다. `/me`는 Access 토큰의 `pwd_change`를 따른다. `passwordExpiresAt`은 안내용 만료 일시(바꾼 일시 + 90일, 손님은 `null`) (ADR [0035](../adr/0035-admin-idle-logout-password-expiry.md)).
+- `passwordChangeReason`이 있으면 비밀번호를 바꾸기 전까지 아래 6개 외의 요청은 `PASSWORD_CHANGE_REQUIRED`(403)로 막힌다: `POST /api/auth/password`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/auth/csrf`, `POST /api/auth/refresh`, `POST /api/auth/activity`. 화면은 이 오류를 받으면 비밀번호 변경 화면으로 보낸다.
 - `setupUrl`은 메일을 보내지 못했고 `app.mail.expose-setup-url-when-unsent=true`(local 프로파일만)일 때만 담긴다.
 - 정지·해제 대상은 사장님만이다. 운영자 자신이나 다른 역할이면 `FORBIDDEN`.
 - `POST /api/auth/login`·`refresh`·`logout`·`password-setup`은 비로그인 상태에서도 호출할 수 있게 `permitAll`이다(로그인 전이거나, 만료된 토큰으로도 로그아웃할 수 있어야 하기 때문).
@@ -119,7 +120,7 @@
 
 | 이름            | 속성                                                          | 용도                            |
 | --------------- | ------------------------------------------------------------- | ------------------------------- |
-| `ACCESS_TOKEN`  | HttpOnly·SameSite=Lax·`Path=/`·30분                           | JWT. 매 요청의 인증에 쓰인다    |
+| `ACCESS_TOKEN`  | HttpOnly·SameSite=Lax·`Path=/`·30분(운영자는 자동 로그아웃 시각까지만) | JWT. 매 요청의 인증에 쓰인다    |
 | `REFRESH_TOKEN` | HttpOnly·SameSite=Lax·`Path=/api/auth`·14일                   | 재발급·로그아웃 요청에만 실린다 |
 | `XSRF-TOKEN`    | SameSite=Lax (HttpOnly 아님 — 화면이 읽어서 헤더에 넣어야 함) | CSRF 방어용 토큰                |
 
@@ -146,6 +147,7 @@
 | `INVALID_SETUP_TOKEN`   | 400       | 설정 링크가 만료·사용됨·없음                                                    |
 | `INVALID_REFRESH_TOKEN` | 401       | Refresh 토큰이 없거나·만료·폐기됨 — 다시 로그인 필요                            |
 | `FORBIDDEN`             | 403       | 로그인은 했지만 역할 권한이 없음                                                |
+| `SESSION_IDLE`          | 401       | 운영자가 기준 시간 동안 사용하지 않음 — 다시 로그인                             |
 | `CSRF_INVALID`          | 403       | `X-XSRF-TOKEN` 헤더가 없거나 쿠키 값과 다름 (권한 문제가 아니라 토큰이 낡은 것) |
 | `DUPLICATE_EMAIL`       | 409       | 사장님 등록 시 같은 이메일이 이미 있음                                          |
 | `NOT_FOUND`             | 404       | 대상 없음 (없는 사용자, 매핑 없는 경로)                                         |
@@ -159,7 +161,8 @@
     - **10초 유예**: 방금 폐기(교체)된 토큰이 10초 안에 다시 오면, 같은 쿠키를 공유하는 여러 탭이 거의 동시에 재발급을 시도한 정상 상황으로 보고 `INVALID_REFRESH_TOKEN`만 돌려준다. 전체 폐기는 하지 않는다.
     - 그보다 늦게(10초 이후) 재사용됐거나, 조회 시점엔 안 폐기였는데 막 폐기된 경우(동시 UPDATE 경합)가 아니라면 탈취로 보고 그 회원의 Refresh 토큰을 **모두** 폐기한다.
 3. 토큰이 만료됐으면 `INVALID_REFRESH_TOKEN`.
-4. 새 Access 토큰 + 새 Refresh 토큰을 발급한다(로테이션). 기존 토큰은 그대로 폐기 상태로 남는다.
+4. 새 Access 토큰 + 새 Refresh 토큰을 발급한다(로테이션). 기존 토큰은 그대로 폐기 상태로 남는다. `last_active_at`·`password_expired_yn`은 새 행으로 그대로 옮긴다.
+5. 운영자는 `last_active_at + ADMIN_IDLE_MINUTES + 2분`이 지났으면 새로 발급하지 않고 `SESSION_IDLE`(2번에서 폐기한 것은 유지). 화면은 이 응답을 받으면 로그아웃을 호출해 쿠키를 지우고 `/admin/login?reason=idle`로 간다.
 
 - WAS가 여러 대여도 2번의 조건부 `UPDATE`가 DB에서 한 번만 성공하므로 동시 재발급이 안전하게 막힌다.
 - 프론트(`lib/api/client.ts`)는 여러 요청이 동시에 401을 받아도 재발급 요청을 한 번만 보낸다. 재발급이 실패해도 원래 요청을 한 번 더 보낸다 — 다른 탭이 먼저 재발급해 쿠키가 이미 바뀌었을 수 있기 때문이다.

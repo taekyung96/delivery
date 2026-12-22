@@ -57,11 +57,13 @@ class AuthServiceImplTest {
     /** issueTokens가 참조하는 회원 요약·JWT 발급·Refresh TTL을 세팅한다. loginSocial은 계정 상태도 먼저 본다 (A1). */
     private void stubIssueTokens(Long userId) {
         when(userService.findSummary(userId))
-                .thenReturn(Optional.of(new UserSummaryVo(userId, "닉네임", UserRole.CUSTOMER, null)));
+                .thenReturn(Optional.of(new UserSummaryVo(userId, "닉네임", UserRole.CUSTOMER, null, null)));
         when(userService.findAuthStatus(userId))
                 .thenReturn(Optional.of(new UserAuthStatusVo(null, UserStatus.ACTIVE)));
         when(jwtProperties.refreshTokenTtl()).thenReturn(Duration.ofDays(14));
-        when(jwtProvider.createAccessToken(userId, UserRole.CUSTOMER, false)).thenReturn("access-token");
+        when(jwtProperties.accessTokenTtl()).thenReturn(Duration.ofMinutes(30));
+        when(jwtProvider.createAccessToken(userId, UserRole.CUSTOMER, false, Duration.ofMinutes(30)))
+                .thenReturn("access-token");
     }
 
     @Test

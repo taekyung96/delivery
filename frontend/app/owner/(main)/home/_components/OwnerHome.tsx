@@ -9,6 +9,7 @@ import { PageLoading } from "@/components/common/PageLoading";
 import { StatCard } from "@/components/common/StatCard";
 import { useOwnerOrders } from "@/components/layout/OwnerOrdersProvider";
 import { useOwnerStore } from "@/components/layout/OwnerStoreProvider";
+import { PasswordExpiryBanner } from "@/components/layout/PasswordExpiryBanner";
 import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useLoad } from "@/hooks/useLoad";
@@ -94,6 +95,7 @@ function HomeDashboard() {
             />
             <PageBody>
                 <div className="flex flex-col gap-3 md:gap-4">
+                    <PasswordExpiryBanner />
                     <CurrentOrders />
                     {home.error && (
                         <p

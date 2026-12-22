@@ -1,6 +1,11 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import {
+    useEffect,
+    useState,
+    useSyncExternalStore,
+    type FormEvent,
+} from "react";
 import { AuthCard } from "@/components/layout/AuthCard";
 import { Button } from "@/components/common/Button";
 import { Logo } from "@/components/common/Logo";
@@ -15,6 +20,12 @@ import { login, logout, setupLoginOtp } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { passwordPathFor } from "@/lib/constants/authRoutes";
 import { formatHourMinute } from "@/lib/utils/formatDateTime";
+import {
+    formatIdleDuration,
+    readIdleNotice,
+    returnPathOf,
+    type IdleNotice,
+} from "@/lib/utils/idleLogout";
 import { forgetClosedNotices } from "@/lib/utils/noticeHidden";
 import type { AuthUser, UserRole } from "@/types/auth";
 
@@ -30,6 +41,9 @@ interface EmailLoginFormProps {
     /** 있으면 "비밀번호를 잊으셨나요?" 링크를 보여주고, 누르면 이 안내 문구를 펼친다 */
     forgotPasswordHelp?: string;
 }
+
+/** 주소와 저장값은 화면이 떠 있는 동안 바뀌지 않아 구독하지 않는다. */
+const subscribeNothing = () => () => {};
 
 /**
  * 사장님·운영자 이메일 로그인 폼. 다른 역할 계정으로 로그인하면 바로 로그아웃하고 안내한다.
@@ -54,6 +68,13 @@ export function EmailLoginForm({
     const [otpStep, setOtpStep] = useState<OtpLoginStep | null>(null);
     const [lockedByCode, setLockedByCode] = useState(false);
     const [otpExpired, setOtpExpired] = useState(false);
+    // 자동 로그아웃(?reason=idle)은 운영자만 있다
+    const idleText = useSyncExternalStore(
+        subscribeNothing,
+        () => (expectedRole === "ADMIN" ? readIdleNotice() : null),
+        () => null,
+    );
+    const idle = idleText ? (JSON.parse(idleText) as IdleNotice) : null;
 
     // 잠금 해제 시각이 지나면 다시 시도해 보지 않아도 자동으로 입력·버튼을 활성화한다.
     // 이미 지난 시각이어도 setTimeout(0)으로 다음 틱에 풀어, 이펙트 본문에서 곧바로 상태를 바꾸지 않는다
@@ -83,7 +104,9 @@ export function EmailLoginForm({
         // cacheComponents가 보존하는 입력값을 지우도록 로그인 경계를 넘을 때는 하드 이동한다
         const destination = user.passwordChangeReason
             ? passwordPathFor(successPath)
-            : successPath;
+            : idle
+              ? returnPathOf(idle, successPath)
+              : successPath;
         window.location.replace(destination);
     }
 
@@ -189,6 +212,13 @@ export function EmailLoginForm({
                         {title}
                     </h1>
                 </div>
+                {idle && (
+                    <NoticeBox
+                        variant="info"
+                        title={`${idle.minutes ? `${formatIdleDuration(idle.minutes)} 동안` : "오랫동안"} 사용하지 않아 로그아웃했어요`}
+                        description="다시 로그인하면 보던 화면으로 돌아가요."
+                    />
+                )}
                 <TextField
                     label="이메일"
                     type="email"

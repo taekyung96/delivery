@@ -42,15 +42,28 @@ public class RefreshTokenEntity extends BaseTimeEntity {
     @Column(name = "revoked_yn", nullable = false)
     private boolean revoked;
 
-    private RefreshTokenEntity(Long userId, String tokenHash, OffsetDateTime expiresAt) {
+    /** 마지막으로 화면을 사용한 일시. 재발급해도 그대로 옮긴다. */
+    @Column(name = "last_active_at", nullable = false)
+    private OffsetDateTime lastActiveAt;
+
+    /** 로그인할 때 비밀번호가 만료돼 있었는지. 재발급해도 그대로 옮긴다. */
+    @Convert(converter = YesNoConverter.class)
+    @Column(name = "password_expired_yn", nullable = false)
+    private boolean passwordExpired;
+
+    private RefreshTokenEntity(Long userId, String tokenHash, OffsetDateTime expiresAt,
+                               OffsetDateTime lastActiveAt, boolean passwordExpired) {
         this.userId = userId;
         this.tokenHash = tokenHash;
         this.expiresAt = expiresAt;
+        this.lastActiveAt = lastActiveAt;
+        this.passwordExpired = passwordExpired;
     }
 
     /** 새 Refresh 토큰을 발급 상태로 만든다. */
-    public static RefreshTokenEntity issue(Long userId, String tokenHash, OffsetDateTime expiresAt) {
-        return new RefreshTokenEntity(userId, tokenHash, expiresAt);
+    public static RefreshTokenEntity issue(Long userId, String tokenHash, OffsetDateTime expiresAt,
+                                           OffsetDateTime lastActiveAt, boolean passwordExpired) {
+        return new RefreshTokenEntity(userId, tokenHash, expiresAt, lastActiveAt, passwordExpired);
     }
 
     public boolean isExpired(OffsetDateTime now) {

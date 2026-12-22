@@ -8,25 +8,35 @@ import { useToast } from "@/components/common/Toast";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { changeSystemSetting } from "@/lib/api/adminQuery";
 import { messageOf } from "@/lib/api/client";
+import type { SystemSettingKey } from "@/types/adminQuery";
 
-/** 서버의 SystemSettingKey.MAIL_DAILY_LIMIT 범위와 같다. 실제 검사는 서버가 한다. */
-const MIN = 1;
-const MAX = 2000;
+/** 숫자 설정마다 다른 값. 범위는 서버의 SystemSettingKey와 같고 실제 검사는 서버가 한다. */
+export interface NumberSetting {
+    key: SystemSettingKey;
+    min: number;
+    max: number;
+    label: string;
+    hint?: string;
+    savedMessage: string;
+    failedMessage: string;
+}
 
-interface MailLimitDialogProps {
+interface NumberSettingDialogProps {
+    setting: NumberSetting;
     title: string;
     value: string;
     onClose: () => void;
     onSaved: () => void;
 }
 
-/** 하루 메일 발송 한도를 바꾸는 창. 열 때마다 새로 만들어 현재 값으로 시작한다. */
-export function MailLimitDialog({
+/** 숫자 설정을 바꾸는 창. 열 때마다 새로 만들어 현재 값으로 시작한다. */
+export function NumberSettingDialog({
+    setting,
     title,
     value,
     onClose,
     onSaved,
-}: MailLimitDialogProps) {
+}: NumberSettingDialogProps) {
     const [input, setInput] = useState(value);
     const [error, setError] = useState<string>();
     const { run, pending } = useAsyncAction();
@@ -35,18 +45,27 @@ export function MailLimitDialog({
     async function handleSubmit(event: FormEvent) {
         event.preventDefault();
         const number = Number(input);
-        if (!/^\d+$/.test(input) || number < MIN || number > MAX) {
-            setError("1부터 2,000 사이의 숫자를 입력해 주세요");
+        if (
+            !/^\d+$/.test(input) ||
+            number < setting.min ||
+            number > setting.max
+        ) {
+            setError(
+                `${setting.min.toLocaleString("ko-KR")}부터 ${setting.max.toLocaleString("ko-KR")} 사이의 숫자를 입력해 주세요`,
+            );
             return;
         }
         try {
             await run(async () => {
-                await changeSystemSetting("MAIL_DAILY_LIMIT", input);
-                showToast({ variant: "success", message: "한도를 바꿨어요" });
+                await changeSystemSetting(setting.key, input);
+                showToast({
+                    variant: "success",
+                    message: setting.savedMessage,
+                });
                 onSaved();
             });
         } catch (err) {
-            setError(messageOf(err, "한도를 바꾸지 못했어요"));
+            setError(messageOf(err, setting.failedMessage));
         }
     }
 
@@ -58,7 +77,7 @@ export function MailLimitDialog({
                 className="flex flex-col gap-4"
             >
                 <TextField
-                    label="하루에 보낼 수 있는 수 (1~2,000)"
+                    label={setting.label}
                     inputMode="numeric"
                     value={input}
                     error={error}
@@ -67,6 +86,11 @@ export function MailLimitDialog({
                         setError(undefined);
                     }}
                 />
+                {setting.hint && (
+                    <p className="text-caption text-text-tertiary">
+                        {setting.hint}
+                    </p>
+                )}
                 <div className="flex gap-2 md:justify-end">
                     <Button
                         variant="secondary"

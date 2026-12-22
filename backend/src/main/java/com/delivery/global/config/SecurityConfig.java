@@ -86,6 +86,8 @@ public class SecurityConfig {
                         // 코드값(ADR 0005)·첨부파일 조회(ADR 0008)는 손님 화면에서도 비로그인으로 쓴다
                         .requestMatchers(HttpMethod.GET, "/api/codes/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/files/**").permitAll()
+                        // 자동 로그아웃의 활동 알림은 운영자만 (ADR 0035)
+                        .requestMatchers(HttpMethod.POST, "/api/auth/activity").hasRole("ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/owner/**").hasRole("OWNER")
                         .anyRequest().authenticated())

@@ -47,8 +47,8 @@
 | `/admin/stores` (가게 조회) | `AdminStores` · 모바일 `AdminMobileStores` | 1280px 미만은 등록일 열 생략 |
 | `/admin/stores/{storeId}` (가게 상세) | `AdminStoreDetail` | 태블릿·모바일은 시안 없음. 1024px 미만 한 칸 |
 | `/owner/orders` (지난 주문) | `OwnerOrderHistory` · 모바일 `OwnerMobileOrderHistory` | 768px 이상은 옆 패널(`?orderId=`), 모바일은 `/owner/orders/{id}?from=history` |
-| `/owner/home` 비밀번호 90일 안내 | `OwnerPasswordSoon`(7일 전부터)·`OwnerPasswordOver`(90일 지남)·`OwnerPasswordLater`(안내에서 들어온 변경 화면) · 모바일 `OwnerMobilePasswordOver` (`mock-idle/`) | 승인 대기. 메모 `oPwRule` |
-| 운영자 자동 로그아웃 (`(main)` 전체, `/admin/login`, `/admin/settings`) | `AdminIdleWarning`·`AdminLoginIdle`·`AdminSettingsIdle`·`AdminSettingsIdleEdit` · 모바일 `AdminMobileIdleWarning`·`AdminMobileSettingsIdle` (`mock-idle/`) | 승인 대기. 1시간, 메모 `aIdleRule` |
+| `/owner/home` 비밀번호 90일 안내 | `OwnerPasswordSoon`(7일 전부터)·`OwnerPasswordOver`(90일 지남)·`OwnerPasswordLater`(안내에서 들어온 변경 화면) · 모바일 `OwnerMobilePasswordOver` (`mock-idle/`) | 승인. 메모 `oPwRule` |
+| 운영자 자동 로그아웃 (`(main)` 전체, `/admin/login`, `/admin/settings`) | `AdminIdleWarning`·`AdminLoginIdle`·`AdminSettingsIdle`·`AdminSettingsIdleEdit` · 모바일 `AdminMobileIdleWarning`·`AdminMobileSettingsIdle` (`mock-idle/`) | 승인. 1시간, 메모 `aIdleRule` |
 | 공지 첨부파일 (`/admin/notices` 작성·수정, `/owner/notices`, 공지 모달) | `AdminNoticeEditFiles`·`AdminNoticeEditFilesError`·`OwnerNoticeFiles`·`OwnerNoticeListFiles` · 모바일 `AdminMobileNoticeEditFiles`·`OwnerMobileNoticeFiles`·`OwnerMobileNoticeListFiles` (`mock-nfile/`) | 승인. 파일 5개·10MB, 저장을 눌러야 반영 (ADR 0034) |
 | 공지 읽음 표시 (`/owner/notices`, 왼쪽 메뉴) | `OwnerNoticeListUnread`·`OwnerHomeNoticeUnread` · 모바일 `OwnerMobileNoticeListUnread` (`mock-nread/`) | 승인. 안 읽음 = 파란 점 + 굵은 제목 (ADR 0034) |
 | `/admin/login` 2차 인증 단계 (같은 주소) | `AdminOtpCode`·`AdminOtpCodeError`·`AdminOtpSetup`·`AdminOtpRecoveryCodes`·`AdminOtpRecovery` · 모바일 `AdminMobileOtpSetup`·`AdminMobileOtpCode` (`mock-opt/`) | 코드 → 복구 코드 → 연결 → 복구 코드 보기. 새로고침하면 처음부터. 잠기거나 시간이 지나면 로그인 화면으로 |

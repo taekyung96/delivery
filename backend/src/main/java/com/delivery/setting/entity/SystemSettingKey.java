@@ -9,7 +9,9 @@ public enum SystemSettingKey {
     /** 하루 캠페인 메일 발송 한도 (1~2,000). */
     MAIL_DAILY_LIMIT(1, 2000),
     /** 운영자 2차 인증 사용 여부 (Y/N). */
-    ADMIN_OTP_ENABLED;
+    ADMIN_OTP_ENABLED,
+    /** 운영자 자동 로그아웃 시간(분, 10~480). */
+    ADMIN_IDLE_MINUTES(10, 480);
 
     /** 정수 설정의 범위. Y/N 설정은 null. */
     private final Integer min;

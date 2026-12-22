@@ -14,6 +14,7 @@ import com.delivery.auth.repository.RefreshTokenRepository;
 import com.delivery.auth.repository.UserOtpRepository;
 import com.delivery.auth.service.AuthService;
 import com.delivery.auth.service.LoginHistoryService;
+import com.delivery.auth.vo.AuthActivityResult;
 import com.delivery.auth.vo.AuthLoginRequestVo;
 import com.delivery.auth.vo.AuthPasswordSetupInfoResponseVo;
 import com.delivery.auth.vo.AuthPasswordSetupResponseVo;
@@ -30,6 +31,7 @@ import com.delivery.setting.service.SystemSettingService;
 import com.delivery.user.entity.UserRole;
 import com.delivery.user.entity.UserStatus;
 import com.delivery.user.service.UserService;
+import com.delivery.user.vo.PasswordChangeReason;
 import com.delivery.user.vo.UserAuthStatusVo;
 import com.delivery.user.vo.UserCredentialVo;
 import com.delivery.user.vo.UserSummaryVo;
@@ -55,6 +57,8 @@ public class AuthServiceImpl implements AuthService {
 
     private static final int REFRESH_TOKEN_BYTES = 32;
     private static final int SETUP_TOKEN_BYTES = 32;
+    /** 화면이 사용 일시를 최대 1분 늦게 알리므로 서버의 자동 로그아웃 기준에 더하는 여유. */
+    private static final Duration IDLE_GRACE = Duration.ofMinutes(2);
     /** 설정 링크 유효 시간 (S6, 2026-12-16 추가 결정 — 1시간). */
     private static final Duration SETUP_TOKEN_TTL = Duration.ofHours(1);
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
@@ -163,7 +167,7 @@ public class AuthServiceImpl implements AuthService {
         OffsetDateTime now = OffsetDateTime.now(clock);
         loginHistoryService.recordSuccess(userId, userEmailHash, LoginType.EMAIL, clientInfo, now);
         userService.updateLastLoginAt(userId, now);
-        return issueTokens(userId);
+        return startSession(userId);
     }
 
     private BusinessException failedException(int consecutiveFailures) {
@@ -189,7 +193,7 @@ public class AuthServiceImpl implements AuthService {
         // 간편 로그인은 비밀번호가 없어 잠금 대상이 아니다 — 성공 이력과 마지막 로그인 일시만 남긴다 (D6)
         loginHistoryService.recordSuccess(userId, null, LoginType.valueOf(info.provider().name()), clientInfo, now);
         userService.updateLastLoginAt(userId, now);
-        return issueTokens(userId);
+        return startSession(userId);
     }
 
     /** 같은 제공자 계정으로 동시에 첫 로그인하면 tb_social_account 유니크 제약을 위반할 수 있어 다시 조회한다. */
@@ -232,7 +236,30 @@ public class AuthServiceImpl implements AuthService {
         if (!userService.findAuthStatus(saved.getUserId()).map(UserAuthStatusVo::active).orElse(false)) {
             throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
         }
-        return issueTokens(saved.getUserId());
+        // 위의 UPDATE가 행을 잠근 뒤에 다시 읽는다 — 조회와 폐기 사이에 들어온 활동 알림을 놓치지 않는다
+        RefreshTokenEntity current = refreshTokenRepository.findById(saved.getRefreshTokenId()).orElseThrow();
+        return issueTokens(loadSummary(current.getUserId()), current.getLastActiveAt(), current.isPasswordExpired());
+    }
+
+    @Override
+    @Transactional
+    public AuthActivityResult recordActivity(Long userId, String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
+        }
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        int idleMinutes = systemSettingService.getInt(SystemSettingKey.ADMIN_IDLE_MINUTES);
+        Duration limit = Duration.ofMinutes(idleMinutes).plus(IDLE_GRACE);
+        String tokenHash = CryptoUtils.sha256Hex(refreshToken);
+        if (refreshTokenRepository.touchIfActive(tokenHash, userId, now, now.minus(limit)) == 0) {
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
+        }
+        RefreshTokenEntity session = findByRawToken(refreshToken);
+        UserSummaryVo user = loadSummary(userId);
+        Duration ttl = shorter(jwtProperties.accessTokenTtl(), limit);
+        String accessToken = jwtProvider.createAccessToken(userId, user.userRole(),
+                passwordChangeRequired(user, session.isPasswordExpired()), ttl);
+        return new AuthActivityResult(accessToken, ttl, idleMinutes);
     }
 
     @Override
@@ -265,7 +292,7 @@ public class AuthServiceImpl implements AuthService {
         userService.changePasswordChecked(userId, newPassword, now);
         // 이 요청의 세션을 포함해 기존에 발급된 모든 세션을 끊는다 — 곧바로 아래에서 새 토큰을 다시 내준다 (A2)
         refreshTokenRepository.revokeAllByUserId(userId, now);
-        return issueTokens(userId);
+        return startSession(userId);
     }
 
     /**
@@ -358,20 +385,50 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN));
     }
 
-    private AuthTokens issueTokens(Long userId) {
-        // findSummary()로 받아 여기서 예외를 던져, 없을 때 던지는 예외가 UserServiceImpl의 자체
-        // 트랜잭션 proxy가 아니라 이 메서드(= 호출한 refresh()/login()의 트랜잭션)에서 평가되게 한다.
-        // 안 그러면 refresh()의 noRollbackFor가 적용되기 전에 내부 proxy가 먼저 rollbackOnly로
-        // 표시해 버려 커밋 시 UnexpectedRollbackException(500)으로 바뀔 수 있다.
-        UserSummaryVo user = userService.findSummary(userId)
+    /** 새 로그인. 사용 일시는 지금이고, 비밀번호 만료는 이때의 상태로 정한다. */
+    private AuthTokens startSession(Long userId) {
+        UserSummaryVo user = loadSummary(userId);
+        return issueTokens(user, OffsetDateTime.now(clock),
+                user.passwordChangeReason() == PasswordChangeReason.EXPIRED);
+    }
+
+    // findSummary()로 받아 여기서 예외를 던져, 없을 때 던지는 예외가 UserServiceImpl의 자체
+    // 트랜잭션 proxy가 아니라 호출한 refresh()/login()의 트랜잭션에서 평가되게 한다.
+    // 안 그러면 refresh()의 noRollbackFor가 적용되기 전에 내부 proxy가 먼저 rollbackOnly로
+    // 표시해 버려 커밋 시 UnexpectedRollbackException(500)으로 바뀔 수 있다.
+    private UserSummaryVo loadSummary(Long userId) {
+        return userService.findSummary(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+    }
+
+    /** 처음 받은 비밀번호이거나, 로그인할 때 이미 만료돼 있던 세션만 막는다 (90일이 로그인 중에 지나면 안 막는다). */
+    private boolean passwordChangeRequired(UserSummaryVo user, boolean sessionExpired) {
+        return user.passwordChangeReason() == PasswordChangeReason.INITIAL || sessionExpired;
+    }
+
+    private AuthTokens issueTokens(UserSummaryVo user, OffsetDateTime lastActiveAt, boolean passwordExpired) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        Duration accessTtl = jwtProperties.accessTokenTtl();
+        if (user.userRole() == UserRole.ADMIN) {
+            // Access 토큰이 자동 로그아웃 시각을 넘겨 살지 않게 한다 — 요청마다 DB를 보지 않아도 막힌다
+            Duration remaining = Duration.between(now, lastActiveAt
+                    .plusMinutes(systemSettingService.getInt(SystemSettingKey.ADMIN_IDLE_MINUTES))
+                    .plus(IDLE_GRACE));
+            if (!remaining.isPositive()) {
+                throw new BusinessException(ErrorCode.SESSION_IDLE);
+            }
+            accessTtl = shorter(accessTtl, remaining);
+        }
         String refreshToken = generateRefreshToken();
-        OffsetDateTime expiresAt = OffsetDateTime.now(clock).plus(jwtProperties.refreshTokenTtl());
-        refreshTokenRepository.save(RefreshTokenEntity.issue(userId, CryptoUtils.sha256Hex(refreshToken), expiresAt));
-        // passwordChangeReason은 findSummary가 DB 값으로 매번 다시 계산하므로, 재발급 시에도 최신 상태가 반영된다 (D3)
-        boolean passwordChangeRequired = user.passwordChangeReason() != null;
-        String accessToken = jwtProvider.createAccessToken(userId, user.userRole(), passwordChangeRequired);
-        return new AuthTokens(accessToken, refreshToken, user);
+        refreshTokenRepository.save(RefreshTokenEntity.issue(user.userId(), CryptoUtils.sha256Hex(refreshToken),
+                now.plus(jwtProperties.refreshTokenTtl()), lastActiveAt, passwordExpired));
+        boolean required = passwordChangeRequired(user, passwordExpired);
+        String accessToken = jwtProvider.createAccessToken(user.userId(), user.userRole(), required, accessTtl);
+        return new AuthTokens(accessToken, refreshToken, accessTtl, user.blockingOnly(required));
+    }
+
+    private static Duration shorter(Duration a, Duration b) {
+        return a.compareTo(b) <= 0 ? a : b;
     }
 
     /** 32바이트 무작위 값(base64url). JWT가 아니라 DB 조회용 불투명 토큰이다. */

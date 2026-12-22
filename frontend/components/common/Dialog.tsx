@@ -54,7 +54,11 @@ export function Dialog({
         }
         previouslyFocused.current =
             document.activeElement as HTMLElement | null;
-        dialogRef.current?.focus();
+        // 처음 포커스를 받을 요소(data-autofocus)가 있으면 그쪽으로 준다
+        (
+            dialogRef.current?.querySelector<HTMLElement>("[data-autofocus]") ??
+            dialogRef.current
+        )?.focus();
 
         // 대화상자가 열려 있는 동안 배경(본문) 스크롤을 막는다
         const previousOverflow = document.body.style.overflow;

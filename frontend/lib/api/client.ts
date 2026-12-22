@@ -5,6 +5,8 @@
  */
 import type { ApiResponse } from "@/types/api";
 import { loginPathFor, passwordPathFor } from "@/lib/constants/authRoutes";
+import { IDLE_LOGIN_URL, rememberIdleNotice } from "@/lib/utils/idleLogout";
+import { leaveWithoutAsking } from "@/lib/utils/leavePage";
 
 /**
  * 백엔드가 내려준 에러를 감싸는 예외. code로 분기 처리할 수 있다.
@@ -46,7 +48,13 @@ const NO_REFRESH_PATHS = [
  * 진행 중인 재발급 요청. 여러 요청이 동시에 401을 받아도 재발급은 한 번만 보낸다.
  * 같은 Refresh 토큰을 두 번 보내면 서버가 재사용(탈취)으로 보고 모든 토큰을 폐기한다.
  */
-let refreshPromise: Promise<boolean> | null = null;
+let refreshPromise: Promise<RefreshResult> | null = null;
+
+/** 재발급 결과. 실패하면 서버가 준 오류 코드를 담는다. */
+interface RefreshResult {
+    ok: boolean;
+    code?: string;
+}
 
 /** 진행 중인 CSRF 토큰 요청. 여러 호출이 동시에 쿠키가 없다고 봐도 요청은 한 번만 보낸다. */
 let csrfPromise: Promise<void> | null = null;
@@ -130,10 +138,13 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
     }
 }
 
-function refreshOnce(): Promise<boolean> {
+function refreshOnce(): Promise<RefreshResult> {
     refreshPromise ??= send("/api/auth/refresh", { method: "POST" })
-        .then((response) => response.ok)
-        .catch(() => false)
+        .then(async (response) => ({
+            ok: response.ok,
+            code: response.ok ? undefined : await errorCodeOf(response),
+        }))
+        .catch(() => ({ ok: false, code: undefined }))
         .finally(() => {
             refreshPromise = null;
         });
@@ -172,6 +183,19 @@ function redirectToLogin(): void {
     if (target !== window.location.pathname) {
         window.location.assign(target);
     }
+}
+
+/**
+ * 자동 로그아웃. 로그아웃 요청이 실패해도 안내가 있는 로그인 화면으로 옮긴다.
+ * 저장 확인 창(useUnsavedGuard)에 막히지 않는다.
+ */
+export async function leaveForIdle(): Promise<void> {
+    rememberIdleNotice();
+    await apiFetch("/api/auth/logout", {
+        method: "POST",
+        signal: AbortSignal.timeout(5000),
+    }).catch(() => {});
+    leaveWithoutAsking(IDLE_LOGIN_URL);
 }
 
 /** 현재 화면에 맞는 비밀번호 변경 화면으로 보낸다. 이미 그 화면이면 이동하지 않는다. */
@@ -254,8 +278,18 @@ async function request(
         const refreshed = await refreshOnce();
         // 재발급이 실패해도 다른 탭이 먼저 재발급해 쿠키가 바뀌었을 수 있어 원래 요청을 한 번 더 보낸다 (쿠키는 탭끼리 공유)
         const retried = await send(path, init);
-        if (refreshed || retried.status !== 401) {
+        if (refreshed.ok || retried.status !== 401) {
             return retried;
+        }
+        const { pathname } = window.location;
+        if (
+            refreshed.code === "SESSION_IDLE" &&
+            pathname.startsWith("/admin") &&
+            pathname !== loginPathFor(pathname)
+        ) {
+            await leaveForIdle();
+            // 화면이 옮겨 가는 동안 호출한 쪽이 다른 로그인 화면으로 보내지 않게 끝내지 않는다
+            return new Promise<Response>(() => {});
         }
         if (redirectOnUnauthorized) {
             redirectToLogin();

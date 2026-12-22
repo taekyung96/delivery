@@ -45,8 +45,8 @@ class OAuth2LoginSuccessHandlerTest {
 
     @Test
     void onAuthenticationSuccess_setsTokenCookies_andRedirectsHome() throws Exception {
-        AuthTokens tokens = new AuthTokens("access-token", "refresh-token",
-                new UserSummaryVo(1L, "닉네임", UserRole.CUSTOMER, null));
+        AuthTokens tokens = new AuthTokens("access-token", "refresh-token", java.time.Duration.ofMinutes(30),
+                new UserSummaryVo(1L, "닉네임", UserRole.CUSTOMER, null, null));
         when(authService.loginSocial(any(), any())).thenReturn(tokens);
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();

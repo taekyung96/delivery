@@ -16,7 +16,10 @@ export interface AuthUser {
     userId: number;
     userName: string;
     userRole: UserRole;
+    /** 지금 막아야 할 때만 값이 있다. */
     passwordChangeReason: PasswordChangeReason | null;
+    /** 비밀번호 만료 일시(안내용). 비밀번호가 없으면 null. */
+    passwordExpiresAt: string | null;
 }
 
 /**

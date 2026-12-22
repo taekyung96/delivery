@@ -6,6 +6,7 @@ import { PageLoading } from "@/components/common/PageLoading";
 import { AppMobileDrawer } from "@/components/layout/AppMobileDrawer";
 import { AppMobileTopBar } from "@/components/layout/AppMobileTopBar";
 import { AppSidebar } from "@/components/layout/AppSidebar";
+import { IdleLogout } from "@/components/layout/IdleLogout";
 import { MobileTopBarProvider } from "@/components/layout/MobileTopBarContext";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { usePasswordChangeGuard } from "@/hooks/usePasswordChangeGuard";
@@ -78,6 +79,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                     navLabel="운영자 메뉴"
                 />
                 <main className="flex min-w-0 flex-1 flex-col">{children}</main>
+                <IdleLogout />
             </div>
         </MobileTopBarProvider>
     );

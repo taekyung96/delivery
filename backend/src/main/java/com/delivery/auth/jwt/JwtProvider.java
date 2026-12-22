@@ -54,13 +54,18 @@ public class JwtProvider {
      * @param passwordChangeRequired 로그인 직후 비밀번호 변경이 필요한 상태(INITIAL·EXPIRED)인지
      */
     public String createAccessToken(Long userId, UserRole userRole, boolean passwordChangeRequired) {
+        return createAccessToken(userId, userRole, passwordChangeRequired, accessTokenTtl);
+    }
+
+    /** 만료까지의 시간을 정해서 만든다 (운영자 자동 로그아웃). */
+    public String createAccessToken(Long userId, UserRole userRole, boolean passwordChangeRequired, Duration ttl) {
         Instant now = clock.instant();
         return Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim(ROLE_CLAIM, userRole.name())
                 .claim(PASSWORD_CHANGE_REQUIRED_CLAIM, passwordChangeRequired)
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plus(accessTokenTtl)))
+                .expiration(Date.from(now.plus(ttl)))
                 .signWith(key)
                 .compact();
     }
