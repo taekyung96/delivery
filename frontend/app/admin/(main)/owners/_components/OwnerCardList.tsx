@@ -4,14 +4,14 @@ import {
     OWNER_STATUS_BADGE_VARIANT,
     OWNER_STATUS_LABEL,
 } from "@/lib/constants/ownerStatus";
-import { formatShortDateTime } from "@/lib/utils/formatDateTime";
+import { formatFullDateTime } from "@/lib/utils/formatDateTime";
 import type { OwnerListItem } from "@/types/adminOwner";
 
 /** 가게·최근 로그인 요약 한 줄 — 둘 다 없으면 "가게 등록 전 · 아직 로그인하지 않았어요". */
 function summaryLine(item: OwnerListItem): string {
     const storePart = item.storeName ?? "가게 등록 전";
     const loginPart = item.lastLoginAt
-        ? `마지막 로그인 ${formatShortDateTime(item.lastLoginAt)}`
+        ? `마지막 로그인 ${formatFullDateTime(item.lastLoginAt)}`
         : "아직 로그인하지 않았어요";
     return `${storePart} · ${loginPart}`;
 }

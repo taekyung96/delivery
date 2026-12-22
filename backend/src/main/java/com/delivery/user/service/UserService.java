@@ -55,6 +55,9 @@ public interface UserService {
     /** 이메일 검색용 HMAC-SHA256 해시. auth 도메인이 로그인 잠금 계산(D1)에 쓴다 — 직접 중복 구현하지 않는다. */
     String hashEmail(String email);
 
+    /** 회원의 이메일(평문). 없으면 빈 값. */
+    Optional<String> findEmail(Long userId);
+
     /** 로그인 성공 시각을 기록한다. 회원이 없으면 아무것도 하지 않는다. */
     void updateLastLoginAt(Long userId, OffsetDateTime at);
 

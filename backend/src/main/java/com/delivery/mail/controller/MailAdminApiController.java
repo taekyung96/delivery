@@ -1,0 +1,77 @@
+package com.delivery.mail.controller;
+
+import com.delivery.auth.jwt.AuthUser;
+import com.delivery.global.idempotency.Idempotent;
+import com.delivery.global.response.ApiResponse;
+import com.delivery.mail.service.MailAdminService;
+import com.delivery.mail.vo.MailHistoryListResponseVo;
+import com.delivery.mail.vo.MailPreviewRequestVo;
+import com.delivery.mail.vo.MailPreviewResponseVo;
+import com.delivery.mail.vo.MailTemplateDetailResponseVo;
+import com.delivery.mail.vo.MailTemplateSummaryResponseVo;
+import com.delivery.mail.vo.MailTemplateUpdateRequestVo;
+import com.delivery.mail.vo.MailTestSendResponseVo;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/**
+ * 운영자의 메일 관리 API (ADMIN 전용).
+ */
+@RestController
+@RequestMapping("/api/admin/mail")
+@RequiredArgsConstructor
+public class MailAdminApiController {
+
+    private final MailAdminService mailAdminService;
+
+    @GetMapping("/templates")
+    public ApiResponse<List<MailTemplateSummaryResponseVo>> listTemplates() {
+        return ApiResponse.success(mailAdminService.listTemplates());
+    }
+
+    @GetMapping("/templates/{code}")
+    public ApiResponse<MailTemplateDetailResponseVo> getTemplate(@PathVariable String code) {
+        return ApiResponse.success(mailAdminService.getTemplate(code));
+    }
+
+    @PutMapping("/templates/{code}")
+    public ApiResponse<MailTemplateDetailResponseVo> updateTemplate(
+            @PathVariable String code, @Valid @RequestBody MailTemplateUpdateRequestVo request) {
+        return ApiResponse.success(mailAdminService.updateTemplate(code, request));
+    }
+
+    @PostMapping("/templates/{code}/preview")
+    public ApiResponse<MailPreviewResponseVo> preview(
+            @PathVariable String code, @Valid @RequestBody MailPreviewRequestVo request) {
+        return ApiResponse.success(mailAdminService.preview(code, request));
+    }
+
+    /** 로그인한 운영자 본인에게 보낸다. 받는 주소는 요청에서 받지 않는다. */
+    @Idempotent
+    @PostMapping("/templates/{code}/test-send")
+    public ApiResponse<MailTestSendResponseVo> testSend(
+            @PathVariable String code, @Valid @RequestBody MailPreviewRequestVo request,
+            @AuthenticationPrincipal AuthUser admin) {
+        return ApiResponse.success(mailAdminService.testSend(code, request, admin.userId()));
+    }
+
+    @GetMapping("/histories")
+    public ApiResponse<MailHistoryListResponseVo> listHistories(
+            @RequestParam(required = false) String result,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) Integer days,
+            @RequestParam(defaultValue = "0") int page) {
+        return ApiResponse.success(mailAdminService.listHistories(result, q, days, page));
+    }
+}

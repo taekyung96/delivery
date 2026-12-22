@@ -48,6 +48,11 @@ public class MailSendHistoryEntity {
     @Column(name = "success_yn", nullable = false)
     private boolean success;
 
+    /** 운영자가 자기 주소로 보낸 테스트 발송인지. */
+    @Convert(converter = YesNoConverter.class)
+    @Column(name = "test_yn", nullable = false)
+    private boolean test;
+
     @Column(name = "failure_reason", length = 100)
     private String failureReason;
 
@@ -58,7 +63,8 @@ public class MailSendHistoryEntity {
     private OffsetDateTime createdAt;
 
     private MailSendHistoryEntity(String templateCode, Long userId, String recipientEmail, boolean success,
-                                   String failureReason, OffsetDateTime at) {
+                                   String failureReason, OffsetDateTime at, boolean test) {
+        this.test = test;
         this.templateCode = templateCode;
         this.userId = userId;
         this.recipientEmail = recipientEmail;
@@ -70,8 +76,8 @@ public class MailSendHistoryEntity {
 
     /** 발송 성공 이력을 만든다. */
     public static MailSendHistoryEntity success(String templateCode, Long userId, String recipientEmail,
-                                                  OffsetDateTime at) {
-        return new MailSendHistoryEntity(templateCode, userId, recipientEmail, true, null, at);
+                                                  OffsetDateTime at, boolean test) {
+        return new MailSendHistoryEntity(templateCode, userId, recipientEmail, true, null, at, test);
     }
 
     /**
@@ -80,7 +86,7 @@ public class MailSendHistoryEntity {
      * @param failureReason 짧은 예외 클래스명 또는 {@link #FAILURE_REASON_MAIL_DISABLED}
      */
     public static MailSendHistoryEntity failure(String templateCode, Long userId, String recipientEmail,
-                                                   String failureReason, OffsetDateTime at) {
-        return new MailSendHistoryEntity(templateCode, userId, recipientEmail, false, failureReason, at);
+                                                   String failureReason, OffsetDateTime at, boolean test) {
+        return new MailSendHistoryEntity(templateCode, userId, recipientEmail, false, failureReason, at, test);
     }
 }

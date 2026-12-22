@@ -7,6 +7,7 @@ import com.delivery.global.util.CryptoUtils;
 import com.delivery.global.util.EmailUtils;
 import com.delivery.global.util.MaskingUtils;
 import com.delivery.global.util.PasswordPolicy;
+import com.delivery.global.util.SqlUtils;
 import com.delivery.user.entity.UserEntity;
 import com.delivery.user.entity.UserPasswordHistoryEntity;
 import com.delivery.user.entity.UserRole;
@@ -211,6 +212,12 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<String> findEmail(Long userId) {
+        return userRepository.findById(userId).map(UserEntity::getUserEmail);
+    }
+
+    @Override
     @Transactional
     public void updateLastLoginAt(Long userId, OffsetDateTime at) {
         userRepository.findById(userId).ifPresent(user -> user.recordLogin(at));
@@ -278,7 +285,7 @@ public class UserServiceImpl implements UserService {
             if (trimmedQ.contains("@")) {
                 emailHash = hashEmail(trimmedQ);
             } else {
-                nameLike = "%" + escapeLike(trimmedQ) + "%";
+                nameLike = SqlUtils.containsPattern(trimmedQ);
             }
         }
         OwnerStatusCountsVo counts = userAdminMapper.countByStatus(emailHash, nameLike);
@@ -319,11 +326,6 @@ public class UserServiceImpl implements UserService {
         OwnerStatus ownerStatus = OwnerStatus.of(row.userStatus(), row.hasPassword());
         return new OwnerListItemResponseVo(row.userId(), row.userName(), MaskingUtils.maskEmail(email),
                 row.storeName(), ownerStatus, row.lastLoginAt(), row.createdAt());
-    }
-
-    /** ILIKE 패턴에 쓰일 '%'·'_'를 이스케이프한다 — 검색어에 그대로 들어와도 와일드카드로 해석되지 않게 한다. */
-    private static String escapeLike(String value) {
-        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     @Override

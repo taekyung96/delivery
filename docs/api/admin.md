@@ -77,3 +77,22 @@
 - 원문 이메일은 상세에서만 준다. `store`는 가게가 없으면 `null`.
 - `recentLogins`는 최근 10건, 최신순. IP는 IPv4 앞 2칸, IPv6 앞 4그룹만 보여 준다.
 - `failureReason` 값은 [auth.md](auth.md)와 `tb_user_login_history.failure_reason` 코멘트를 따른다. 화면 라벨은 `lib/utils/loginFailureLabel.ts`.
+
+# 운영자 API — 메일 관리
+
+> 기준: ADR [0025](../adr/0025-mail-template-editor.md). `ADMIN` 전용, 경로 앞부분은 `/api/admin/mail`.
+
+| 메서드·경로 | 요청 | 응답 `data` |
+| --- | --- | --- |
+| `GET /templates` | — | `[{ templateCode, templateName, subject, updatedAt }]` |
+| `GET /templates/{code}` | — | 위 + `bodyHtml, version, variables: [{ key, label, sample, subjectAllowed, required }]` |
+| `PUT /templates/{code}` | `{ subject, bodyHtml, version }` | 상세와 같음. 버전이 다르면 409 `MAIL_TEMPLATE_CHANGED` |
+| `POST /templates/{code}/preview` | `{ subject, bodyHtml, values? }` | `{ fromName, subject, html, summary }` |
+| `POST /templates/{code}/test-send` | 위와 같음, `Idempotency-Key` 필수 | `{ sent }` |
+| `GET /histories` | `?result=SUCCESS\|FAIL&q=&days=7\|30\|90&page=` | `{ items, page, totalPages, totalCount, counts: { all, success, fail } }` |
+
+- 저장·테스트 발송 검사(정화한 결과 기준): 제목 1~200자·줄바꿈 없음, 본문 글자 있음, `{setupUrl}` 버튼 있음,
+  목록에 없는 `{영문자}` 거부(제목은 `subjectAllowed`만). 어긋나면 `INVALID_INPUT`과 항목을 알려 주는 문구.
+- `values`는 `setupUrl`을 뺀 치환문자만 쓴다(한 줄, 100자 이하). 없으면 예시 값. `setupUrl`은 항상 동작하지 않는 예시 주소다.
+- `histories`의 `items`: `{ historyId, sentAt, templateName, userName, maskedEmail, success, failureReason, test }`.
+  `days`가 없으면 전체 기간, 한 페이지 20건. `q`에 `@`가 있으면 이메일 정확 일치, 없으면 이름 부분 일치. `counts`는 `q`·`days`만 반영한다.

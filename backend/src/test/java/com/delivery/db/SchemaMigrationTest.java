@@ -54,6 +54,18 @@ class SchemaMigrationTest {
         assertThat(tables).allMatch(name -> name.startsWith("tb_"));
     }
 
+    /** 메일 템플릿 낙관적 락·테스트 발송 구분·기간 조회 인덱스 (V12). */
+    @Test
+    void mailTables_haveVersionTestFlagAndSentAtIndex() {
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT table_name || '.' || column_name FROM information_schema.columns
+                WHERE (table_name, column_name) IN (('tb_mail_template', 'version'), ('tb_mail_send_history', 'test_yn'))
+                """, String.class)).hasSize(2);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM pg_indexes WHERE indexname = 'idx_tb_mail_send_history_sent_at'", Long.class))
+                .isEqualTo(1);
+    }
+
     @Test
     void tables_allHaveComment() {
         List<String> tablesWithoutComment = jdbcTemplate.queryForList("""

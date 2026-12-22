@@ -30,22 +30,6 @@ export function formatFullDateTime(isoDateTime: string): string {
     return `${formatFullDate(isoDateTime)} ${formatHourMinute(isoDateTime)}`;
 }
 
-/**
- * ISO 날짜·시각 문자열을 "MM-dd" 형태(연도 생략)로 바꾼다. 운영자 사장님 목록의 등록일 등에 쓴다.
- */
-export function formatShortDate(isoDateTime: string): string {
-    const date = new Date(isoDateTime);
-    return `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
-}
-
-/**
- * ISO 날짜·시각 문자열을 "MM-dd HH:mm" 형태(연도 생략)로 바꾼다. 운영자 사장님 목록의 마지막 로그인,
- * 상세의 최근 로그인 기록 등에 쓴다.
- */
-export function formatShortDateTime(isoDateTime: string): string {
-    return `${formatShortDate(isoDateTime)} ${formatHourMinute(isoDateTime)}`;
-}
-
 /** 시각(ms)을 "오후 7:42" 형태로 바꾼다. 조리 완료 예상 시각에 쓴다. */
 export function formatKoreanTime(time: number): string {
     return new Date(time).toLocaleTimeString("ko-KR", {

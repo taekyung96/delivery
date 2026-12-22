@@ -12,6 +12,7 @@ const MENU_ICON_PATHS: Record<AppMenuIcon, string[]> = {
     receipt: ["M6 3h12v18l-3-2-3 2-3-2-3 2z", "M9 8h6M9 12h6"],
     store: ["M4 10l1.5-5h13L20 10", "M5 10v10h14V10", "M4 10h16"],
     list: ["M4 6h16M4 12h16M4 18h10"],
+    mail: ["M4 6h16v12H4z", "M4 7l8 6 8-6"],
     person: [
         "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M17 3.5a4 4 0 0 1 0 7M22 21v-1a6 6 0 0 0-4-5.6",
     ],

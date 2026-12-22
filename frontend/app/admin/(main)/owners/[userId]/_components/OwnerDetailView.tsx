@@ -22,11 +22,7 @@ import {
     OWNER_STATUS_BADGE_VARIANT,
     OWNER_STATUS_LABEL,
 } from "@/lib/constants/ownerStatus";
-import {
-    formatFullDate,
-    formatFullDateTime,
-    formatShortDateTime,
-} from "@/lib/utils/formatDateTime";
+import { formatFullDate, formatFullDateTime } from "@/lib/utils/formatDateTime";
 import { formatPrice } from "@/lib/utils/formatPrice";
 import { loginFailureLabel } from "@/lib/utils/loginFailureLabel";
 import type { OwnerDetail } from "@/types/adminOwner";
@@ -373,7 +369,7 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                                             key={`${login.loginAt}-${index}`}
                                                         >
                                                             <td className="h-11 whitespace-nowrap border-b border-bg-muted px-3 text-label tabular-nums">
-                                                                {formatShortDateTime(
+                                                                {formatFullDateTime(
                                                                     login.loginAt,
                                                                 )}
                                                             </td>

@@ -54,16 +54,28 @@ public class MailServiceImpl implements MailService {
         MailTemplateEntity template = mailTemplateRepository.findById(templateCode)
                 .filter(MailTemplateEntity::isUsable)
                 .orElseThrow(() -> new IllegalStateException("메일 템플릿이 없거나 꺼져 있어요: " + templateCode));
+        return deliver(templateCode, userId, recipientEmail,
+                render(template.getSubject(), placeholders, false),
+                render(template.getBodyHtml(), placeholders, true),
+                render(template.getBodyText(), placeholders, false),
+                false);
+    }
+
+    @Override
+    public boolean sendTest(String templateCode, Long userId, String recipientEmail, String subject, String html,
+                            String text) {
+        return deliver(templateCode, userId, recipientEmail, subject, html, text, true);
+    }
+
+    private boolean deliver(String templateCode, Long userId, String recipientEmail, String subject, String html,
+                            String text, boolean test) {
         OffsetDateTime now = OffsetDateTime.now(clock);
         if (mailPassword == null || mailPassword.isBlank()) {
             // 로컬 등에서 메일 서버 설정 없이도 기동·확인할 수 있게 발송을 건너뛴다 (D5)
-            saveHistory(templateCode, userId, recipientEmail, false, MailSendHistoryEntity.FAILURE_REASON_MAIL_DISABLED, now);
+            saveHistory(templateCode, userId, recipientEmail, false,
+                    MailSendHistoryEntity.FAILURE_REASON_MAIL_DISABLED, now, test);
             return false;
         }
-
-        String subject = render(template.getSubject(), placeholders, false);
-        String text = render(template.getBodyText(), placeholders, false);
-        String html = render(template.getBodyHtml(), placeholders, true);
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
@@ -75,18 +87,18 @@ public class MailServiceImpl implements MailService {
         } catch (MailException | MessagingException | UnsupportedEncodingException e) {
             // 본문·수신자·예외 메시지는 남기지 않는다 — 실패 원인은 예외 클래스명만 이력에 남긴다
             log.warn("메일 발송에 실패했어요: templateCode={}, reason={}", templateCode, e.getClass().getSimpleName());
-            saveHistory(templateCode, userId, recipientEmail, false, e.getClass().getSimpleName(), now);
+            saveHistory(templateCode, userId, recipientEmail, false, e.getClass().getSimpleName(), now, test);
             return false;
         }
-        saveHistory(templateCode, userId, recipientEmail, true, null, now);
+        saveHistory(templateCode, userId, recipientEmail, true, null, now, test);
         return true;
     }
 
     private void saveHistory(String templateCode, Long userId, String recipientEmail, boolean success,
-                              String failureReason, OffsetDateTime at) {
+                              String failureReason, OffsetDateTime at, boolean test) {
         MailSendHistoryEntity history = success
-                ? MailSendHistoryEntity.success(templateCode, userId, recipientEmail, at)
-                : MailSendHistoryEntity.failure(templateCode, userId, recipientEmail, failureReason, at);
+                ? MailSendHistoryEntity.success(templateCode, userId, recipientEmail, at, test)
+                : MailSendHistoryEntity.failure(templateCode, userId, recipientEmail, failureReason, at, test);
         mailSendHistoryRepository.save(history);
     }
 

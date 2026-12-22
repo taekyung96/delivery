@@ -43,6 +43,8 @@ dependencies {
     // 실행 위치(backend/)의 .env를 읽는다. 실제 환경 변수가 있으면 그 값이 먼저 적용된다. (ADR 0013)
     implementation platform("me.paulschwarz:spring-dotenv-bom:5.1.0")
     implementation "me.paulschwarz:springboot4-dotenv"
+    // 메일 본문 HTML 정화·스타일 삽입 (ADR 0025)
+    implementation "org.jsoup:jsoup:1.24.1"
     compileOnly "org.projectlombok:lombok"
     annotationProcessor "org.projectlombok:lombok"
 
