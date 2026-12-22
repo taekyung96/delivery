@@ -165,6 +165,151 @@ function LinkDialog({
     );
 }
 
+/** 에디터가 만들어진 뒤에 그린다 — useEditorState는 처음에 editor가 null이면 다음 입력 전까지 null을 돌려준다. */
+function Toolbar({
+    editor,
+    onVariable,
+    onLink,
+}: {
+    editor: Editor;
+    onVariable: () => void;
+    onLink: () => void;
+}) {
+    // 커서 위치에 따라 도구의 눌림 표시를 다시 그린다
+    const state = useEditorState({
+        editor,
+        selector: ({ editor }) => ({
+            block: editor.isActive("heading")
+                ? "heading"
+                : editor.isActive("paragraph", { size: "small" })
+                  ? "small"
+                  : "body",
+            bold: editor.isActive("bold"),
+            italic: editor.isActive("italic"),
+            underline: editor.isActive("underline"),
+            center: editor.isActive({ textAlign: "center" }),
+            list: editor.isActive("bulletList"),
+            link: editor.isActive("link"),
+            inButton: editor.isActive("mailButton"),
+            canUndo: editor.can().undo(),
+            canRedo: editor.can().redo(),
+        }),
+    });
+
+    function setBlock(block: string) {
+        const chain = editor.chain().focus();
+        if (block === "heading") {
+            chain.setHeading({ level: 2 }).run();
+        } else {
+            chain
+                .setParagraph()
+                .updateAttributes("paragraph", {
+                    size: block === "small" ? "small" : null,
+                })
+                .run();
+        }
+    }
+
+    return (
+        <div
+            role="toolbar"
+            aria-label="글 꾸미기"
+            className="scrollbar-none flex items-center gap-1 overflow-x-auto border-b border-border-default px-2 py-2"
+        >
+            <select
+                aria-label="문단 종류"
+                value={state.block}
+                disabled={state.inButton}
+                onChange={(event) => setBlock(event.target.value)}
+                className="h-9 shrink-0 rounded-sm bg-white px-2 text-label text-text-button-secondary"
+            >
+                <option value="body">본문</option>
+                <option value="heading">제목</option>
+                <option value="small">작은 글씨</option>
+            </select>
+            <Divider />
+            <ToolButton
+                label="굵게"
+                active={state.bold}
+                onClick={() => editor.chain().focus().toggleBold().run()}
+            >
+                <strong>B</strong>
+            </ToolButton>
+            <ToolButton
+                label="기울임"
+                active={state.italic}
+                onClick={() => editor.chain().focus().toggleItalic().run()}
+            >
+                <em>I</em>
+            </ToolButton>
+            <ToolButton
+                label="밑줄"
+                active={state.underline}
+                onClick={() => editor.chain().focus().toggleUnderline().run()}
+            >
+                <span className="underline">U</span>
+            </ToolButton>
+            <Divider />
+            <ToolButton
+                label="왼쪽 정렬"
+                active={!state.center}
+                onClick={() => editor.chain().focus().unsetTextAlign().run()}
+            >
+                <Icon d={ICON.alignLeft} />
+            </ToolButton>
+            <ToolButton
+                label="가운데 정렬"
+                active={state.center}
+                onClick={() =>
+                    editor.chain().focus().setTextAlign("center").run()
+                }
+            >
+                <Icon d={ICON.alignCenter} />
+            </ToolButton>
+            <ToolButton
+                label="목록"
+                active={state.list}
+                onClick={() => editor.chain().focus().toggleBulletList().run()}
+            >
+                <Icon d={ICON.list} />
+            </ToolButton>
+            <ToolButton
+                label="링크"
+                active={state.link}
+                disabled={state.inButton}
+                onClick={onLink}
+            >
+                <Icon d={ICON.link} />
+            </ToolButton>
+            <Divider />
+            {/* 모바일은 가로 스크롤 없이 보이도록 맨 앞에 둔다 */}
+            <button
+                type="button"
+                disabled={state.inButton}
+                onClick={onVariable}
+                className="order-first h-9 shrink-0 whitespace-nowrap rounded-sm bg-primary-subtle px-2 text-label font-medium text-primary md:order-none"
+            >
+                치환문자 넣기
+            </button>
+            <Divider />
+            <ToolButton
+                label="되돌리기"
+                disabled={!state.canUndo}
+                onClick={() => editor.chain().focus().undo().run()}
+            >
+                <Icon d={ICON.undo} />
+            </ToolButton>
+            <ToolButton
+                label="다시 하기"
+                disabled={!state.canRedo}
+                onClick={() => editor.chain().focus().redo().run()}
+            >
+                <Icon d={ICON.redo} />
+            </ToolButton>
+        </div>
+    );
+}
+
 interface RichTextEditorProps {
     label: string;
     /** 저장 형식 HTML. 처음 한 번만 읽는다. */
@@ -221,159 +366,18 @@ export function RichTextEditor({
         onCreate: ({ editor }) => onChange(toStoredHtml(editor.getHTML())),
         onUpdate: ({ editor }) => onChange(toStoredHtml(editor.getHTML())),
     });
-    // 커서 위치에 따라 도구의 눌림 표시를 다시 그린다
-    const state = useEditorState({
-        editor,
-        selector: ({ editor }) =>
-            editor && {
-                block: editor.isActive("heading")
-                    ? "heading"
-                    : editor.isActive("paragraph", { size: "small" })
-                      ? "small"
-                      : "body",
-                bold: editor.isActive("bold"),
-                italic: editor.isActive("italic"),
-                underline: editor.isActive("underline"),
-                center: editor.isActive({ textAlign: "center" }),
-                list: editor.isActive("bulletList"),
-                link: editor.isActive("link"),
-                inButton: editor.isActive("mailButton"),
-                canUndo: editor.can().undo(),
-                canRedo: editor.can().redo(),
-            },
-    });
-
-    function setBlock(block: string) {
-        const chain = editor!.chain().focus();
-        if (block === "heading") {
-            chain.setHeading({ level: 2 }).run();
-        } else {
-            chain
-                .setParagraph()
-                .updateAttributes("paragraph", {
-                    size: block === "small" ? "small" : null,
-                })
-                .run();
-        }
-    }
-
     return (
         <div className="flex flex-col gap-2">
             <span className="text-label font-medium text-text-secondary">
                 {label}
             </span>
             <div className="relative rounded-md border border-border-default">
-                {editor && state && (
-                    <div
-                        role="toolbar"
-                        aria-label="글 꾸미기"
-                        className="scrollbar-none flex items-center gap-1 overflow-x-auto border-b border-border-default px-2 py-2"
-                    >
-                        <select
-                            aria-label="문단 종류"
-                            value={state.block}
-                            disabled={state.inButton}
-                            onChange={(event) => setBlock(event.target.value)}
-                            className="h-9 shrink-0 rounded-sm bg-white px-2 text-label text-text-button-secondary"
-                        >
-                            <option value="body">본문</option>
-                            <option value="heading">제목</option>
-                            <option value="small">작은 글씨</option>
-                        </select>
-                        <Divider />
-                        <ToolButton
-                            label="굵게"
-                            active={state.bold}
-                            onClick={() =>
-                                editor.chain().focus().toggleBold().run()
-                            }
-                        >
-                            <strong>B</strong>
-                        </ToolButton>
-                        <ToolButton
-                            label="기울임"
-                            active={state.italic}
-                            onClick={() =>
-                                editor.chain().focus().toggleItalic().run()
-                            }
-                        >
-                            <em>I</em>
-                        </ToolButton>
-                        <ToolButton
-                            label="밑줄"
-                            active={state.underline}
-                            onClick={() =>
-                                editor.chain().focus().toggleUnderline().run()
-                            }
-                        >
-                            <span className="underline">U</span>
-                        </ToolButton>
-                        <Divider />
-                        <ToolButton
-                            label="왼쪽 정렬"
-                            active={!state.center}
-                            onClick={() =>
-                                editor.chain().focus().unsetTextAlign().run()
-                            }
-                        >
-                            <Icon d={ICON.alignLeft} />
-                        </ToolButton>
-                        <ToolButton
-                            label="가운데 정렬"
-                            active={state.center}
-                            onClick={() =>
-                                editor
-                                    .chain()
-                                    .focus()
-                                    .setTextAlign("center")
-                                    .run()
-                            }
-                        >
-                            <Icon d={ICON.alignCenter} />
-                        </ToolButton>
-                        <ToolButton
-                            label="목록"
-                            active={state.list}
-                            onClick={() =>
-                                editor.chain().focus().toggleBulletList().run()
-                            }
-                        >
-                            <Icon d={ICON.list} />
-                        </ToolButton>
-                        <ToolButton
-                            label="링크"
-                            active={state.link}
-                            disabled={state.inButton}
-                            onClick={() => setLinkOpen(true)}
-                        >
-                            <Icon d={ICON.link} />
-                        </ToolButton>
-                        <Divider />
-                        {/* 모바일은 가로 스크롤 없이 보이도록 맨 앞에 둔다 */}
-                        <button
-                            type="button"
-                            disabled={state.inButton}
-                            onClick={() => control.toggle(editor)}
-                            className="order-first h-9 shrink-0 whitespace-nowrap rounded-sm bg-primary-subtle px-2 text-label font-medium text-primary md:order-none"
-                        >
-                            치환문자 넣기
-                        </button>
-                        <Divider />
-                        <ToolButton
-                            label="되돌리기"
-                            disabled={!state.canUndo}
-                            onClick={() => editor.chain().focus().undo().run()}
-                        >
-                            <Icon d={ICON.undo} />
-                        </ToolButton>
-                        <ToolButton
-                            label="다시 하기"
-                            disabled={!state.canRedo}
-                            onClick={() => editor.chain().focus().redo().run()}
-                        >
-                            <Icon d={ICON.redo} />
-                        </ToolButton>
-                    </div>
+                {editor && (
+                    <Toolbar
+                        editor={editor}
+                        onVariable={() => control.toggle(editor)}
+                        onLink={() => setLinkOpen(true)}
+                    />
                 )}
                 <VariableMenu control={control} className="top-13" />
                 <EditorContent editor={editor} />
