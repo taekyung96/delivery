@@ -1,5 +1,6 @@
 "use client";
 
+import { StoreOpenStatus } from "@/components/common/StoreOpenStatus";
 import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { Switch } from "@/components/common/Switch";
@@ -87,14 +88,7 @@ export function OwnerStatusQuickChange({
                     영업 상태
                 </h2>
                 <div className="flex min-h-12 items-center justify-between gap-4">
-                    <span
-                        className={`flex items-center gap-2 text-heading font-bold ${store.open ? "text-success" : "text-text-secondary"}`}
-                    >
-                        <span
-                            className={`size-2.5 rounded-full ${store.open ? "bg-success" : "bg-text-tertiary"}`}
-                        />
-                        {store.open ? "영업 중" : "준비 중"}
-                    </span>
+                    <StoreOpenStatus open={store.open} size="lg" />
                     <Switch
                         checked={store.open}
                         onChange={setOpen}

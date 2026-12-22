@@ -1,5 +1,6 @@
 "use client";
 
+import { StoreOpenStatus } from "@/components/common/StoreOpenStatus";
 import { useMemo, useState } from "react";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { OwnerStatusQuickChange } from "@/components/layout/OwnerStatusQuickChange";
@@ -20,15 +21,9 @@ export function OwnerOrdersStatusBar() {
                 <button
                     type="button"
                     onClick={() => setQuickChangeOpen(true)}
-                    className={`flex h-11 shrink-0 items-center gap-1.5 px-2 text-caption font-bold ${
-                        store.open ? "text-success" : "text-text-secondary"
-                    }`}
+                    className="flex h-11 shrink-0 items-center px-2 text-caption"
                 >
-                    <span
-                        aria-hidden="true"
-                        className={`size-2 rounded-full ${store.open ? "bg-success" : "bg-text-tertiary"}`}
-                    />
-                    {store.open ? "영업 중" : "준비 중"}
+                    <StoreOpenStatus open={store.open} />
                 </button>
             ) : undefined,
         [store],

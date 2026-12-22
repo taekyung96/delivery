@@ -1,5 +1,6 @@
 "use client";
 
+import { StoreOpenStatus } from "@/components/common/StoreOpenStatus";
 import Link from "next/link";
 import { useState } from "react";
 import { useOwnerStore } from "@/components/layout/OwnerStoreProvider";
@@ -35,14 +36,7 @@ export function OwnerStatusCard() {
 
     return (
         <div className="flex items-center justify-between gap-2 rounded-md border border-border-default bg-white p-3">
-            <span
-                className={`flex items-center gap-1.5 text-label font-bold ${store.open ? "text-success" : "text-text-secondary"}`}
-            >
-                <span
-                    className={`size-2 rounded-full ${store.open ? "bg-success" : "bg-text-tertiary"}`}
-                />
-                {store.open ? "영업 중" : "준비 중"}
-            </span>
+            <StoreOpenStatus open={store.open} size="md" />
             <button
                 type="button"
                 onClick={() => setQuickChangeOpen(true)}

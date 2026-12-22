@@ -1,5 +1,6 @@
 "use client";
 
+import { StoreOpenStatus } from "@/components/common/StoreOpenStatus";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Badge } from "@/components/common/Badge";
 import { Button } from "@/components/common/Button";
@@ -318,16 +319,9 @@ export function OwnerDetailView({ userId }: { userId: number }) {
                                             영업 상태
                                         </dt>
                                         <dd>
-                                            <span
-                                                className={`inline-flex items-center gap-2 font-bold ${owner.store.open ? "text-success" : "text-text-tertiary"}`}
-                                            >
-                                                <span
-                                                    className={`size-2 rounded-full ${owner.store.open ? "bg-success" : "bg-text-tertiary"}`}
-                                                />
-                                                {owner.store.open
-                                                    ? "영업 중"
-                                                    : "준비 중"}
-                                            </span>
+                                            <StoreOpenStatus
+                                                open={owner.store.open}
+                                            />
                                         </dd>
                                         <dt className="text-text-tertiary">
                                             주문 조건

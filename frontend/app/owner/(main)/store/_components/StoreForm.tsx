@@ -1,5 +1,6 @@
 "use client";
 
+import { StoreOpenStatus } from "@/components/common/StoreOpenStatus";
 import { useState, type ChangeEvent, type ReactNode } from "react";
 import { AmountField } from "@/components/common/AmountField";
 import { Button } from "@/components/common/Button";
@@ -236,14 +237,10 @@ export function StoreForm() {
                         <div className="flex flex-col gap-3 md:gap-4">
                             <SectionCard title="영업 상태">
                                 <div className="flex min-h-12 items-center justify-between gap-4">
-                                    <span
-                                        className={`flex items-center gap-2 text-heading font-bold ${store?.open ? "text-success" : "text-text-tertiary"}`}
-                                    >
-                                        <span
-                                            className={`size-2.5 rounded-full ${store?.open ? "bg-success" : "bg-text-tertiary"}`}
-                                        />
-                                        {store?.open ? "영업 중" : "준비 중"}
-                                    </span>
+                                    <StoreOpenStatus
+                                        open={store?.open ?? false}
+                                        size="lg"
+                                    />
                                     <Switch
                                         checked={store?.open ?? false}
                                         onChange={setOpen}
