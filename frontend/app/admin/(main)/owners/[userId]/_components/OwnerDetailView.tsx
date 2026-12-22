@@ -196,9 +196,9 @@ export function OwnerDetailView({ userId }: { userId: number }) {
 
     const categoryLabel =
         codes
-        .filter((c) => owner.store?.categoryCodes.includes(c.code))
-        .map((c) => c.codeName)
-        .join(" · ") || owner.store?.categoryCodes.join(" · ");
+            .filter((c) => owner.store?.categoryCodes.includes(c.code))
+            .map((c) => c.codeName)
+            .join(" · ") || owner.store?.categoryCodes.join(" · ");
 
     return (
         <>
