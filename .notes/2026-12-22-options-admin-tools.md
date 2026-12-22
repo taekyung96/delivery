@@ -390,27 +390,33 @@ cd frontend && npm run lint && npm run build
 
 ## 파트 8. 운영자 권한 · 메뉴 관리
 
-2026-12-22 사용자 요청. 시안은 `.playwright-mcp/mock-code/`: `AdminStaff`, `AdminStaffRegister`, `AdminStaffDetail`, `AdminRoles`, `AdminRoleDeleteBlocked`, `AdminMenus`, `AdminMenuRename`, `AdminNoPermission`(1280), `AdminMobileStaff`, `AdminMobileStaffDetail`, `AdminMobileRoles`, `AdminMobileRoleEdit`, `AdminMobileMenus`(390). 규칙 메모 `aRoleRule`. `mock-role/`은 "공통 코드"가 들어가기 전 그림이므로 보지 않는다.
+2026-12-22 사용자 요청. 시안은 `.playwright-mcp/mock-level/`: `AdminStaff`, `AdminStaffRegister`, `AdminStaffDetail`, `AdminStaffInvited`, `AdminStaffSuspended`, `AdminStaffScoped`, `AdminRoles`, `AdminRoleDeleteBlocked`, `AdminMenus`, `AdminMenuRename`, `AdminNoPermission`(1280), `AdminMobileStaff`, `AdminMobileStaffDetail`, `AdminMobileRoles`, `AdminMobileRoleEdit`, `AdminMobileMenus`(390). 규칙 메모 `aRoleRule`. `mock-role/`과 `mock-code/`의 권한 그림은 레벨이 들어가기 전 것이므로 보지 않는다.
 
 ### 규칙
 
 | # | 규칙 |
 | - | ---- |
-| M1 | 운영자는 권한을 하나 가진다. 권한은 쓸 수 있는 메뉴의 묶음이다. 보기·수정은 나누지 않는다 |
+| M1 | 운영자는 권한을 하나 가진다. 권한은 레벨과 쓸 수 있는 메뉴를 가진다. 보기·수정은 나누지 않는다 |
 | M2 | 마스터는 모든 메뉴를 쓴다. 이름·메뉴를 고치거나 지울 수 없다. 지금 있는 운영자는 모두 마스터가 된다 |
-| M3 | 운영자·권한과 시스템 설정은 마스터만 쓴다. 다른 권한에 줄 수 없고 숨길 수도 없다 |
+| M3 | 시스템 설정과 운영자·권한의 메뉴 탭은 마스터만 쓴다. 운영자·권한은 다른 권한에도 줄 수 있다. 두 메뉴는 숨길 수 없다 |
 | M4 | **서버가 막는다.** 메뉴를 숨기는 것은 보기 좋게 하는 것일 뿐이다. 권한을 바꾸면 다시 로그인하지 않아도 다음 요청부터 적용된다 |
 | M5 | 이용 중인 마스터가 한 명은 남아야 한다. 자기 계정의 권한 변경·정지는 할 수 없다 |
 | M6 | 쓰는 운영자가 있는 권한은 지울 수 없다. 권한 이름은 1~20자, 중복 불가, 메뉴를 하나 이상 고른다 |
 | M7 | 메뉴는 이름(1~20자), 순서, 사용 여부만 바꾼다. 메뉴 추가는 화면을 개발할 때 마이그레이션으로 한다. 숨긴 메뉴는 마스터도 못 쓴다 |
 | M8 | 2차 인증을 켜면 권한과 관계없이 **모든 운영자**에게 적용된다. 사장님·손님은 대상이 아니다. 켜고 끄기는 마스터만 한다 |
 | M9 | 운영자 등록은 사장님처럼 비밀번호 설정 링크를 메일로 보낸다. 목록의 이메일은 가린다 |
+| L1 | 레벨은 숫자가 작을수록 높다. 1은 마스터만 쓰고 나머지는 2~5다. 여러 권한이 같은 레벨을 쓸 수 있다 |
+| L2 | 볼 수 있는 운영자 = **나와 같은 권한 + 나보다 레벨 숫자가 큰 권한**. 레벨이 같은 다른 권한은 보이지 않는다. 마스터는 모두 본다 |
+| L3 | L2는 운영자가 나오는 모든 곳에 적용한다: 운영자 목록·상세·개수, 권한 목록과 권한 고르기, 작업 기록(작업한 운영자와 대상 운영자), 로그인 이력(운영자 계정의 기록) |
+| L4 | 등록, 권한 변경, 정지, 권한 만들기·수정·삭제는 **나보다 낮은 레벨만** 할 수 있다. 같은 권한은 보기만 한다. 마스터는 다른 마스터도 바꿀 수 있다(M5는 지킨다) |
+| L5 | 자기가 쓸 수 있는 메뉴만 다른 권한에 줄 수 있다. 권한의 레벨도 나보다 낮게만 정할 수 있다 |
+| L6 | 볼 수 없는 운영자·권한을 주소나 API로 열면 404다. 있다는 사실도 알리지 않는다 |
 
 ### V25
 
-- `tb_admin_menu_group`(코드, 이름, 순서), `tb_admin_menu`(`menu_code` PK, 묶음, 이름, 순서, `use_yn`, `master_only_yn`), `tb_admin_role`(이름 UK, `master_yn`), `tb_admin_role_menu`(권한·메뉴 복합 PK, FK). 모두 `COMMENT ON`.
+- `tb_admin_menu_group`(코드, 이름, 순서), `tb_admin_menu`(`menu_code` PK, 묶음, 이름, 순서, `use_yn`, `master_only_yn`), `tb_admin_role`(이름 UK, `role_level` 1~5, `master_yn`, CHECK `(role_level = 1) = (master_yn = 'Y')`), `tb_admin_role_menu`(권한·메뉴 복합 PK, FK). 모두 `COMMENT ON`.
 - `tb_user.admin_role_id` FK + 인덱스. 기존 `ADMIN`을 마스터로 채운 뒤 CHECK `(user_role = 'ADMIN') = (admin_role_id IS NOT NULL)`.
-- 처음 값: 지금 메뉴 9개(공통 코드 포함)와 운영자·권한, 권한은 마스터와 "일반 운영자"(시안의 메뉴 6개). "정산 담당"은 시안의 예시라 넣지 않는다.
+- 처음 값: 지금 메뉴 9개(공통 코드 포함)와 운영자·권한, 권한은 마스터(1), "운영 관리자"(2, 시스템 설정을 뺀 9개), "일반 운영자"(3, 시안의 메뉴 6개). "정산 담당"은 시안의 예시라 넣지 않는다.
 - 메일 템플릿 `ADMIN_PASSWORD_SETUP` 추가.
 - **서버를 옛 jar로 되돌리면** `ADMIN_EMAIL`로 새 운영자를 만드는 부분이 CHECK에 걸린다. 적용한 뒤에는 새 jar만 쓴다.
 
@@ -419,6 +425,8 @@ cd frontend && npm run lint && npm run build
 - 새 도메인 `adminrole`. API와 메뉴의 연결은 코드에 둔다: 컨트롤러에 `@RequireMenu(AdminMenu.NOTICE)`. 모든 운영자가 쓰는 API는 `@AnyAdmin`.
 - `HandlerInterceptor`가 `/api/admin/**`마다 검사한다. **표시가 없는 API는 거절한다**(깜빡 빠뜨려도 열리지 않게). `IdempotencyInterceptor`보다 먼저 돌아야 한다. 운영자의 권한과 메뉴는 요청마다 쿼리 한 번으로 읽고 캐시하지 않는다.
 - 모든 `/api/admin/**` 메서드에 둘 중 하나가 있는지 `RequestMappingHandlerMapping`으로 훑는 테스트를 둔다.
+- L2 조건은 한 곳(`AdminScope`: 내 권한 id와 레벨)에 두고 `<sql>` 조각 하나로 목록·개수·작업 기록·로그인 이력 쿼리에 같이 쓴다. 화면에서 거르지 않는다. 로그인 이력에서 없는 이메일로 시도한 기록은 회원이 없으므로 지금처럼 보인다.
+- L4·L5는 저장하는 트랜잭션 안에서 **지금 DB의 내 권한**으로 다시 확인한다. 바꾸기 전 권한과 바꾼 뒤 권한을 둘 다 검사한다.
 - 화면이 다른 메뉴의 API를 부르는지 먼저 찾는다(예: 가게 조회 화면이 사장님 API를 부르는 경우). 있으면 여러 메뉴 중 하나면 되도록 표시한다. `AdminOtpApiController`는 시스템 설정이다.
 - 오류 코드 `MENU_FORBIDDEN`(403)을 새로 둔다. 화면이 일반 403과 구분한다.
 - API: `GET /api/admin/me/menus`(`@AnyAdmin`), `/api/admin/staff`(목록·등록·상세·권한 변경·정지·정지 해제·링크 재발송), `/api/admin/roles`(목록·생성·수정·삭제), `/api/admin/menus`(목록·이름·사용 여부·순서).
@@ -429,7 +437,7 @@ cd frontend && npm run lint && npm run build
 - 작업 기록: `ADMIN_REGISTER`, `ADMIN_ROLE_CHANGE`, `ROLE_CREATE`, `ROLE_UPDATE`, `ROLE_DELETE`, `MENU_CHANGE`. 운영자 정지·해제는 기존 종류를 쓰고 대상 이름에 "운영자"를 붙인다.
 - ADR 0037: 권한 목록을 공통 코드와 따로 두는 이유, API 연결을 DB가 아니라 코드에 두는 이유, 요청마다 읽는 이유, 사장님은 DB로 관리하지 않는 이유(가게당 계정 하나, 모두 같은 메뉴).
 
-테스트: 권한 없는 메뉴 API 403, 권한을 뺀 직후 같은 토큰으로 403, 숨긴 메뉴는 마스터도 403, 마스터 전용 메뉴를 다른 권한에 주는 요청 거절, 마스터 수정·삭제 거절, 자기 계정 변경 거절, 두 마스터가 동시에 서로 내리기, 쓰는 권한 삭제 거절, 사장님·운영자 API 교차 접근, 표시 누락 검사, 2차 인증을 켰을 때 일반 운영자도 코드 요구.
+테스트: 권한 없는 메뉴 API 403, 권한을 뺀 직후 같은 토큰으로 403, 숨긴 메뉴는 마스터도 403, 마스터 전용 메뉴를 다른 권한에 주는 요청 거절, 마스터 수정·삭제 거절, 자기 계정 변경 거절, 두 마스터가 동시에 서로 내리기, 쓰는 권한 삭제 거절, 사장님·운영자 API 교차 접근, 표시 누락 검사, 레벨별로 보이는 운영자(목록·개수·작업 기록·로그인 이력), 위 레벨과 같은 레벨 다른 권한의 상세 404, 자기 레벨 이상으로 올리기 거절, 없는 메뉴 주기 거절, 2차 인증을 켰을 때 일반 운영자도 코드 요구.
 
 ### 프론트
 
@@ -437,7 +445,7 @@ cd frontend && npm run lint && npm run build
 - 왼쪽 메뉴는 `GET /api/admin/me/menus`로 그린다. `adminMenu.ts`에는 메뉴 코드별 주소·아이콘만 남긴다. 메뉴·권한을 저장하면 다시 불러온다. 화면 제목도 DB의 이름을 쓴다.
 - `/admin`과 로그인 뒤 이동은 **쓸 수 있는 첫 메뉴**로 간다. 없으면 `AdminNoPermission`.
 - 권한이 없는 주소로 들어오거나 `MENU_FORBIDDEN`을 받으면 `AdminNoPermission`을 보여 준다. 왼쪽 아래에는 "운영자 계정" 대신 권한 이름을 쓴다.
-- 시안에 없는 상태: 상세 창의 "초대함"은 `설정 링크 다시 보내기`, "정지"는 `정지 해제`를 `계정 정지` 자리에 둔다. **그리기 전이므로 시안을 먼저 그려 사용자 확인을 받고 만든다.**
+- 상세 창은 상태마다 왼쪽 아래 버튼이 다르다: 이용 중 `계정 정지`, 초대함 `설정 링크 다시 보내기`, 정지 `정지 해제`. 바꿀 수 없는 운영자(나, 같은 권한)는 권한 선택과 버튼 없이 `닫기`만 둔다.
 
 ---
 
