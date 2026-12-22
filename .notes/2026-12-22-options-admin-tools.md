@@ -13,7 +13,8 @@
 | 2 | 시스템 설정 테이블 + 작업 기록 | V19 | 0031 |
 | 3 | 공지·이벤트 | V20 | 0032 |
 | 4 | 운영자 2차 인증(처음에는 꺼짐) | V21 | 0033 |
-| 5 | 운영자 자동 로그아웃 + 비밀번호 90일 안내 | V22 | 0034 |
+| 5 | 공지 첨부파일 | V22 | 0034 |
+| 6 | 운영자 자동 로그아웃 + 비밀번호 90일 안내 | V23 | 0035 |
 
 파트마다 백엔드 → 프론트 → 문서 → 검증 순서로 끝낸 뒤 다음으로 간다. 앞 파트의 코드를 뒤 파트가 쓴다.
 
@@ -216,9 +217,60 @@ cd frontend && npm run lint && npm run build
 
 ---
 
-## 파트 5. 운영자 자동 로그아웃 · 비밀번호 90일 안내
+## 파트 5. 공지 첨부파일
 
-2026-12-22 사용자 승인. 시안은 `.playwright-mcp/mock-idle/`: `AdminIdleWarning`, `AdminSettingsIdle`, `AdminSettingsIdleEdit`, `OwnerPasswordSoon`, `OwnerPasswordOver`(1280), `AdminLoginIdle`, `OwnerPasswordLater`(1024), `AdminMobileIdleWarning`, `AdminMobileSettingsIdle`, `OwnerMobilePasswordOver`(390). 파트 4가 끝난 코드 위에서 만든다.
+2026-12-22 사용자 승인. 시안은 `.playwright-mcp/mock-nfile/`: `AdminNoticeEditFiles`, `AdminNoticeEditFilesError`, `OwnerNoticeFiles`, `OwnerNoticeListFiles`(1280), `AdminMobileNoticeEditFiles`, `OwnerMobileNoticeFiles`, `OwnerMobileNoticeListFiles`(390). 파트 4가 끝난 코드 위에서 만든다.
+
+### 규칙
+
+| # | 규칙 |
+| - | ---- |
+| F1 | 공지 하나에 5개, 하나에 10MB까지. 개수는 동시에 올려도 넘지 않는다 |
+| F2 | `pdf` `hwp` `hwpx` `xlsx` `docx` `pptx` `jpg` `jpeg` `png`만 받는다. 매크로가 든 문서(`vbaProject.bin`)는 거절한다 |
+| F3 | 확장자와 **파일 내용**이 모두 맞아야 한다. 이름만 바꾼 파일은 거절한다 |
+| F4 | 못 올리는 파일은 그 파일만 빼고 이유를 보여 준다. 나머지는 목록에 남는다 |
+| F5 | 고르기·빼기는 저장을 눌러야 반영된다 |
+| F6 | 로그인한 사장님·운영자만 내려받는다. 사장님은 **지금 목록에서 볼 수 있는 공지**(시작됨, 받는 사람이 사장님·모두, 삭제 안 됨)의 파일만 받는다. 아니면 404 |
+| F7 | 로그인 없이 열리는 `/api/files/{id}`로는 첨부파일을 **절대** 받을 수 없다 |
+| F8 | 사장님 목록에서 첨부가 있는 공지는 날짜 옆에 클립을 보여 준다 |
+
+### V22
+
+- `tb_attach_file_group`에 `public_yn char(1) NOT NULL DEFAULT 'Y'`(Y·N CHECK) — 로그인 없이 볼 수 있는 묶음인지. 지금까지의 사진 묶음은 `Y`, 공지 첨부 묶음은 `N`.
+- `tb_notice`에 `attach_file_group_id bigint NULL` + FK. `COMMENT ON` 필수.
+
+### 백엔드
+
+- `FileService.loadFile`(공개 조회)은 `public_yn='Y'` 묶음의 파일만 찾는다(F7). 첨부한 jpg·png도 원본 그대로 저장하므로 content type으로 구분하면 안 된다.
+- `FileService`에 비공개 묶음 만들기, 파일 추가(최대 개수), 파일 빼기, 묶음 여러 개의 파일 목록, 묶음 안의 파일 1건 읽기를 더한다. 추가·빼기·읽기는 모두 **묶음 ID와 파일 ID가 함께 맞을 때만** 한다. 디스크 저장은 트랜잭션 밖, DB 저장 실패 시 파일을 지우는 기존 순서를 따른다. 개수 검사는 묶음 행을 잠그고 한다(F1). `sort_order`는 마지막 + 1.
+- 공지에 묶음이 없으면 **공지 행을 잠근 짧은 트랜잭션**에서 만들어 연결한 뒤 파일을 추가한다. 같은 클래스 안의 `@Transactional` 호출은 적용되지 않으므로 `AttachFileWriter`처럼 별도 컴포넌트로 뺀다. 새 컬럼도 사진처럼 `@OptimisticLock(excluded = true)`.
+- 형식 검사는 새 컴포넌트 한 곳에 둔다. 응답의 content type도 여기서 정한 확장자별 고정 값만 쓴다(브라우저가 보낸 값은 쓰지 않는다).
+    - `pdf`: `%PDF-`로 시작. `jpg`·`png`: `ImageIO`가 판별한 형식이 확장자와 같음(디코딩하지 않는다).
+    - `hwp`: POI `POIFSFileSystem`으로 열어 `FileHeader` 스트림이 `HWP Document File`로 시작(이름만 바꾼 `doc`·`xls`를 거른다).
+    - `xlsx`·`docx`·`pptx`·`hwpx`: 압축을 풀지 않고 항목 이름만 본다(압축 폭탄 방지). 각각 `xl/workbook.xml`·`word/document.xml`·`ppt/presentation.xml`이 있어야 하고, `hwpx`는 `mimetype` 항목이 `application/hwp+zip`(읽는 길이를 제한). 이름이 `vbaProject.bin`으로 끝나는 항목이 있으면 거절.
+- 원본 이름은 경로·제어 문자·방향 바꿈 문자를 빼고 확장자를 살려 100자 안으로 줄인다. 저장 이름은 UUID.
+- 전체 업로드 한도를 `max-file-size: 10MB`, `max-request-size: 11MB`로 올린다. 그래서 **사진과 캠페인 대상자 엑셀은 5MB를 코드에서 따로 막아야 한다**(지금은 이 설정에만 기대고 있다). `MaxUploadSizeExceededException`의 문구 "5MB 이하 사진만"도 맞는 말로 바꾼다. `MultipartFile`을 받는 곳을 모두 찾아 확인한다.
+- API: `POST /api/admin/notices/{id}/files`(한 번에 1개, `@Idempotent`가 파일 요청에도 맞는지 확인하고 안 맞으면 붙이지 않는다), `DELETE /api/admin/notices/{id}/files/{fileId}`, `GET /api/admin/notices/{id}/files/{fileId}`, `GET /api/owner/notices/{id}/files/{fileId}`.
+- 내려받기 응답: `Content-Disposition: attachment`(UTF-8 이름), `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`. `ExcelDownload`와 겹치면 `global`의 공용 하나로 합친다.
+- 운영자 상세·사장님 목록·모달 응답에 `files: [{attachFileId, fileName, fileSize}]`. 목록은 공지마다 조회하지 않고 한 번에 읽는다.
+- 작업 기록: 추가·빼기를 남기되 **파일 이름은 적지 않는다**(원본 이름은 암호화 대상, ADR 0010). 파일 이름을 로그에도 남기지 않는다.
+- ADR 0034: 공개 사진과 비공개 첨부를 묶음 단위로 나누는 이유, 허용 형식, 바이러스 검사를 하지 않는 위험(올리는 사람이 운영자뿐이고 내려받기만 허용).
+
+테스트: 공개 주소로 첨부 요청 404(jpg 첨부도), 기존 사진은 그대로 열림, 예정·삭제·손님용 공지 파일을 사장님이 요청하면 404, 다른 공지의 파일 ID를 섞으면 404, 비로그인 401·사장님이 운영자 주소 403, 형식별 통과와 이름만 바꾼 exe·zip·xls→hwp·매크로 xlsx→거절, 6번째 거절과 **동시 추가 때 5개 유지**, 10MB 초과, 사진·엑셀 5MB 유지, 한글 이름 헤더, 뺀 파일 404, 첨부 뒤에도 편집 중인 화면의 저장이 충돌하지 않음.
+
+### 프론트
+
+- 저장 순서: 공지 저장 → 뺀 파일 지우기 → 고른 파일 하나씩 올리기. 새 공지도 저장 전에 고를 수 있다. 일부만 실패하면 저장된 공지는 유지하고 **실패한 파일만 목록에 남겨** 이유와 함께 다시 저장할 수 있게 한다. 다시 저장할 때 이미 올린 파일을 또 올리지 않는다.
+- 고를 때 확장자·크기·개수를 먼저 검사한다(서버가 최종 판단). 고르거나 뺀 것도 `useUnsavedGuard` 대상이다. 같은 파일을 뺐다가 다시 고를 수 있게 input 값을 비운다.
+- 파일 줄은 공용 컴포넌트 하나로 만들어 편집(빼기)·보기(내려받기)에 함께 쓴다. 긴 이름은 말줄임, 버튼의 읽어 주는 이름에 파일 이름을 넣는다. 오류는 `role="alert"`.
+- 내려받기는 토큰 재발급을 거치도록 `client.ts`로 받아 `downloadBlob`을 쓴다. 처리 중 잠금, 실패하면 토스트. 운영자 미리보기의 파일 줄은 눌리지 않는다.
+- 캡처는 `.playwright-mcp/impl-nfile/`. `docs/design/screens.md`에 시안 7장을 더한다.
+
+---
+
+## 파트 6. 운영자 자동 로그아웃 · 비밀번호 90일 안내
+
+2026-12-22 사용자 승인. 시안은 `.playwright-mcp/mock-idle/`: `AdminIdleWarning`, `AdminSettingsIdle`, `AdminSettingsIdleEdit`, `OwnerPasswordSoon`, `OwnerPasswordOver`(1280), `AdminLoginIdle`, `OwnerPasswordLater`(1024), `AdminMobileIdleWarning`, `AdminMobileSettingsIdle`, `OwnerMobilePasswordOver`(390). 파트 5가 끝난 코드 위에서 만든다.
 
 ### 규칙 — 자동 로그아웃
 
@@ -242,7 +294,7 @@ cd frontend && npm run lint && npm run build
 | P4 | 사장님 홈에만 안내한다. 7일 전부터 남은 날, 지난 뒤에는 "90일이 지났어요". 주문 접수 화면에는 없다 |
 | P5 | 서버의 막는 규칙(P1~P3)은 운영자도 같다. 안내 배너는 사장님 홈에만 있다 |
 
-### V22
+### V23
 
 - `tb_refresh_token`에 `last_active_at timestamptz NOT NULL DEFAULT now()`, `password_expired_yn char(1) NOT NULL DEFAULT 'N'`(`revoked_yn`과 같은 Y·N CHECK) 추가. `COMMENT ON` 필수.
 - `tb_system_setting`에 `ADMIN_IDLE_MINUTES` = `60` 추가. 이름·설명은 시안 문구.
@@ -257,7 +309,7 @@ cd frontend && npm run lint && npm run build
 - **운영자 Access 토큰의 만료는 `min(30분, last_active_at + 기준 시간 + 여유 - 지금)`**. 이렇게 하면 요청마다 DB를 보지 않고도 시간이 지난 토큰이 저절로 막힌다. 쿠키 수명도 맞춘다.
 - `POST /api/auth/activity`(운영자만, CSRF 검사): 내 활성 Refresh 토큰의 `last_active_at`을 **조건부 UPDATE 한 번**(본인·미폐기·미만료·기준 시간 안)으로 갱신하고 Access 토큰만 새로 준다. Refresh 토큰은 바꾸지 않는다. 갱신된 행이 없으면 401. 응답은 `idleMinutes`. `@Idempotent`를 붙이지 않는다.
 - 정지된 운영자·바뀐 비밀번호는 activity로도 살아나지 않아야 한다(기존 검사를 그대로 거친다). `pwd_change`가 참인 세션은 activity 뒤에도 참이다.
-- ADR 0034: 요청 횟수가 아니라 실제 사용으로 재는 이유, Access 토큰 만료를 줄여 막는 이유, 90일 만료를 로그인할 때만 적용하는 이유(장사 중 끊김 방지)와 받아들이는 위험, 이전 로그인 보안 결정(ADR 0020) 중 바뀌는 부분.
+- ADR 0035: 요청 횟수가 아니라 실제 사용으로 재는 이유, Access 토큰 만료를 줄여 막는 이유, 90일 만료를 로그인할 때만 적용하는 이유(장사 중 끊김 방지)와 받아들이는 위험, 이전 로그인 보안 결정(ADR 0020) 중 바뀌는 부분.
 
 테스트(Clock 고정): 기준 시간 직전 재발급 성공·지난 뒤 `SESSION_IDLE`, activity 없이 재발급만 반복하면 시간이 늘지 않음, activity 뒤 연장, 만료된 뒤 activity 거부, 운영자 Access 만료 단축, 설정 변경 반영과 9·481 거부, 사장님은 기준 시간이 지나도 재발급·사장님의 activity 403, 로그인 중 90일 경과 뒤 재발급해도 통과, 만료 뒤 새 로그인은 막히고 **재발급해도 계속 막힘**, INITIAL 유지, 변경 뒤 풀림, 폐기된 토큰·정지 계정의 activity 거부, 2차 인증 켬/끔 두 경로.
 
