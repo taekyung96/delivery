@@ -3,3 +3,10 @@ app:
     mail:
         campaign:
             scheduler-enabled: false
+    payment:
+        scheduler-enabled: false
+
+# 테스트가 실제 토스를 부르지 않게 연결되지 않는 주소를 쓴다
+toss:
+    secret-key: test
+    base-url: http://localhost:1

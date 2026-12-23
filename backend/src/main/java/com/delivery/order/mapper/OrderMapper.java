@@ -11,7 +11,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * 운영자 주문 목록과 사장님 지난 주문 조회. 조회 전용. 조건이 null이면 걸지 않는다.
+ * 운영자·손님 주문 목록과 사장님 지난 주문 조회. 조회 전용. 조건이 null이면 걸지 않는다.
  */
 @Mapper
 public interface OrderMapper {
@@ -22,6 +22,9 @@ public interface OrderMapper {
             @Param("limit") int limit);
 
     OrderAdminCountsVo countOrders(@Param("keywordLike") String keywordLike, @Param("since") OffsetDateTime since);
+
+    /** 손님의 주문, 최근 생성순. 결제하지 않았거나 실패한 주문은 빼고, 결제 확인 중인 주문은 넣는다. */
+    List<OrderListRowVo> findCustomerOrders(@Param("userId") Long userId, @Param("limit") int limit);
 
     /** 가게의 끝난 주문, 최근 접수순. status는 COMPLETED·CLOSED. */
     List<OrderListRowVo> findHistories(@Param("storeId") Long storeId, @Param("status") String status,

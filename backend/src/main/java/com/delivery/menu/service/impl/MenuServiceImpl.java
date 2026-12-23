@@ -75,6 +75,12 @@ public class MenuServiceImpl implements MenuService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<MenuItemResponseVo> findCustomerMenus(Long storeId) {
+        return findMenusByStore(storeId).stream().map(MenuItemResponseVo::forCustomer).toList();
+    }
+
+    @Override
     @Transactional
     public MenuItemResponseVo createMenu(Long ownerUserId, MenuSaveRequestVo request) {
         Long storeId = storeService.requireMyStoreId(ownerUserId);

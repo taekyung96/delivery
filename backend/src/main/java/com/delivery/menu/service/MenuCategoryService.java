@@ -11,6 +11,9 @@ public interface MenuCategoryService {
 
     List<MenuCategoryResponseVo> findMyCategories(Long ownerUserId);
 
+    /** 가게의 카테고리 목록(화면 순서). 소유 확인이 없어 손님 조회에서만 쓴다. */
+    List<MenuCategoryResponseVo> findCategoriesByStore(Long storeId);
+
     /** 맨 뒤에 추가한다. 이름 1~20자, 가게 안 중복 불가, 가게당 최대 20개. */
     MenuCategoryResponseVo createCategory(Long ownerUserId, String menuCategoryName);
 

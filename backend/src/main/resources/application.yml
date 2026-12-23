@@ -12,6 +12,11 @@ spring:
             # 가장 큰 업로드(공지 첨부 10MB) 기준. 사진·엑셀의 5MB는 코드에서 따로 막는다
             max-file-size: 10MB
             max-request-size: 11MB
+    task:
+        scheduling:
+            pool:
+                # 메일 발송이 길어져도 결제 재확인이 밀리지 않게 한다
+                size: 2
     mail:
         host: smtp.gmail.com
         port: 587
@@ -81,6 +86,11 @@ jwt:
 crypto:
     encrypt-key: ${CRYPTO_ENCRYPT_KEY}
     hmac-key: ${CRYPTO_HMAC_KEY}
+
+# 토스페이먼츠. 비밀값인 시크릿 키만 환경 변수로 읽는다 (ADR 0015)
+toss:
+    secret-key: ${TOSS_SECRET_KEY:}
+    base-url: https://api.tosspayments.com
 
 # 운영자 계정 자동 생성 (비어 있으면 만들지 않는다)
 admin:

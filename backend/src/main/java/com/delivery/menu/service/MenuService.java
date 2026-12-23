@@ -20,6 +20,9 @@ public interface MenuService {
     /** 가게의 메뉴 목록(삭제 제외, 화면 순서). 소유 확인이 없어 운영자 조회에서만 쓴다. */
     List<MenuItemResponseVo> findMenusByStore(Long storeId);
 
+    /** 손님에게 보이는 메뉴 목록. 필수 옵션 그룹의 선택지가 모두 품절이면 메뉴도 품절로 준다 (ADR 0030). */
+    List<MenuItemResponseVo> findCustomerMenus(Long storeId);
+
     /** 메뉴 전체 배치(카테고리·순서)를 저장한다. 지금 메뉴 집합과 다르면 MENU_LIST_CHANGED. */
     List<MenuItemResponseVo> reorderMenus(Long ownerUserId, MenuOrderRequestVo request);
 

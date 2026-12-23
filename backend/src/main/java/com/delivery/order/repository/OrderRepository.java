@@ -2,9 +2,11 @@ package com.delivery.order.repository;
 
 import com.delivery.order.entity.OrderEntity;
 import com.delivery.order.entity.OrderStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -13,9 +15,18 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 주문 저장·조회. 사장님 조회는 모두 가게 ID로 범위를 제한한다.
+ * 주문 저장·조회. 사장님 조회는 가게 ID로, 손님 조회는 회원 ID로 범위를 제한한다.
  */
 public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
+
+    Optional<OrderEntity> findByOrderNoAndUserId(String orderNo, Long userId);
+
+    /** 결제 처리용. 같은 주문의 승인·만료가 겹치지 않게 주문 행을 잠근다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<OrderEntity> findWithLockByOrderNoAndUserId(String orderNo, Long userId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<OrderEntity> findWithLockByOrderId(Long orderId);
 
     /** 가게의 특정 상태 주문을 메뉴와 함께 조회한다. */
     @Query("select o from OrderEntity o left join fetch o.items where o.storeId = :storeId and o.orderStatus = :status")

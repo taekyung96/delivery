@@ -36,6 +36,44 @@ class OrderEntityTest {
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ORDER_ALREADY_CHANGED));
     }
 
+    private static OrderEntity pendingOrder() {
+        OrderEntity order = OrderEntity.createPending("20261223-ABCDEF", 1L, 2L, 3000, "010-1234-5678", "주소", null,
+                null);
+        order.addItem(3L, "후라이드", 15000,
+                List.of(new OrderItemOptionEntity.SelectedOption("추가", "치킨무", 500)), 2);
+        return order;
+    }
+
+    @Test
+    void createPending_computesAmountsFromItems() {
+        OrderEntity order = pendingOrder();
+
+        assertThat(order.getOrderStatus()).isEqualTo(OrderStatus.PAYMENT_PENDING);
+        assertThat(order.getMenuAmount()).isEqualTo(31000);
+        assertThat(order.getTotalAmount()).isEqualTo(34000);
+        assertThat(order.isVisibleToOwner()).isFalse();
+    }
+
+    @Test
+    void pay_andFailPayment_onlyFromPending() {
+        OrderEntity paid = pendingOrder();
+        paid.pay(NOW);
+        assertThat(paid.getOrderStatus()).isEqualTo(OrderStatus.PAID);
+        assertThat(paid.getPaidAt()).isEqualTo(NOW);
+
+        OrderEntity failed = pendingOrder();
+        failed.failPayment();
+        assertThat(failed.getOrderStatus()).isEqualTo(OrderStatus.FAILED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, names = "PAYMENT_PENDING", mode = EnumSource.Mode.EXCLUDE)
+    void paymentTransitions_blockedAfterPending(OrderStatus status) {
+        assertBlocked(() -> orderIn(status).pay(NOW));
+        assertBlocked(orderIn(status)::failPayment);
+        assertBlocked(() -> orderIn(status).addItem(1L, "메뉴", 1000, List.of(), 1));
+    }
+
     @Test
     void createTest_isPaidAndAmountsComputed() {
         OrderEntity order = paidOrder();

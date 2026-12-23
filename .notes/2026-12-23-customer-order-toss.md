@@ -43,22 +43,23 @@
 
 ## API
 
-| 메서드·경로                  | 권한     | 하는 일                                                                |
-| ---------------------------- | -------- | ---------------------------------------------------------------------- |
-| `GET /api/stores?category=`  | 비로그인 | 가게 목록. 영업 중 먼저                                                |
-| `GET /api/stores/{storeId}`  | 비로그인 | 가게 + 카테고리 + 메뉴 + 옵션                                          |
-| `POST /api/orders/quote`     | 비로그인 | 줄마다 이름·옵션·금액·담을 수 없는 이유, 합계, 최소 주문까지 남은 금액 |
-| `POST /api/orders`           | CUSTOMER | 주문 만들기. 화면이 본 총액과 다르면 `ORDER_AMOUNT_CHANGED`            |
-| `GET /api/orders`            | CUSTOMER | 내 주문 목록. 결제 대기·실패는 뺀다(재확인 중인 것은 보인다)           |
-| `GET /api/orders/{orderNo}`  | CUSTOMER | 내 주문 상세. 주소·연락처는 가려서 준다                                |
-| `POST /api/payments/confirm` | CUSTOMER | 승인. 결과는 `DONE`·`FAILED`·`CONFIRMING`                              |
+| 메서드·경로                       | 권한     | 하는 일                                                                                            |
+| --------------------------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `GET /api/stores`                 | 비로그인 | 가게 전체. 영업 중 먼저. 분류는 화면에서 거른다                                                    |
+| `GET /api/stores/{storeId}`       | 비로그인 | 가게 1곳                                                                                           |
+| `GET /api/stores/{storeId}/menus` | 비로그인 | 카테고리 + 메뉴 + 옵션                                                                             |
+| `POST /api/orders/quote`          | 비로그인 | 줄마다 이름·옵션·금액·담을 수 없는 이유, 합계, 최소 주문까지 남은 금액                             |
+| `POST /api/orders`                | CUSTOMER | 주문 만들기. 화면이 본 총액과 다르면 `ORDER_AMOUNT_CHANGED`                                        |
+| `GET /api/orders`                 | CUSTOMER | 내 주문 목록. 결제 대기·실패는 뺀다(재확인 중인 것은 보인다)                                       |
+| `GET /api/orders/{orderNo}`       | CUSTOMER | 내 주문 상세. 주소·연락처는 가려서 준다                                                            |
+| `POST /api/payments/confirm`      | CUSTOMER | 승인. 결과는 `DONE`·`FAILED`·`CONFIRMING`·`CANCEL_PENDING`·`CANCELED`. 다시 부르면 상태만 확인한다 |
 
 ## 작업 순서
 
 - [x] 1. V25 + 본문 해시 비교 + 테스트
-- [ ] 2. 손님 가게·메뉴 조회 API
-- [ ] 3. 금액 미리보기·주문 만들기·내 주문 조회 + 테스트
-- [ ] 4. 토스 호출 코드·승인·재확인·만료·자동 취소 + 동시 요청 테스트 + ADR 0039
+- [x] 2. 손님 가게·메뉴 조회 API
+- [x] 3. 금액 미리보기·주문 만들기·내 주문 조회 + 테스트
+- [x] 4. 토스 호출 코드·승인·재확인·만료·자동 취소 + 동시 요청 테스트 + ADR 0039
 - [ ] 5. 화면: 가게 목록·상세·메뉴 담기·장바구니
 - [ ] 6. 화면: 주문서(토스 영역)·결제 결과·주문 상태·주문 내역
 - [ ] 7. 시안 대조(390·768·1280) + 실제 테스트 키로 결제
@@ -66,3 +67,61 @@
 ## 이번에 하지 않는 것
 
 가게 거절 환불, 손님 취소, 웹훅(토스가 결제 상태를 알려 주는 요청), 운영자 환불 재시도, 우편번호 검색. 가게가 거절해도 아직 환불되지 않으므로 **환불은 바로 다음 작업**이다.
+
+## 화면 구현 지침 (5~7단계)
+
+시안 원본은 `.playwright-mcp/mock-customer/html/*.dc.html`, 캡처는 `.playwright-mcp/mock-customer/*.png`. 시안의 여백·글자 크기·색을 그대로 따르고, 코드에는 디자인 토큰만 쓴다. 시작 전에 `CLAUDE.md`, `.claude/rules/frontend.md`, `frontend/node_modules/next/dist/docs/`의 해당 문서를 읽는다.
+
+### 경로
+
+| 경로                | 화면                                              | 로그인    |
+| ------------------- | ------------------------------------------------- | --------- |
+| `/`                 | 가게 목록                                         | 필요 없음 |
+| `/stores/[storeId]` | 가게 상세 + 메뉴 담기 (PC는 오른쪽 장바구니 패널) | 필요 없음 |
+| `/cart`             | 장바구니                                          | 필요 없음 |
+| `/checkout`         | 주문서 + 토스 결제 수단·약관                      | 필요      |
+| `/payments/success` | 승인 중 → 성공·실패·확인 지연                     | 필요      |
+| `/payments/fail`    | 결제창에서 실패·취소하고 돌아온 화면              | 필요      |
+| `/orders`           | 주문 내역                                         | 필요      |
+| `/orders/[orderNo]` | 주문 상태                                         | 필요      |
+
+### 파일
+
+| 파일                                                             | 역할                                                                    |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `types/store.ts`·`menu.ts`·`order.ts`에 추가, `types/payment.ts` | 서버 응답 타입. 금액 미리보기, 주문 만들기, 손님 주문 상세, 결제 결과   |
+| `lib/api/customerStore.ts`·`customerOrder.ts`·`payment.ts`       | 손님 API 호출. 모두 `apiFetch`를 거친다                                 |
+| `lib/utils/cart.ts`, `hooks/useCart.ts`                          | 장바구니 저장·읽기. `useSyncExternalStore`로 다른 탭과 맞춘다           |
+| `hooks/useCartQuote.ts`                                          | 장바구니가 바뀌면 `POST /api/orders/quote`. 늦게 온 이전 응답은 버린다  |
+| `components/layout/CustomerLayout.tsx`                           | PC 위쪽 메뉴, 모바일 아래 탭                                            |
+| `lib/utils/loginReturn.ts`                                       | 로그인 뒤 돌아갈 경로를 `sessionStorage`에 두고 `/`에서 이어서 이동한다 |
+
+### 규칙
+
+- 장바구니에는 `{ storeId, items: [{ menuId, menuOptionIds, quantity }] }`만 둔다. 읽을 때 모양을 검사하고 깨졌으면 비운다. 같은 메뉴 + 같은 옵션을 다시 담으면 수량을 더한다(최대 99).
+- 담기 버튼의 금액도 직접 계산하지 않는다. 고른 옵션·수량으로 quote를 불러 보여 준다. 응답을 기다리는 동안 금액 자리만 비우고 버튼은 잠근다.
+- `unavailableReason`이 있는 줄은 이유를 보여 주고 삭제할 수 있게 한다. `orderable`이 false면 주문 버튼을 잠근다. 빈 장바구니에서는 quote를 부르지 않는다.
+- 로그인하지 않고 주문하기를 누르면 `LoginSheet`를 연다. 돌아갈 경로는 `/`로 시작하고 `//`·`/\`로 시작하지 않는 것만 허용한다.
+- 다른 역할(사장님·운영자)로 로그인했으면 손님 로그인이 필요한 것으로 본다.
+- 주문서: 입력값(주소·연락처)은 결제 실패 뒤 다시 쓰도록 `sessionStorage`에 두고 결제가 끝나면 지운다. `localStorage`에는 두지 않는다.
+- 토스: npm `@tosspayments/tosspayments-sdk`의 `loadTossPayments(NEXT_PUBLIC_TOSS_CLIENT_KEY)` → `widgets({ customerKey: ANONYMOUS })` → `setAmount`(quote의 총액) → `renderPaymentMethods`·`renderAgreement` → 버튼을 누르면 주문을 만들고 `requestPayment`. 화면이 사라질 때 위젯을 정리하고, 개발 모드의 두 번 실행에서도 한 번만 그린다.
+- `requestPayment`가 창 닫기로 끝나면 주문서에 그대로 머문다.
+- `/payments/success`: `paymentKey`·`orderId`·`amount`를 그대로 서버에 보낸다. 받은 뒤 주소에서 `paymentKey`를 지운다. 콘솔에 남기지 않는다. 화면 결과는 서버 `status`로만 정한다.
+
+| 서버 `status`                | 화면                                                                                                           |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `DONE`                       | `PayResultSuccess`. 장바구니와 주문서 입력값을 지운다                                                          |
+| `FAILED`                     | `PayResultFail` + `failureMessage`                                                                             |
+| `CONFIRMING`                 | `PayResultPending`. "다시 확인하기"는 같은 승인 API를 다시 부른다                                              |
+| `CANCEL_PENDING`·`CANCELED`  | `PayResultFail` 모양, 문구는 "결제를 취소했어요 / 결제된 금액은 돌려드려요". "빠져나가지 않았다"는 쓰지 않는다 |
+| 응답을 못 받음(네트워크·5xx) | `PayResultPending`. 실패로 단정하지 않는다                                                                     |
+
+- `/payments/fail`은 승인 전이라 돈이 빠져나가지 않은 것이 확실하다. 주소의 `message`는 누구나 바꿀 수 있어 그대로 보여 주지 않고 `code`로 우리 문구를 고른다.
+- 주문 상태 화면은 진행 중일 때만 15초마다 다시 읽고, 화면이 가려져 있으면 쉰다.
+- 이번에 만들지 않는 버튼(주문 취소, 주소 변경, 지난 주문 주소)은 화면에 두지 않는다. 시안 `OrderHistory`가 캔버스에 있는지 먼저 확인하고, 없으면 그려서 승인받은 뒤 만든다.
+
+### 확인
+
+- `npx eslint . --max-warnings 0`, `npm run build`
+- 390·768·1280 폭 캡처를 시안과 비교. 키보드만으로 담기 → 주문서까지 이동
+- 실제 테스트 키로: 카드 승인, 결제창 닫기, 성공 화면 새로고침, 뒤로 가기, 두 탭 동시 결제
