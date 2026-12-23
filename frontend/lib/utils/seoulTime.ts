@@ -3,14 +3,14 @@
 const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** ISO 시각을 `datetime-local` 입력값(서울 시각 "yyyy-MM-ddTHH:mm")으로 바꾼다. */
+/** ISO 시각을 날짜·시간 칸의 값(서울 시각 "yyyy-MM-ddTHH:mm")으로 바꾼다. */
 export function toSeoulInput(iso: string): string {
     return new Date(Date.parse(iso) + SEOUL_OFFSET_MS)
         .toISOString()
         .slice(0, 16);
 }
 
-/** `datetime-local` 입력값을 서울 시각으로 읽어 서버에 보낼 ISO 문자열로 바꾼다. */
+/** 날짜·시간 칸의 값을 서울 시각으로 읽어 서버에 보낼 ISO 문자열로 바꾼다. */
 export function fromSeoulInput(value: string): string {
     return `${value}:00+09:00`;
 }

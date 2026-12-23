@@ -1,22 +1,17 @@
 "use client";
 
 import {
+    useCallback,
     useContext,
     useEffect,
     useRef,
     useState,
-    type KeyboardEvent,
     type ReactNode,
 } from "react";
 import { RailTooltip } from "@/components/common/RailTooltip";
 import { LogoutButton } from "@/components/layout/LogoutButton";
+import { usePopover } from "@/hooks/usePopover";
 import { SidebarCollapsedContext } from "@/hooks/useSidebarCollapse";
-
-/** 메뉴 위에 뜬 확인 창 안인지. 메뉴를 담은 모바일 서랍은 해당하지 않는다. */
-function isInDialogAbove(target: EventTarget, menu: HTMLElement): boolean {
-    const dialog = (target as Element).closest?.('[aria-modal="true"]');
-    return Boolean(dialog) && !dialog?.contains(menu);
-}
 
 interface ProfileMenuProps {
     userName: string;
@@ -47,50 +42,22 @@ export function ProfileMenu({
     const panelRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
 
+    const close = useCallback(() => setOpen(false), []);
+    const popoverHandlers = usePopover({
+        open,
+        onClose: close,
+        rootRef,
+        triggerRef,
+    });
+
     useEffect(() => {
-        if (!open) {
-            return;
+        if (open) {
+            panelRef.current?.focus();
         }
-        panelRef.current?.focus();
-        function handlePointerDown(event: PointerEvent) {
-            const root = rootRef.current;
-            if (
-                root &&
-                !root.contains(event.target as Node) &&
-                !isInDialogAbove(event.target as Element, root)
-            ) {
-                setOpen(false);
-            }
-        }
-        document.addEventListener("pointerdown", handlePointerDown);
-        return () =>
-            document.removeEventListener("pointerdown", handlePointerDown);
     }, [open]);
 
-    function handleKeyDown(event: KeyboardEvent) {
-        if (event.key === "Escape" && open) {
-            // 모바일 서랍도 document에서 Esc를 듣는다 — 메뉴만 닫히고 서랍은 남도록 여기서 멈춘다
-            event.nativeEvent.stopImmediatePropagation();
-            setOpen(false);
-            triggerRef.current?.focus();
-        }
-    }
-
     return (
-        <div
-            ref={rootRef}
-            className="relative"
-            onKeyDown={handleKeyDown}
-            onBlur={(event) => {
-                if (
-                    event.relatedTarget &&
-                    !event.currentTarget.contains(event.relatedTarget) &&
-                    !isInDialogAbove(event.relatedTarget, event.currentTarget)
-                ) {
-                    setOpen(false);
-                }
-            }}
-        >
+        <div ref={rootRef} className="relative" {...popoverHandlers}>
             {open && (
                 <div
                     ref={panelRef}
@@ -101,7 +68,7 @@ export function ProfileMenu({
                 >
                     {children && (
                         <>
-                            {children(() => setOpen(false))}
+                            {children(close)}
                             <div className="mx-3 my-1.5 h-px bg-border-default" />
                         </>
                     )}

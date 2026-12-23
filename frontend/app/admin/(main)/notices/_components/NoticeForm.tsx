@@ -12,6 +12,7 @@ import {
 import { AttachmentList } from "@/components/common/AttachmentList";
 import { Button } from "@/components/common/Button";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { DateTimeField } from "@/components/common/DateTimeField";
 import { Dialog } from "@/components/common/Dialog";
 import {
     NoticeActions,
@@ -185,7 +186,7 @@ export function NoticeForm({
         if (first) {
             event.currentTarget
                 .querySelector<HTMLElement>(
-                    `[data-field="${first}"] :is(input, [role="textbox"])`,
+                    `[data-field="${first}"] :is(input, [role="textbox"], [aria-haspopup="dialog"])`,
                 )
                 ?.focus();
             return;
@@ -381,29 +382,25 @@ export function NoticeForm({
                                 </p>
                             )}
                         </div>
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                             <div data-field="startsAt" className="min-w-0">
-                                <TextField
+                                <DateTimeField
                                     label="시작"
-                                    type="datetime-local"
-                                    className="w-full lg:px-3! lg:text-label!"
                                     value={startsAt}
+                                    onChange={setStartsAt}
+                                    defaultTime="00:00"
                                     error={errors.startsAt}
-                                    onChange={(event) =>
-                                        setStartsAt(event.target.value)
-                                    }
                                 />
                             </div>
                             <div data-field="endsAt" className="min-w-0">
-                                <TextField
+                                <DateTimeField
                                     label="끝"
-                                    type="datetime-local"
-                                    className="w-full lg:px-3! lg:text-label!"
                                     value={endsAt}
+                                    onChange={setEndsAt}
+                                    defaultTime="23:50"
+                                    align="right"
+                                    minDate={startsAt.slice(0, 10)}
                                     error={errors.endsAt}
-                                    onChange={(event) =>
-                                        setEndsAt(event.target.value)
-                                    }
                                 />
                             </div>
                         </div>

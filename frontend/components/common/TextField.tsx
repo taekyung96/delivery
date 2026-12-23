@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type MouseEvent } from "react";
+import { useId, type InputHTMLAttributes } from "react";
 
 const BASE_CLASS =
     "rounded-md border bg-white text-text-primary placeholder:text-text-placeholder focus:border-primary";
@@ -14,19 +14,6 @@ interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
     error?: string;
     /** 줄지어 놓는 입력창 — 라벨은 화면에서 감추고 높이를 낮춘다. */
     compact?: boolean;
-}
-
-/** 날짜 입력창은 달력 아이콘이 아닌 곳을 눌러도 달력을 연다. */
-function openDatePicker(event: MouseEvent<HTMLInputElement>) {
-    const input = event.currentTarget;
-    if (input.type !== "date" && input.type !== "datetime-local") {
-        return;
-    }
-    try {
-        input.showPicker();
-    } catch {
-        // 무시: 열 수 없는 브라우저에서는 직접 입력하거나 아이콘을 누른다
-    }
 }
 
 /**
@@ -61,7 +48,6 @@ export function TextField({
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : undefined}
                 className={`${compact ? COMPACT_FIELD_CLASS : FIELD_CLASS} ${error ? "border-danger" : "border-border-default"} ${className}`}
-                onClick={openDatePicker}
                 {...props}
             />
             {error && (
