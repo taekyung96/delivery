@@ -160,11 +160,33 @@ class IdempotencyIntegrationTest {
         Long userId = jwtProvider.parse(access.getValue()).orElseThrow().userId();
         String key = UUID.randomUUID().toString();
         // 먼저 온 같은 키 요청이 아직 처리 중인 상황을 만든다
-        jdbcTemplate.update("INSERT INTO tb_idempotency_key (user_id, idempotency_key, request_method, request_path) "
-                + "VALUES (?, ?, 'POST', '/api/owner/menus')", userId, key);
+        jdbcTemplate.update("INSERT INTO tb_idempotency_key "
+                + "(user_id, idempotency_key, request_method, request_path, request_hash) "
+                + "VALUES (?, ?, 'POST', '/api/owner/menus', encode(sha256(convert_to(?, 'UTF8')), 'hex'))",
+                userId, key, "\n" + MENU);
 
         createMenu(access, key, MENU).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("REQUEST_IN_PROGRESS"));
+        assertThat(menuCount(access)).isZero();
+    }
+
+    @Test
+    void completedKey_withOtherBody_returnsKeyConflict() throws Exception {
+        Cookie access = ownerWithStore();
+        String key = UUID.randomUUID().toString();
+        createMenu(access, key, MENU).andExpect(status().isOk());
+
+        createMenu(access, key, MENU.replace("17000", "18000")).andExpect(status().is(422))
+                .andExpect(jsonPath("$.error.code").value("IDEMPOTENCY_KEY_CONFLICT"));
+        assertThat(menuCount(access)).isEqualTo(1);
+    }
+
+    @Test
+    void tooLargeBody_isRejected() throws Exception {
+        Cookie access = ownerWithStore();
+        String body = MENU.replace("후라이드치킨", "a".repeat(RepeatableBodyRequest.MAX_BODY_BYTES));
+
+        createMenu(access, UUID.randomUUID().toString(), body).andExpect(status().isBadRequest());
         assertThat(menuCount(access)).isZero();
     }
 
