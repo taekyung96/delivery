@@ -27,6 +27,7 @@ import { SegmentedControl } from "@/components/common/SegmentedControl";
 import { Switch } from "@/components/common/Switch";
 import { TextField } from "@/components/common/TextField";
 import { useToast, useToastBottomOffset } from "@/components/common/Toast";
+import { UnsavedGuard } from "@/components/common/UnsavedGuard";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -36,7 +37,6 @@ import {
     saveWithPhoto,
     usePhotoUpload,
 } from "@/hooks/usePhotoUpload";
-import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { ApiError, messageOf } from "@/lib/api/client";
 import {
     createNotice,
@@ -142,18 +142,17 @@ export function NoticeForm({
     );
     const shownImage = photo.previewUrl ?? imageUrl;
 
-    useUnsavedGuard(
+    const dirty =
         files.dirty ||
-            photo.file !== null ||
-            title !== (notice?.noticeTitle ?? "") ||
-            noticeType !== (notice?.noticeType ?? "NOTICE") ||
-            audience !== (notice?.noticeAudience ?? "OWNER") ||
-            startsAt !== (notice ? toSeoulInput(notice.startsAt) : "") ||
-            endsAt !== (notice ? toSeoulInput(notice.endsAt) : "") ||
-            popup !== (notice?.popup ?? true) ||
-            important !== (notice?.important ?? false) ||
-            (initialBody !== null && bodyHtml !== initialBody),
-    );
+        photo.file !== null ||
+        title !== (notice?.noticeTitle ?? "") ||
+        noticeType !== (notice?.noticeType ?? "NOTICE") ||
+        audience !== (notice?.noticeAudience ?? "OWNER") ||
+        startsAt !== (notice ? toSeoulInput(notice.startsAt) : "") ||
+        endsAt !== (notice ? toSeoulInput(notice.endsAt) : "") ||
+        popup !== (notice?.popup ?? true) ||
+        important !== (notice?.important ?? false) ||
+        (initialBody !== null && bodyHtml !== initialBody);
 
     function validate(): FieldErrors {
         const next: FieldErrors = {};
@@ -594,6 +593,7 @@ export function NoticeForm({
                     </p>
                 </ConfirmDialog>
             )}
+            <UnsavedGuard dirty={dirty} />
         </>
     );
 }

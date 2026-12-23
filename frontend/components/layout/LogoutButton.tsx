@@ -4,6 +4,7 @@ import { Button } from "@/components/common/Button";
 import { Spinner } from "@/components/common/Spinner";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { logout } from "@/lib/api/auth";
+import { leaveWithoutAsking } from "@/lib/utils/leavePage";
 
 export type LogoutButtonVariant = "button" | "link" | "menu";
 
@@ -32,13 +33,14 @@ export function LogoutButton({
             }
         });
         // cacheComponents가 보존한 "로그아웃 중" 상태가 다음 로그인 화면에 남지 않도록 하드 이동한다
-        window.location.replace(loginPath);
+        leaveWithoutAsking(loginPath);
     }
 
     if (variant === "menu") {
         return (
             <button
                 type="button"
+                data-leave=""
                 onClick={handleLogout}
                 disabled={pending}
                 aria-busy={pending || undefined}

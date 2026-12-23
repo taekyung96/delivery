@@ -11,8 +11,8 @@ import { SelectField } from "@/components/common/SelectField";
 import { Switch } from "@/components/common/Switch";
 import { TextAreaField } from "@/components/common/TextAreaField";
 import { TextField } from "@/components/common/TextField";
+import { UnsavedGuard } from "@/components/common/UnsavedGuard";
 import { usePhotoUpload } from "@/hooks/usePhotoUpload";
-import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { uploadMenuImage } from "@/lib/api/menu";
 import {
     hasRemovedIds,
@@ -152,14 +152,13 @@ export function MenuEditForm({
         menu ? (file: File) => uploadMenuImage(menu.menuId, file) : null,
         onImageChanged,
     );
-    useUnsavedGuard(
+    const dirty =
         photo.file !== null ||
-            optionDraft !== null ||
-            categoryId !== savedCategoryId ||
-            menuName.trim() !== (menu?.menuName ?? "") ||
-            menuDescription.trim() !== (menu?.menuDescription ?? "") ||
-            menuPrice !== (menu?.menuPrice ?? null),
-    );
+        optionDraft !== null ||
+        categoryId !== savedCategoryId ||
+        menuName.trim() !== (menu?.menuName ?? "") ||
+        menuDescription.trim() !== (menu?.menuDescription ?? "") ||
+        menuPrice !== (menu?.menuPrice ?? null);
     const signatureFull =
         menu !== null && !menu.signature && signatureCount >= SIGNATURE_MAX;
 
@@ -313,6 +312,7 @@ export function MenuEditForm({
                     menu && onOptionSoldOutChange(menu, menuOptionId, soldOut)
                 }
             />
+            <UnsavedGuard dirty={dirty} />
         </div>
     );
 }

@@ -9,9 +9,9 @@ import { RichTextEditor } from "@/components/common/RichTextEditor";
 import { TextField, FIELD_CLASS } from "@/components/common/TextField";
 import { useToast, useToastBottomOffset } from "@/components/common/Toast";
 import { VariableLineEditor } from "@/components/common/VariableLineEditor";
+import { UnsavedGuard } from "@/components/common/UnsavedGuard";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useLoad } from "@/hooks/useLoad";
-import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import {
     deleteCampaign,
     downloadRecipientForm,
@@ -73,6 +73,8 @@ export function CampaignForm({
     const [previewOpen, setPreviewOpen] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
     /** 보내기 확인 창에 보여 줄 내용. 없으면 닫힘. */
+    /** 바꾸기 전에 확인받는 템플릿. */
+    const [nextTemplate, setNextTemplate] = useState<string | null>(null);
     const [confirm, setConfirm] = useState<{
         campaign: MailCampaignDetail;
         subject: string;
@@ -85,7 +87,6 @@ export function CampaignForm({
             bodyHtml !== saved.bodyHtml ||
             name !== campaign.campaignName ||
             JSON.stringify(common) !== JSON.stringify(campaign.commonValues));
-    useUnsavedGuard(dirty);
     useToastBottomOffset(true);
 
     function handleSubject(next: string) {
@@ -143,13 +144,9 @@ export function CampaignForm({
         perform(async () => onChange(await save(patch)), "바꾸지 못했어요");
 
     function handleTemplate(templateCode: string) {
-        const lose = dirty || campaign.uploadFileName !== null;
-        if (
-            !lose ||
-            window.confirm(
-                "템플릿을 바꾸면 고친 내용과 올린 명단이 사라져요. 바꿀까요?",
-            )
-        ) {
+        if (dirty || campaign.uploadFileName !== null) {
+            setNextTemplate(templateCode);
+        } else {
             void choose({ templateCode });
         }
     }
@@ -518,6 +515,22 @@ export function CampaignForm({
                     지워져요. 되돌릴 수 없어요.
                 </p>
             </ConfirmDialog>
+            <ConfirmDialog
+                open={nextTemplate !== null}
+                onClose={() => setNextTemplate(null)}
+                title="템플릿을 바꿀까요?"
+                confirmLabel="바꾸기"
+                onConfirm={async () => {
+                    await choose({ templateCode: nextTemplate! });
+                    setNextTemplate(null);
+                }}
+                errorMessage="바꾸지 못했어요"
+            >
+                <p className="text-body-sm text-text-secondary">
+                    고친 내용과 올린 명단이 사라져요.
+                </p>
+            </ConfirmDialog>
+            <UnsavedGuard dirty={dirty} />
         </MailDetailFrame>
     );
 }

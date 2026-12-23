@@ -15,7 +15,7 @@ export type ToastVariant = "success" | "error";
 export interface ToastAction {
     label: string;
     onClick: () => void;
-    /** 화면을 옮기는 동작이면 true — 저장하지 않은 내용이 있으면 먼저 확인한다(`useUnsavedGuard`). */
+    /** 화면을 옮기는 동작이면 true — 저장하지 않은 내용이 있으면 먼저 확인한다(`UnsavedGuard`). */
     leaves?: boolean;
 }
 

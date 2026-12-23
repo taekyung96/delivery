@@ -193,7 +193,7 @@ function redirectToLogin(): void {
 
 /**
  * 자동 로그아웃. 로그아웃 요청이 실패해도 안내가 있는 로그인 화면으로 옮긴다.
- * 저장 확인 창(useUnsavedGuard)에 막히지 않는다.
+ * 저장 확인 창(UnsavedGuard)에 막히지 않는다.
  */
 export async function leaveForIdle(): Promise<void> {
     rememberIdleNotice();

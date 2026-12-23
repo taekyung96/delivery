@@ -14,6 +14,7 @@ import { PageLoading } from "@/components/common/PageLoading";
 import { Switch } from "@/components/common/Switch";
 import { TextField } from "@/components/common/TextField";
 import { useToast, useToastBottomOffset } from "@/components/common/Toast";
+import { UnsavedGuard } from "@/components/common/UnsavedGuard";
 import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useOwnerStore } from "@/components/layout/OwnerStoreProvider";
@@ -24,7 +25,6 @@ import {
     saveWithPhoto,
     usePhotoUpload,
 } from "@/hooks/usePhotoUpload";
-import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { messageOf } from "@/lib/api/client";
 import { saveMyStore, uploadStoreImage } from "@/lib/api/store";
 import { StoreCategoryField } from "./StoreCategoryField";
@@ -133,14 +133,13 @@ export function StoreForm() {
         setDeliveryFee(store.deliveryFee);
     }
 
-    useUnsavedGuard(
+    const dirty =
         photo.file !== null ||
-            storeName.trim() !== (store?.storeName ?? "") ||
-            [...pickedCodes].sort().join() !==
-                [...(store?.categoryCodes ?? [])].sort().join() ||
-            minOrderAmount !== (store?.minOrderAmount ?? null) ||
-            deliveryFee !== (store?.deliveryFee ?? null),
-    );
+        storeName.trim() !== (store?.storeName ?? "") ||
+        [...pickedCodes].sort().join() !==
+            [...(store?.categoryCodes ?? [])].sort().join() ||
+        minOrderAmount !== (store?.minOrderAmount ?? null) ||
+        deliveryFee !== (store?.deliveryFee ?? null);
 
     // 코드 목록에 없는 분류는 고른 목록에서 뺀다
     const categoryCodes =
@@ -349,6 +348,7 @@ export function StoreForm() {
                     저장
                 </Button>
             </div>
+            <UnsavedGuard dirty={dirty} />
         </>
     );
 }

@@ -12,6 +12,12 @@ import { RailTooltip } from "@/components/common/RailTooltip";
 import { LogoutButton } from "@/components/layout/LogoutButton";
 import { SidebarCollapsedContext } from "@/hooks/useSidebarCollapse";
 
+/** 메뉴 위에 뜬 확인 창 안인지. 메뉴를 담은 모바일 서랍은 해당하지 않는다. */
+function isInDialogAbove(target: EventTarget, menu: HTMLElement): boolean {
+    const dialog = (target as Element).closest?.('[aria-modal="true"]');
+    return Boolean(dialog) && !dialog?.contains(menu);
+}
+
 interface ProfileMenuProps {
     userName: string;
     /** 이름 아래 한 줄 (예: 영업 상태, "운영자 계정"). */
@@ -26,7 +32,7 @@ interface ProfileMenuProps {
 
 /**
  * 사이드바·모바일 서랍 맨 아래의 프로필 줄. 누르면 위로 메뉴가 열려 로그아웃 등을 한다.
- * 바깥을 누르거나 Esc를 누르거나 포커스가 밖으로 나가면 닫힌다.
+ * 바깥을 누르거나 Esc를 누르거나 포커스가 밖으로 나가면 닫힌다. 위에 뜬 확인 창(저장하지 않고 나가기)에서는 닫히지 않는다.
  */
 export function ProfileMenu({
     userName,
@@ -47,7 +53,12 @@ export function ProfileMenu({
         }
         panelRef.current?.focus();
         function handlePointerDown(event: PointerEvent) {
-            if (!rootRef.current?.contains(event.target as Node)) {
+            const root = rootRef.current;
+            if (
+                root &&
+                !root.contains(event.target as Node) &&
+                !isInDialogAbove(event.target as Element, root)
+            ) {
                 setOpen(false);
             }
         }
@@ -73,7 +84,8 @@ export function ProfileMenu({
             onBlur={(event) => {
                 if (
                     event.relatedTarget &&
-                    !event.currentTarget.contains(event.relatedTarget)
+                    !event.currentTarget.contains(event.relatedTarget) &&
+                    !isInDialogAbove(event.relatedTarget, event.currentTarget)
                 ) {
                     setOpen(false);
                 }
