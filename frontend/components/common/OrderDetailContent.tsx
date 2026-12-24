@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { OrderItemOptions } from "@/components/common/OrderItemOptions";
+import { ERASED_BY_WITHDRAWAL } from "@/lib/constants/withdrawal";
 import {
     formatFullDate,
     formatFullDateTime,
@@ -132,8 +133,14 @@ export function OrderDetailContent({
             </section>
             <section className={sectionClass}>
                 <h3 className="text-body font-bold">배달 정보</h3>
-                <Row label="주소" value={order.address} />
-                <Row label="연락처" value={order.phone} />
+                <Row
+                    label="주소"
+                    value={order.address ?? ERASED_BY_WITHDRAWAL}
+                />
+                <Row
+                    label="연락처"
+                    value={order.phone ?? ERASED_BY_WITHDRAWAL}
+                />
                 <Row label="요청사항" value={order.requestMemo || "없음"} />
                 <p className="text-caption text-text-tertiary">
                     {inProgress

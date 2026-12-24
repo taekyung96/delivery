@@ -100,8 +100,8 @@ export interface OrderAdminDetail {
     storeId: number;
     storeName: string;
     customerName: string | null;
-    phone: string;
-    address: string;
+    phone: string | null;
+    address: string | null;
     requestMemo: string | null;
     items: OrderItem[];
     deliveryFee: number;

@@ -1,6 +1,6 @@
 # DB 스키마
 
-- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019) + `V3`~`V6`(로그인 보안·메일, ADR 0020) + `V7`(사장님 1명당 가게 1개) + `V8`(메뉴 설명) + `V9`(멱등 키, ADR 0021) + `V10`(주문 접수, ADR 0023) + `V11`(가게 분류 여러 개, ADR 0024) + `V14`(조회용 인덱스: `tb_user_login_history.created_at`, `tb_order.created_at`, `tb_order (store_id, paid_at)`) + `V15`(로그인 실패 사유에 `SUSPENDED` 추가, 컬럼 설명만 변경) + `V16`(메뉴 카테고리·순서, ADR 0027) + `V17`(대표 메뉴 표시 `tb_menu.signature_yn`, ADR 0028) + `V18`(메뉴 옵션·주문 옵션, ADR 0030) + `V19`(시스템 설정·운영자 작업 기록, ADR 0031) + `V20`(공지·이벤트, ADR 0032) + `V21`(운영자 2차 인증, ADR 0033) + `V22`(공지 첨부·읽음, ADR 0034) + `V23`(자동 로그아웃·90일 적용 시점, ADR 0035) + `V24`(운영자 권한·메뉴, ADR 0037) + `V25`(멱등 키 본문 해시) + `V26`(결제 승인, ADR 0039) + `V27`(손님 취소 사유 `tb_order.cancel_reason_memo`, ADR 0040) + `V28`(환불 실패 기록, ADR 0041) + `V29`(손님 배송지, ADR 0042) + `V30`(손님 리뷰, ADR 0043) + `V31`(운영자 접속 IP 제한, ADR 0045). 위치 `backend/src/main/resources/db/migration/`
+- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019) + `V3`~`V6`(로그인 보안·메일, ADR 0020) + `V7`(사장님 1명당 가게 1개) + `V8`(메뉴 설명) + `V9`(멱등 키, ADR 0021) + `V10`(주문 접수, ADR 0023) + `V11`(가게 분류 여러 개, ADR 0024) + `V14`(조회용 인덱스: `tb_user_login_history.created_at`, `tb_order.created_at`, `tb_order (store_id, paid_at)`) + `V15`(로그인 실패 사유에 `SUSPENDED` 추가, 컬럼 설명만 변경) + `V16`(메뉴 카테고리·순서, ADR 0027) + `V17`(대표 메뉴 표시 `tb_menu.signature_yn`, ADR 0028) + `V18`(메뉴 옵션·주문 옵션, ADR 0030) + `V19`(시스템 설정·운영자 작업 기록, ADR 0031) + `V20`(공지·이벤트, ADR 0032) + `V21`(운영자 2차 인증, ADR 0033) + `V22`(공지 첨부·읽음, ADR 0034) + `V23`(자동 로그아웃·90일 적용 시점, ADR 0035) + `V24`(운영자 권한·메뉴, ADR 0037) + `V25`(멱등 키 본문 해시) + `V26`(결제 승인, ADR 0039) + `V27`(손님 취소 사유 `tb_order.cancel_reason_memo`, ADR 0040) + `V28`(환불 실패 기록, ADR 0041) + `V29`(손님 배송지, ADR 0042) + `V30`(손님 리뷰, ADR 0043) + `V31`(운영자 접속 IP 제한, ADR 0045) + `V32`(손님 탈퇴, ADR 0047). 위치 `backend/src/main/resources/db/migration/`
 - 컬럼 상세는 DB 코멘트(`COMMENT ON`)가 원본이다. 이 문서는 전체 구조를 보는 용도다.
 - 스키마를 바꾸는 마이그레이션을 추가하면 이 문서의 표·ERD도 같이 고친다.
 - 이름 규칙은 `.claude/rules/db.md`와 ADR 0019를 따른다 (`tb_` 접두어, 풀네임 컬럼, `{테이블}_id` 기본키, `_yn` 여부, `_at` 일시).
@@ -11,7 +11,7 @@
 | ---------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `tb_attach_file_group` | 첨부파일 묶음                         | `public_yn` CHECK (`N`이면 `/api/files`로 볼 수 없음)                                                              |
 | `tb_attach_file`       | 첨부파일 1건                          | FK → `tb_attach_file_group`, UK `stored_name`, `use_yn` CHECK                                                      |
-| `tb_user`              | 사용자 (역할 3종: 손님·사장님·운영자) | UK `user_email_hash` (NULL 여러 건 허용), `user_status` CHECK(`ACTIVE`·`SUSPENDED`). 로그인 보안 컬럼은 아래 표 |
+| `tb_user`              | 사용자 (역할 3종: 손님·사장님·운영자) | UK `user_email_hash` (NULL 여러 건 허용), `user_status` CHECK(`ACTIVE`·`SUSPENDED`·`WITHDRAWN`), `withdrawn_at`은 탈퇴한 회원만 값이 있음(CHECK). 로그인 보안 컬럼은 아래 표 |
 | `tb_social_account`    | 간편 로그인 연결                      | FK → `tb_user`, UK (`provider`, `provider_user_id`)                                                                |
 | `tb_user_address`      | 손님 배송지 (회원당 10곳, ADR 0042)   | FK → `tb_user`, `default_yn` CHECK, 기본은 회원당 1개(부분 UK `tb_user_address_default_uk`). 주소·상세·연락처 암호화 |
 | `tb_refresh_token`     | Refresh 토큰 해시                     | FK → `tb_user`, UK `token_hash`, `revoked_yn`·`password_expired_yn` CHECK. `last_active_at`(마지막 사용, 재발급해도 유지) |
@@ -32,7 +32,7 @@
 | `tb_menu`              | 메뉴 (`menu_description` 선택 설명)   | FK → `tb_store`·`tb_attach_file_group`·`tb_menu_category`(NULL = 분류 없음), 가격 ≥ 0, `sold_out_yn`·`signature_yn`(대표 메뉴)·`use_yn` CHECK, `sort_order` |
 | `tb_menu_option_group` | 메뉴 옵션 그룹 (메뉴당 최대 10개)      | FK → `tb_menu`, `required_yn` CHECK, `max_select_count` ≥ 1, `sort_order`. 이름 중복은 서비스가 확인 |
 | `tb_menu_option`       | 옵션 선택지 (그룹당 1~30개)           | FK → `tb_menu_option_group`, `extra_amount` ≥ 0, `sold_out_yn` CHECK, `sort_order` |
-| `tb_order`             | 주문                                  | UK `order_no`, FK → `tb_user`·`tb_store`, 총액 = 메뉴 금액 + 배달팁. 취소 주체 `canceled_by`로 사유 코드 그룹 결정. 결제·수락·완료 시각과 조리 예상 시간, 테스트 주문 표시 `test_order_yn`(V10) |
+| `tb_order`             | 주문                                  | UK `order_no`, FK → `tb_user`·`tb_store`, 총액 = 메뉴 금액 + 배달팁. 취소 주체 `canceled_by`로 사유 코드 그룹 결정. 결제·수락·완료 시각과 조리 예상 시간, 테스트 주문 표시 `test_order_yn`(V10). 손님이 탈퇴하면 주소·연락처·요청 사항은 NULL(V32) |
 | `tb_order_item`        | 주문 메뉴 (주문 시점 이름·가격)       | FK → `tb_order`·`tb_menu`, 수량 ≥ 1. `unit_price`는 옵션 추가 금액을 더한 1개 가격                                                                                |
 | `tb_order_item_option` | 주문 메뉴의 옵션 (주문 시점 복사본)   | FK → `tb_order_item`, `extra_amount` ≥ 0. 메뉴 옵션 테이블은 참조하지 않는다 |
 | `tb_payment`           | 결제 승인 결과                        | UK `order_id`(주문당 결제 1건), UK `payment_key`, FK → `tb_order`                                                  |
@@ -71,12 +71,12 @@
 | `tb_user` | `last_login_at` | 마지막 로그인 성공 일시 |
 | `tb_user` | `password_changed_at` | 비밀번호를 마지막으로 정한 일시 — 90일 지나면 변경 강제 |
 | `tb_user` | `password_change_required_yn` | 다음 로그인 때 변경 필수 (운영자 초기 비밀번호) |
-| `tb_user` | `user_status` | `ACTIVE`·`SUSPENDED` (계정 정지) |
+| `tb_user` | `user_status` | `ACTIVE`·`SUSPENDED`(계정 정지)·`WITHDRAWN`(손님 탈퇴) |
 | `tb_user` | `credentials_changed_at` | 비밀번호 변경·설정·정지 일시. 이보다 먼저 발급된 Access 토큰은 거부 |
 | `tb_user_login_history` | `failure_reason` | `BAD_CREDENTIALS` · `OTP_MISMATCH`(2차 인증 코드 틀림, 비밀번호 실패와 합쳐 셈) · `LOCK_STARTED`(5번째 실패, 잠금 기준점) · `LOCKED`(잠금 중 시도) · `SOCIAL_ERROR` · `PASSWORD_CHANGE_MISMATCH`(변경 API에 현재 비밀번호 틀림) |
 
 - 잠금 계산 인덱스: `idx_tb_user_login_history_user_email_hash_created_at`. 사용자별 조회: `idx_tb_user_login_history_user_id_created_at`.
-- 이력 보관 기간 정리(1년)는 예약 작업 도입 때 만든다.
+- 매일 04:00에 1년 지난 로그인 이력, 만료된 토큰, 탈퇴한 회원의 5년 지난 주문·결제·리뷰를 지운다(ADR 0047).
 
 ## ERD
 

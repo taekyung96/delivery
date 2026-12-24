@@ -70,9 +70,19 @@
         <include refid="listSelect"/>
         WHERE o.user_id = #{userId}
           AND o.test_order_yn = 'N'
-          AND (o.order_status NOT IN ('PAYMENT_PENDING', 'FAILED')
-               OR EXISTS (SELECT 1 FROM tb_payment p
-                          WHERE p.order_id = o.order_id AND p.payment_status = 'CONFIRMING'))
+        <choose>
+            <when test="unfinished">
+                AND (o.order_status IN ('PAID', 'COOKING')
+                     OR EXISTS (SELECT 1 FROM tb_payment p
+                                WHERE p.order_id = o.order_id
+                                  AND p.payment_status IN ('CONFIRMING', 'CANCEL_PENDING')))
+            </when>
+            <otherwise>
+                AND (o.order_status NOT IN ('PAYMENT_PENDING', 'FAILED')
+                     OR EXISTS (SELECT 1 FROM tb_payment p
+                                WHERE p.order_id = o.order_id AND p.payment_status = 'CONFIRMING'))
+            </otherwise>
+        </choose>
         ORDER BY o.created_at DESC, o.order_id DESC
         LIMIT #{limit}
     </select>

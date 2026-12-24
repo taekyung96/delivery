@@ -42,6 +42,15 @@ export const PinIcon = () => (
         d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"
     />
 );
+export const DocumentIcon = () => (
+    <Icon className="size-6" d="M6 3h9l4 4v14H6zM9 12h6M9 16h6" />
+);
+export const LockIcon = () => (
+    <Icon
+        className="size-6"
+        d="M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2zM8 11V8a4 4 0 0 1 8 0v3"
+    />
+);
 export const HomeIcon = () => (
     <Icon className="size-6" d="M4 10.5L12 4l8 6.5V20H4z" />
 );

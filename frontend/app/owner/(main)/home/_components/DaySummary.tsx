@@ -19,7 +19,7 @@ export function DaySummary({ data }: { data: SalesReport }) {
                     [
                         "주문당 평균",
                         summary.average === null
-                            ? "–"
+                            ? "—"
                             : formatPrice(summary.average),
                     ],
                     [

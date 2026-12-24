@@ -42,7 +42,7 @@ const MAX_DAYS = 31;
 
 const count = (value: number) => `${value.toLocaleString("ko-KR")}건`;
 const average = (value: number | null) =>
-    value === null ? "–" : formatPrice(value);
+    value === null ? "—" : formatPrice(value);
 
 /** 오늘·최근 7일·30일과 같은 기간이면 그 날 수, 아니면 0(직접 선택). */
 function periodOf(report: SalesReport): number {

@@ -15,12 +15,13 @@ import {
 } from "@/components/common/tableClass";
 import { useLoad } from "@/hooks/useLoad";
 import { fetchAdminRoles, fetchAdminStaff } from "@/lib/api/adminStaff";
+import { lastLoginText } from "@/lib/utils/lastLoginText";
 import type { OwnerStatus, OwnerStatusCounts } from "@/types/adminOwner";
 import type { AdminRole, AdminStaff } from "@/types/adminStaff";
 import { StaffDetailDialog } from "./StaffDetailDialog";
 import { StaffFrame } from "./StaffFrame";
 import { StaffRegisterDialog } from "./StaffRegisterDialog";
-import { lastLoginText, otpText, STAFF_STATUS_LABEL } from "./staffText";
+import { otpText, STAFF_STATUS_LABEL } from "./staffText";
 
 const STATUS_TEXT_CLASS: Record<OwnerStatus, string> = {
     ACTIVE: "text-text-primary",
@@ -196,7 +197,7 @@ export function StaffTab({ initialRoleId }: { initialRoleId: number | null }) {
                                     <td
                                         className={`${TD_CLASS} hidden text-text-secondary lg:table-cell`}
                                     >
-                                        {lastLoginText(staff)}
+                                        {lastLoginText(staff.lastLoginAt)}
                                     </td>
                                 </tr>
                             ))}

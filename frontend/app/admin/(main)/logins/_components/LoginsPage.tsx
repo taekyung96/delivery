@@ -152,7 +152,7 @@ export function LoginsPage() {
                                             <td
                                                 className={`${TD_CLASS} text-text-secondary`}
                                             >
-                                                {item.userName ?? "—"}
+                                                {item.userName ?? "미확인"}
                                             </td>
                                             <td
                                                 className={`${TD_CLASS} hidden text-text-secondary xl:table-cell`}
@@ -166,7 +166,7 @@ export function LoginsPage() {
                                                     ? USER_ROLE_LABEL[
                                                           item.userRole
                                                       ]
-                                                    : "—"}
+                                                    : "미확인"}
                                             </td>
                                             <td className={TD_CLASS}>
                                                 <ResultText item={item} />

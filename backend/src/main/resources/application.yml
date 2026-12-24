@@ -103,11 +103,11 @@ auth:
     cookie:
         secure: true
 
-# 로컬 확인용 샘플 데이터(테스트 사장님 계정). application-local.yml에서만 켠다 (ADR 0017)
 app:
     auth:
         # 한 IP에서 10분 동안 로그인이 이만큼 실패하면 잠시 거절한다 (ADR 0046)
         login-ip-failure-limit: 30
+    # 로컬 확인용 샘플 데이터(테스트 사장님 계정). application-local.yml에서만 켠다 (ADR 0017)
     seed:
         local-sample:
             enabled: false

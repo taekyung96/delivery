@@ -142,7 +142,7 @@ export function OrderStatusView({ orderNo }: { orderNo: string }) {
                             />
                             <InfoRow
                                 label="환불 수단"
-                                value={order.paymentMethod ?? "-"}
+                                value={order.paymentMethod ?? "—"}
                             />
                             <p className="border-t border-border-default pt-3 text-caption text-text-tertiary">
                                 {order.paymentMethod === "카드"

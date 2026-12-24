@@ -3,6 +3,7 @@ package com.delivery.payment.service;
 import com.delivery.payment.vo.PaymentConfirmRequestVo;
 import com.delivery.payment.vo.PaymentResultResponseVo;
 import com.delivery.payment.vo.RefundRetryResponseVo;
+import java.util.List;
 
 /**
  * 토스 결제 승인과 뒤처리 (ADR 0039).
@@ -26,4 +27,7 @@ public interface PaymentService {
 
     /** 결제하지 않고 30분이 지난 주문을 결제 실패로 바꾼다. */
     void expireAbandonedOrders();
+
+    /** 보관 기간이 지난 주문의 결제를 지운다. */
+    void deleteByOrderIds(List<Long> orderIds);
 }

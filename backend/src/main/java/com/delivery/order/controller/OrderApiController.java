@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -45,9 +46,13 @@ public class OrderApiController {
         return ApiResponse.success(orderCustomerService.createOrder(customer.userId(), request));
     }
 
+    /** @param unfinished true면 탈퇴를 막는, 끝나지 않은 주문만 */
     @GetMapping
-    public ApiResponse<List<OrderCustomerListItemResponseVo>> getMyOrders(@AuthenticationPrincipal AuthUser customer) {
-        return ApiResponse.success(orderCustomerService.findMyOrders(customer.userId()));
+    public ApiResponse<List<OrderCustomerListItemResponseVo>> getMyOrders(@AuthenticationPrincipal AuthUser customer,
+            @RequestParam(defaultValue = "false") boolean unfinished) {
+        return ApiResponse.success(unfinished
+                ? orderCustomerService.findUnfinishedOrders(customer.userId())
+                : orderCustomerService.findMyOrders(customer.userId()));
     }
 
     @GetMapping("/{orderNo}")

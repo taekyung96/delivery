@@ -129,7 +129,7 @@ function PeriodDate({ label, date }: { label: string; date: string }) {
         <div className="flex-1">
             <dt className="text-caption text-text-tertiary">{label}</dt>
             <dd className="text-body font-bold text-text-primary tabular-nums">
-                {date || "–"}
+                {date || "—"}
             </dd>
         </div>
     );

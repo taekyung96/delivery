@@ -11,6 +11,7 @@ import { CustomerTabs } from "@/components/layout/CustomerTabs";
 import { useLoad } from "@/hooks/useLoad";
 import { fetchMyOrders } from "@/lib/api/customerOrder";
 import { fetchWritableOrders } from "@/lib/api/review";
+import { customerStatusLabel } from "@/lib/utils/customerStatusLabel";
 import { formatFullDateTime } from "@/lib/utils/formatDateTime";
 import { formatPrice } from "@/lib/utils/formatPrice";
 
@@ -69,12 +70,7 @@ export function OrderHistoryView() {
                                     </span>
                                     <OrderStatusBadge
                                         status={order.status}
-                                        // 코드의 PAID 이름은 사장님 기준(새 주문)이다
-                                        label={
-                                            order.status === "PAID"
-                                                ? "주문 확인 중"
-                                                : order.statusLabel
-                                        }
+                                        label={customerStatusLabel(order)}
                                         refundPending={
                                             order.refundStatus === "PENDING"
                                         }

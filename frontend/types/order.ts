@@ -18,7 +18,8 @@ export interface OrderSummary {
     statusLabel: string;
     itemSummary: string;
     totalAmount: number;
-    address: string;
+    /** 손님이 탈퇴하면 지워져 null이다. */
+    address: string | null;
     requestMemo: string | null;
     paidAt: string;
     acceptedAt: string | null;
@@ -46,7 +47,8 @@ export interface OrderDetail extends OrderSummary {
     items: OrderItem[];
     menuAmount: number;
     deliveryFee: number;
-    phone: string;
+    /** 손님이 탈퇴하면 지워져 null이다. */
+    phone: string | null;
     cancelReasonLabel: string | null;
     canceledBy: CanceledBy | null;
 }

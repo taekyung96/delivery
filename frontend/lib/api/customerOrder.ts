@@ -31,6 +31,11 @@ export function fetchMyOrders(): Promise<CustomerOrderListItem[]> {
     return apiFetch<CustomerOrderListItem[]>("/api/orders");
 }
 
+/** 탈퇴를 막는, 진행 중이거나 환불이 끝나지 않은 내 주문. */
+export function fetchUnfinishedOrders(): Promise<CustomerOrderListItem[]> {
+    return apiFetch<CustomerOrderListItem[]>("/api/orders?unfinished=true");
+}
+
 export function fetchMyOrder(orderNo: string): Promise<CustomerOrder> {
     return apiFetch<CustomerOrder>(
         `/api/orders/${encodeURIComponent(orderNo)}`,

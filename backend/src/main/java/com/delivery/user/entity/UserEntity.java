@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.type.YesNoConverter;
 
 import java.time.OffsetDateTime;
@@ -21,11 +22,15 @@ import java.time.OffsetDateTime;
 /**
  * 회원. 손님은 간편 로그인, 사장님·운영자는 이메일 + 비밀번호로 로그인한다.
  */
+// 바뀐 컬럼만 저장한다 — 동시에 처리된 탈퇴를 다른 변경이 되돌리지 않게 한다
+@DynamicUpdate
 @Entity
 @Table(name = "tb_user")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserEntity extends BaseTimeEntity {
+
+    private static final String WITHDRAWN_NAME = "탈퇴한 회원";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -66,6 +71,9 @@ public class UserEntity extends BaseTimeEntity {
     /** Access 토큰 즉시 무효화 기준 시각 (A2). */
     @Column(name = "credentials_changed_at")
     private OffsetDateTime credentialsChangedAt;
+
+    @Column(name = "withdrawn_at")
+    private OffsetDateTime withdrawnAt;
 
     /** 운영자만 값이 있다. */
     @Column(name = "admin_role_id")
@@ -146,6 +154,14 @@ public class UserEntity extends BaseTimeEntity {
     /** 정지를 해제한다. */
     public void activate() {
         this.userStatus = UserStatus.ACTIVE;
+    }
+
+    /** 탈퇴한다. 이름을 지우고 이미 발급된 토큰을 막는다. */
+    public void withdraw(OffsetDateTime at) {
+        this.userName = WITHDRAWN_NAME;
+        this.userStatus = UserStatus.WITHDRAWN;
+        this.credentialsChangedAt = at;
+        this.withdrawnAt = at;
     }
 
     public boolean isActive() {

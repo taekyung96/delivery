@@ -28,8 +28,13 @@ public interface OrderMapper {
     /** 환불 실패 건수만 기간을 반영하지 않는다. */
     OrderAdminCountsVo countOrders(@Param("keywordLike") String keywordLike, @Param("since") OffsetDateTime since);
 
-    /** 손님의 주문, 최근 생성순. 결제하지 않았거나 실패한 주문은 빼고, 결제 확인 중인 주문은 넣는다. */
-    List<OrderListRowVo> findCustomerOrders(@Param("userId") Long userId, @Param("limit") int limit);
+    /**
+     * 손님의 주문, 최근 생성순. 결제하지 않았거나 실패한 주문은 빼고, 결제 확인 중인 주문은 넣는다.
+     *
+     * @param unfinished true면 진행 중이거나 결제 승인·취소가 끝나지 않은 주문만
+     */
+    List<OrderListRowVo> findCustomerOrders(@Param("userId") Long userId, @Param("unfinished") boolean unfinished,
+            @Param("limit") int limit);
 
     /** 가게의 끝난 주문, 최근 접수순. status는 COMPLETED·CLOSED. */
     List<OrderListRowVo> findHistories(@Param("storeId") Long storeId, @Param("status") String status,

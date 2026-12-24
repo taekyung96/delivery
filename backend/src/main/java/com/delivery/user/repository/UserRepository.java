@@ -16,9 +16,10 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     Optional<UserEntity> findByUserEmailHash(String userEmailHash);
 
-    /** 같은 회원의 배송지 변경을 차례로 처리하려고 회원 행을 잠근다. */
+    /** 같은 회원의 정보 변경을 차례로 처리하려고 회원 행을 잠근다. 이용할 수 없는 회원은 빈 값. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select u.userId from UserEntity u where u.userId = :userId")
+    @Query("select u.userId from UserEntity u where u.userId = :userId "
+            + "and u.userStatus = com.delivery.user.entity.UserStatus.ACTIVE")
     Optional<Long> lockByUserId(@Param("userId") Long userId);
 
     boolean existsByUserEmailHash(String userEmailHash);

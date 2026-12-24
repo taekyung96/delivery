@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -172,5 +173,10 @@ class PaymentRecorder {
         if (order.isPending()) {
             orderPaymentService.markFailed(order.orderId());
         }
+    }
+
+    @Transactional
+    void deleteByOrderIds(List<Long> orderIds) {
+        paymentRepository.deleteByOrderIds(orderIds);
     }
 }

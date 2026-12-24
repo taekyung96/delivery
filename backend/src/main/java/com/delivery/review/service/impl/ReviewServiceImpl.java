@@ -127,7 +127,8 @@ public class ReviewServiceImpl implements ReviewService {
                 .collect(Collectors.toMap(Function.identity(), value -> counts.getOrDefault(value, 0L)));
         List<ReviewStoreResponseVo> items = reviewMapper
                 .findStoreReviews(storeId, offset(safePage), PageResponseVo.PAGE_SIZE).stream()
-                .map(row -> new ReviewStoreResponseVo(row.reviewId(), MaskingUtils.maskName(row.userName()),
+                .map(row -> new ReviewStoreResponseVo(row.reviewId(),
+                        row.withdrawn() ? row.userName() : MaskingUtils.maskName(row.userName()),
                         row.rating(), row.content(), summary(row), row.writtenAt()))
                 .toList();
         return PageResponseVo.of(items, safePage, rating.reviewCount(),
@@ -139,6 +140,12 @@ public class ReviewServiceImpl implements ReviewService {
     public Map<Long, StoreRatingVo> findRatings(Collection<Long> storeIds) {
         return storeIds.isEmpty() ? Map.of() : reviewMapper.findRatings(storeIds).stream()
                 .collect(Collectors.toMap(StoreRatingVo::storeId, Function.identity()));
+    }
+
+    @Override
+    @Transactional
+    public void deleteByOrderIds(List<Long> orderIds) {
+        reviewRepository.deleteByOrderIds(orderIds);
     }
 
     private List<ReviewMyResponseVo> toMyResponses(List<ReviewRowVo> rows) {

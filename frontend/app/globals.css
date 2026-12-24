@@ -10,6 +10,8 @@
     --color-primary-surface: #f5f8ff;
     /* 매출 달력에서 매출이 가장 많은 단계의 칸 바탕 */
     --color-primary-muted: #d6e4ff;
+    /* 푸터 거리 그림의 나무 기둥과 속도선 */
+    --color-primary-line: #b7cbf5;
     --color-text-primary: #191f28;
     --color-text-secondary: #4e5968;
     --color-text-tertiary: #6b7684;

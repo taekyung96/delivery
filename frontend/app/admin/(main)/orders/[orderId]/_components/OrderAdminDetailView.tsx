@@ -17,6 +17,7 @@ import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useLoad } from "@/hooks/useLoad";
 import { fetchAdminOrder, retryRefund } from "@/lib/api/adminQuery";
 import { messageOf } from "@/lib/api/client";
+import { ERASED_BY_WITHDRAWAL } from "@/lib/constants/withdrawal";
 import { formatFullDateTime } from "@/lib/utils/formatDateTime";
 import { formatPrice } from "@/lib/utils/formatPrice";
 import type { OrderProgress } from "@/types/adminQuery";
@@ -284,8 +285,15 @@ export function OrderAdminDetailView({ orderId }: { orderId: number }) {
                                             </Link>,
                                         ],
                                         ["손님", order.customerName ?? "—"],
-                                        ["연락처", order.phone],
-                                        ["배송지", order.address],
+                                        [
+                                            "연락처",
+                                            order.phone ?? ERASED_BY_WITHDRAWAL,
+                                        ],
+                                        [
+                                            "배송지",
+                                            order.address ??
+                                                ERASED_BY_WITHDRAWAL,
+                                        ],
                                         [
                                             "요청사항",
                                             order.requestMemo || "없음",

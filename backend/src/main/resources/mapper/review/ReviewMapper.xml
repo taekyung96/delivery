@@ -38,6 +38,7 @@
             <include refid="orderColumns"/>,
             r.review_id AS review_id,
             u.user_name AS user_name,
+            (u.user_status = 'WITHDRAWN') AS withdrawn,
             r.rating AS rating,
             r.review_content AS content,
             r.created_at AS written_at

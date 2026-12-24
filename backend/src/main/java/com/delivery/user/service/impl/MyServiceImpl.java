@@ -1,7 +1,9 @@
 package com.delivery.user.service.impl;
 
+import com.delivery.auth.service.AuthService;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
+import com.delivery.order.service.OrderCustomerService;
 import com.delivery.review.service.ReviewService;
 import com.delivery.user.entity.SocialAccountEntity;
 import com.delivery.user.entity.UserAddressEntity;
@@ -18,6 +20,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import static com.delivery.global.util.TextUtils.blankToNull;
@@ -35,6 +39,9 @@ public class MyServiceImpl implements MyService {
     private final SocialAccountRepository socialAccountRepository;
     private final UserAddressRepository userAddressRepository;
     private final ReviewService reviewService;
+    private final OrderCustomerService orderCustomerService;
+    private final AuthService authService;
+    private final Clock clock;
 
     @Override
     @Transactional(readOnly = true)
@@ -48,6 +55,7 @@ public class MyServiceImpl implements MyService {
     @Override
     @Transactional
     public void changeName(Long userId, String userName) {
+        lock(userId);
         requireUser(userId).changeName(userName);
     }
 
@@ -112,6 +120,17 @@ public class MyServiceImpl implements MyService {
             userAddressRepository.findFirstByUserIdOrderByUserAddressIdDesc(userId)
                     .ifPresent(UserAddressEntity::markDefault);
         }
+    }
+
+    @Override
+    @Transactional
+    public void withdraw(Long userId) {
+        lock(userId);
+        orderCustomerService.closeForWithdrawal(userId);
+        userAddressRepository.deleteByUserId(userId);
+        socialAccountRepository.deleteByUserId(userId);
+        requireUser(userId).withdraw(OffsetDateTime.now(clock));
+        authService.revokeAllTokens(userId);
     }
 
     /** 기본은 회원당 1개(unique)라 이전 기본 해제를 먼저 반영한다. */
