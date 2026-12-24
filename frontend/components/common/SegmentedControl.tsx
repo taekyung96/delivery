@@ -34,7 +34,7 @@ export function SegmentedControl<T extends string | boolean>({
                         aria-checked={value === option.value}
                         disabled={disabled}
                         onClick={() => onChange(option.value)}
-                        className={`h-11 flex-1 rounded-sm text-body-sm font-bold ${value === option.value ? "bg-white text-primary shadow-sm" : "text-text-secondary"}`}
+                        className={`h-11 compact:h-8 compact:text-label flex-1 rounded-sm text-body-sm font-bold ${value === option.value ? "bg-white text-primary shadow-sm" : "text-text-secondary"}`}
                     >
                         {option.label}
                     </button>

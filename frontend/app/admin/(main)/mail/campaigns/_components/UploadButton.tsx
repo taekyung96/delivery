@@ -34,7 +34,7 @@ export function UploadButton({
             <label
                 htmlFor={id}
                 aria-disabled={pending}
-                className="inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-border-strong bg-white px-5 text-body-sm font-bold text-text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                className="inline-flex h-12 compact:h-10 compact:px-4 compact:text-label shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-border-strong bg-white px-5 text-body-sm font-bold text-text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary aria-disabled:pointer-events-none aria-disabled:opacity-50"
             >
                 {pending && <Spinner size="sm" />}
                 {label}

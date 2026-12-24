@@ -10,6 +10,7 @@ export function SearchField({
     onSearch,
     defaultValue = "",
     widthClass = "md:w-70",
+    heading,
 }: {
     label: string;
     placeholder: string;
@@ -18,9 +19,11 @@ export function SearchField({
     defaultValue?: string;
     /** 태블릿·PC에서의 너비 */
     widthClass?: string;
+    /** 태블릿·PC에서 칸 위에 보이는 이름 */
+    heading?: string;
 }) {
     const [value, setValue] = useState(defaultValue);
-    return (
+    const input = (
         <input
             aria-label={label}
             placeholder={placeholder}
@@ -34,5 +37,19 @@ export function SearchField({
             }}
             className={`${FIELD_CLASS} border-border-default w-full max-w-full ${widthClass}`}
         />
+    );
+    if (!heading) {
+        return input;
+    }
+    return (
+        <div className="flex flex-col gap-1">
+            <span
+                aria-hidden="true"
+                className="hidden text-caption font-medium text-text-secondary md:block"
+            >
+                {heading}
+            </span>
+            {input}
+        </div>
     );
 }

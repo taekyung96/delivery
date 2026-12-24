@@ -90,6 +90,12 @@ export function OrderHistoryPage() {
             <PageBody>
                 <div className="flex flex-col gap-4">
                     <ListToolbar
+                        onReset={() => {
+                            setStatus(null);
+                            setPeriod(recentPeriod(7));
+                            setQ("");
+                            setPage(0);
+                        }}
                         filters={
                             <FilterChips<OrderHistoryFilter | null>
                                 label="상태"
@@ -107,6 +113,7 @@ export function OrderHistoryPage() {
                         }
                         period={
                             <PeriodField
+                                label="접수일"
                                 value={period}
                                 onChange={(next) => {
                                     setPeriod(next);
@@ -116,9 +123,9 @@ export function OrderHistoryPage() {
                         }
                         search={
                             <SearchField
+                                heading="찾기"
                                 label="주문번호로 찾기"
                                 placeholder="주문번호로 찾기"
-                                widthClass="md:w-40 xl:w-70"
                                 onSearch={(keyword) => {
                                     setQ(keyword);
                                     setPage(0);

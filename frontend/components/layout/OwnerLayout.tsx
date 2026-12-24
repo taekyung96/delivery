@@ -110,7 +110,10 @@ function OwnerLayoutShell({
 
     return (
         <MobileTopBarProvider>
-            <div className="flex min-h-screen flex-1 flex-col md:flex-row">
+            <div
+                data-compact
+                className="flex min-h-screen flex-1 flex-col md:flex-row"
+            >
                 <AppMobileTopBar
                     title={menuTitleFor(OWNER_MENU, pathname, "사장님")}
                     open={drawerOpen}

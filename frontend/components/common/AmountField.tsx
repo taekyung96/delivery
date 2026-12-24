@@ -66,7 +66,7 @@ export function AmountField({
                     className={`${compact ? COMPACT_FIELD_CLASS : FIELD_CLASS} w-full ${compact ? "pr-8" : "pr-11"} text-right ${error ? "border-danger" : "border-border-default"}`}
                 />
                 <span
-                    className={`pointer-events-none absolute inset-y-0 flex items-center text-text-secondary ${compact ? "right-3 text-body-sm" : "right-4 text-body"}`}
+                    className={`pointer-events-none absolute inset-y-0 flex items-center text-text-secondary ${compact ? "right-3 text-body-sm" : "right-4 text-body"} compact:text-label`}
                 >
                     원
                 </span>

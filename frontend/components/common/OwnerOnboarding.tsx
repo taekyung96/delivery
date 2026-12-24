@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LINK_BUTTON_CLASS } from "@/components/common/Button";
 
 interface OnboardingStep {
     title: string;
@@ -110,7 +111,7 @@ export function OwnerOnboarding({
                             {index === current && (
                                 <Link
                                     href={step.href}
-                                    className="mt-2 inline-flex h-12 items-center rounded-md bg-primary px-4 text-body-sm font-bold text-text-on-primary"
+                                    className={`${LINK_BUTTON_CLASS} mt-2`}
                                 >
                                     {step.actionLabel}
                                 </Link>

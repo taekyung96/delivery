@@ -1,8 +1,8 @@
 import { useId, type TextareaHTMLAttributes } from "react";
-import { FIELD_CLASS } from "@/components/common/TextField";
+import { FIELD_SHAPE_CLASS } from "@/components/common/TextField";
 
-/** FIELD_CLASS와 테두리·모서리·글자색을 공유하되, 높이는 고정 대신 내용에 맞게 늘어난다. */
-const TEXTAREA_CLASS = FIELD_CLASS.replace("h-13", "min-h-20 py-3");
+/** 입력창과 테두리·모서리·글자색을 공유하되, 높이는 고정 대신 내용에 맞게 늘어난다. */
+const TEXTAREA_CLASS = `min-h-20 py-3 compact:py-2 ${FIELD_SHAPE_CLASS}`;
 
 interface TextAreaFieldProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
     label: string;
@@ -13,7 +13,7 @@ interface TextAreaFieldProps extends TextareaHTMLAttributes<HTMLTextAreaElement>
 }
 
 /**
- * 라벨이 위에 붙은 여러 줄 입력창. TextField와 같은 모양(FIELD_CLASS)을 공유한다.
+ * 라벨이 위에 붙은 여러 줄 입력창. TextField와 같은 모양(FIELD_SHAPE_CLASS)을 공유한다.
  * 메뉴 설명처럼 선택 입력이면서 짧은 글을 받을 때 쓴다.
  */
 export function TextAreaField({

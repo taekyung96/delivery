@@ -181,7 +181,7 @@ export function NoticeFilesField({
                 <label
                     htmlFor={inputId}
                     aria-disabled={disabled}
-                    className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border-strong bg-white px-4 text-label font-bold text-text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                    className="inline-flex h-11 compact:h-10 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border-strong bg-white px-4 text-label font-bold text-text-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary aria-disabled:pointer-events-none aria-disabled:opacity-50"
                 >
                     파일 고르기
                 </label>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { buttonClass } from "@/components/common/Button";
 import { MenuRanking } from "@/components/common/MenuRanking";
 import { SectionCard } from "@/components/common/SectionCard";
 import { formatKoreanDate } from "@/lib/utils/formatDateTime";
@@ -39,7 +40,7 @@ export function DaySummary({ data }: { data: SalesReport }) {
             <MenuRanking menus={data.menus} />
             <Link
                 href={`/owner/sales?from=${from}&to=${from}`}
-                className="mt-auto flex h-12 shrink-0 items-center justify-center rounded-md border border-border-strong text-body-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className={`${buttonClass("outline", "medium")} mt-auto shrink-0`}
             >
                 이날 매출 자세히 보기
             </Link>

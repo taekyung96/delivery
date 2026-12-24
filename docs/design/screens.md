@@ -31,7 +31,7 @@
 | `/owner/menu` 카테고리·순서 | `OwnerMenuCategories`·`~Drag`·`~CategoryManage`·`~CategoryDelete`·`~OrderFailed` · 모바일 `OwnerMobileMenuCategories`·`~Drag`·`~CategoryManage`·`~CategoryDelete`·`~EditCategory` | 카테고리별 목록, 손잡이 끌기(키보드 Space·위·아래·Esc), 관리 창·삭제 확인, 저장 실패 토스트. 대화상자 여백·버튼 크기는 공용 `Dialog`·`Button`을 따른다 |
 | 공통 상태 — 화면 불러오는 중 | `AdminLoading`·`AdminMobileLoading.dc.html` (메모 `aState`) | 공용 `PageLoading`: 본문 가운데 40px 파란 스피너 + 문구. 사장님·운영자 공용 |
 | 공통 상태 — 날짜·시간 선택 | `CommonDatePickerPc`·`CommonDatePickerEndPc`·`CommonDatePickerTablet`·`CommonDatePickerMobile`(공지 시작·끝), `CommonDateRangePc`·`CommonDateRangeTablet`·`CommonDateRangeMobile`(매출 기간) (`mock-date/`, 메모 `sDateRule`) | 공용 `DateTimeField`·`Calendar` (ADR 0038). 768px 이상은 칸 아래, 미만은 바텀시트. "확인"을 눌러야 바뀐다. 1024~1279px 공지 화면은 시작·끝을 위아래로 놓는다(시안 없음) |
-| 공통 상태 — 목록 기간 | `OwnerOrderHistoryDate`·`OwnerOrderHistoryPeriod` · 모바일 `OwnerMobileOrderHistoryDate`·`OwnerMobileOrderHistoryPeriod` | 공용 `PeriodField`·`PeriodDialog`. 지난 주문, 운영자 주문·로그인 이력·작업 기록·메일 발송 이력이 함께 쓴다. 빠른 버튼은 오늘·이번 달·지난달·전체, 직접 고르면 최대 1년. 매출 현황은 칩과 31일 한도를 그대로 쓴다 |
+| 공통 상태 — 목록 기간 | `OwnerOrderHistoryDate`·`OwnerOrderHistoryPeriod` · 모바일 `OwnerMobileOrderHistoryDate`·`OwnerMobileOrderHistoryPeriod` | 공용 `PeriodField`·`PeriodDialog`. 지난 주문, 운영자 주문·로그인 이력·작업 기록·메일 발송 이력이 함께 쓴다. 빠른 버튼은 오늘·이번 달·지난달·전체, 직접 고르면 최대 1년. 768px 이상은 이름이 붙은 날짜 칸·찾기 칸·초기화 한 줄 아래에 상태 칩을 둔다(`AdminOrdersCompact`). 매출 현황은 칩과 31일 한도를 그대로 쓴다 |
 | `/admin/login`, `/admin/password` | 사장님 로그인 보안 시안(`OwnerLogin`·`OwnerPasswordChange` 등) | 운영자도 같은 카드 배치 |
 | 운영자 공용 레이아웃 (`(main)`) | PC `AdminOwners.dc.html`의 `<nav>` · 태블릿 `AdminTabletOwners` · 모바일 `AdminMobileDrawer.dc.html`(서랍) | 사장님과 같은 공용 레이아웃(`AppSidebarContent`·`AppMobileDrawer`·`AppMobileTopBar`). 메뉴는 `lib/constants/adminMenu.ts` — 사장님 관리·가게 조회·주문 조회·메일 관리·공지·이벤트·로그인 이력·작업 기록·공통 코드·시스템 설정 |
 | `/admin/owners` (사장님 관리) | `AdminOwners`·`AdminOwnerRegister`·`AdminOwnerRegistered`·`AdminOwnerMailFailed.dc.html` · 태블릿 `AdminTabletOwners` · 모바일 `AdminMobileOwners`·`AdminMobileOwnerRegister` | `/admin`은 여기로 이동. 1280px 미만은 등록일 열 생략, 모바일은 카드. 날짜는 연도까지(`yyyy-MM-dd HH:mm`) 보여 준다. 등록은 `Dialog`(모바일 바텀시트) |
@@ -44,7 +44,7 @@
 | `/admin/mail/templates/{templateCode}` (수정·미리보기) | `AdminMailTemplateEdit`·`AdminMailPreview`·`AdminMailPreviewPhone.dc.html` · 모바일 `AdminMobileMailTemplateEdit`·`AdminMobileMailPreview` | 미리보기는 PC 창, 모바일 전체 화면. 모바일은 아래에 테스트 발송·저장 |
 | `/admin/mail/histories` (발송 이력) | `AdminMailHistory.dc.html` · 모바일 `AdminMobileMailHistory` | 태블릿은 PC와 같은 표(1280px 미만은 이메일 열 생략), 모바일은 카드 |
 | `/admin/logins` (로그인 이력) | `AdminLogins` · 모바일 `AdminMobileLogins` | 태블릿은 PC와 같은 표(1280px 미만은 이메일 열 생략) |
-| `/admin/orders` (주문 조회) | `AdminOrders` · 모바일 `AdminMobileOrders` | 1280px 미만은 메뉴 열 생략. `?q=`로 검색어를 받으면 전체 기간. 환불 실패만 보기 `AdminOrdersRefundFailed` · 모바일 `AdminMobileOrdersRefundFailed` (항상 전체 기간) |
+| `/admin/orders` (주문 조회) | `AdminOrdersCompact`(사장님·운영자 PC 크기 기준) · 모바일 `AdminMobileOrders` | 1280px 미만은 메뉴 열 생략. `?q=`로 검색어를 받으면 전체 기간. 환불 실패만 보기 `AdminOrdersRefundFailed` · 모바일 `AdminMobileOrdersRefundFailed` (항상 전체 기간) |
 | `/admin/orders/{orderId}` (주문 상세) | `AdminOrderDetail` · 모바일 `AdminMobileOrderDetail` | 연락처·주소는 항상 가림. 환불 실패 `AdminOrderRefundFailed` · 모바일 `AdminMobileOrderRefundFailed` |
 | `/admin/stores` (가게 조회) | `AdminStores` · 모바일 `AdminMobileStores` | 1280px 미만은 등록일 열 생략 |
 | `/admin/stores/{storeId}` (가게 상세) | `AdminStoreDetail` | 태블릿·모바일은 시안 없음. 1024px 미만 한 칸 |

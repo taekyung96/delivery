@@ -3,10 +3,12 @@ import { useId, type InputHTMLAttributes } from "react";
 const BASE_CLASS =
     "rounded-md border bg-white text-text-primary placeholder:text-text-placeholder focus:border-primary";
 
-/** TextField·AmountField가 함께 쓰는 입력창 모양(높이 52px, 테두리·모서리). */
-export const FIELD_CLASS = `h-13 px-4 text-body ${BASE_CLASS}`;
-/** 표처럼 줄지어 놓는 입력창 모양(높이 44px). */
-export const COMPACT_FIELD_CLASS = `h-11 px-3 text-body-sm ${BASE_CLASS}`;
+/** 높이를 뺀 입력창 모양. 여러 줄 입력창처럼 높이가 다를 때 쓴다. */
+export const FIELD_SHAPE_CLASS = `px-4 text-body compact:text-label ${BASE_CLASS}`;
+/** TextField·AmountField가 함께 쓰는 입력창 모양(높이 52px, 사장님·운영자 PC 화면은 40px). */
+export const FIELD_CLASS = `h-13 compact:h-10 ${FIELD_SHAPE_CLASS}`;
+/** 표처럼 줄지어 놓는 입력창 모양(높이 44px, 사장님·운영자 PC 화면은 40px). */
+export const COMPACT_FIELD_CLASS = `h-11 px-3 text-body-sm compact:h-10 compact:text-label ${BASE_CLASS}`;
 
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
     label: string;
