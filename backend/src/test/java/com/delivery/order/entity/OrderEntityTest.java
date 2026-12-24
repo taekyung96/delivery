@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -20,7 +21,7 @@ class OrderEntityTest {
     private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-12-22T01:00:00Z");
 
     private static OrderEntity paidOrder() {
-        return OrderEntity.createTest("20261222-ABCDEF", 1L, 2L, 3L, "후라이드", 15000, 3000, NOW);
+        return OrderEntity.createTest("20261222-ABCDEF", 1L, 2L, 3L, "후라이드", 15000, List.of(), 3000, NOW);
     }
 
     private static OrderEntity orderIn(OrderStatus status) {

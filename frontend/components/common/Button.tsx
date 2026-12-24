@@ -34,6 +34,10 @@ const SPINNER_SIZE: Record<ButtonSize, "sm" | "md"> = {
     medium: "sm",
 };
 
+/** 주 버튼(medium) 모양의 링크. 화면을 옮기는 "만들기"류에 쓴다. */
+export const LINK_BUTTON_CLASS =
+    "inline-flex h-12 items-center justify-center gap-2 rounded-md bg-primary px-5 text-body-sm font-bold text-text-on-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     variant?: ButtonVariant;
     size?: ButtonSize;

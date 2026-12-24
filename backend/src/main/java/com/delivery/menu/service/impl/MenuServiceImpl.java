@@ -8,6 +8,8 @@ import com.delivery.menu.entity.MenuEntity;
 import com.delivery.menu.repository.MenuCategoryRepository;
 import com.delivery.menu.repository.MenuRepository;
 import com.delivery.menu.service.MenuService;
+import com.delivery.menu.vo.MenuOptionGroupResponseVo;
+import com.delivery.menu.vo.MenuOptionResponseVo;
 import com.delivery.menu.vo.MenuItemResponseVo;
 import com.delivery.menu.vo.MenuOrderRequestVo;
 import com.delivery.menu.vo.MenuSaveRequestVo;
@@ -45,6 +47,7 @@ public class MenuServiceImpl implements MenuService {
     private final MenuCategoryRepository menuCategoryRepository;
     private final StoreService storeService;
     private final FileService fileService;
+    private final MenuOptionEditor menuOptionEditor;
 
     @Override
     @Transactional(readOnly = true)
@@ -60,10 +63,14 @@ public class MenuServiceImpl implements MenuService {
                 .map(MenuEntity::getImageAttachFileGroupId)
                 .filter(Objects::nonNull)
                 .toList());
+        Map<Long, List<MenuOptionGroupResponseVo>> optionGroups = menuOptionEditor.findByMenuIds(menus.stream()
+                .map(MenuEntity::getMenuId)
+                .toList());
         return menus.stream()
                 .map(menu -> MenuItemResponseVo.of(menu, menu.getImageAttachFileGroupId() == null
                         ? null
-                        : activeFileIds.get(menu.getImageAttachFileGroupId())))
+                        : activeFileIds.get(menu.getImageAttachFileGroupId()),
+                        optionGroups.getOrDefault(menu.getMenuId(), List.of())))
                 .toList();
     }
 
@@ -80,6 +87,9 @@ public class MenuServiceImpl implements MenuService {
         MenuEntity menu = MenuEntity.create(storeId, menuName, menuDescription, request.menuPrice());
         menu.moveTo(request.menuCategoryId(), nextSortOrder(storeId, request.menuCategoryId()));
         menuRepository.save(menu);
+        if (request.optionGroups() != null) {
+            menuOptionEditor.replace(menu.getMenuId(), request.optionGroups());
+        }
         return toResponse(menu);
     }
 
@@ -89,7 +99,8 @@ public class MenuServiceImpl implements MenuService {
         Long storeId = storeService.requireMyStoreId(ownerUserId);
         // 카테고리를 먼저 잠근 뒤 메뉴를 읽는다 — 그사이 카테고리 삭제가 끼어들지 않게 한다
         requireCategory(storeId, request.menuCategoryId());
-        MenuEntity menu = requireMenu(ownerUserId, menuId);
+        // 두 화면이 동시에 저장해도 옵션 그룹이 두 벌 생기지 않게 메뉴를 잠근다
+        MenuEntity menu = lockMenu(ownerUserId, menuId);
         String menuName = validateMenuName(request.menuName());
         String menuDescription = validateMenuDescription(request.menuDescription());
         validatePrice(request.menuPrice());
@@ -97,6 +108,9 @@ public class MenuServiceImpl implements MenuService {
         menu.updateInfo(menuName, menuDescription, request.menuPrice());
         if (!Objects.equals(menu.getMenuCategoryId(), request.menuCategoryId())) {
             menu.moveTo(request.menuCategoryId(), nextSortOrder(storeId, request.menuCategoryId()));
+        }
+        if (request.optionGroups() != null) {
+            menuOptionEditor.replace(menuId, request.optionGroups());
         }
         return toResponse(menu);
     }
@@ -107,6 +121,15 @@ public class MenuServiceImpl implements MenuService {
         MenuEntity menu = requireMenu(ownerUserId, menuId);
         menu.changeSoldOut(soldOut);
         return toResponse(menu);
+    }
+
+    @Override
+    @Transactional
+    public MenuOptionResponseVo changeOptionSoldOut(Long ownerUserId, Long menuOptionId, boolean soldOut) {
+        Long menuId = menuOptionEditor.findMenuId(menuOptionId);
+        // 메뉴 저장이 선택지를 지우는 것과 겹치지 않게 메뉴를 먼저 잠근다
+        lockMenu(ownerUserId, menuId);
+        return menuOptionEditor.changeSoldOut(menuOptionId, soldOut);
     }
 
     @Override
@@ -138,7 +161,7 @@ public class MenuServiceImpl implements MenuService {
             linkImageGroup(menu.getMenuId(), groupId);
         }
         Long activeFileId = fileService.findActiveFileId(groupId).orElse(null);
-        return MenuItemResponseVo.of(menu, activeFileId);
+        return MenuItemResponseVo.of(menu, activeFileId, optionGroupsOf(menu));
     }
 
     @Override
@@ -212,11 +235,21 @@ public class MenuServiceImpl implements MenuService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.MENU_NOT_FOUND));
     }
 
+    private MenuEntity lockMenu(Long ownerUserId, Long menuId) {
+        Long storeId = storeService.requireMyStoreId(ownerUserId);
+        return menuRepository.lockActiveByMenuIdAndStoreId(menuId, storeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MENU_NOT_FOUND));
+    }
+
+    private List<MenuOptionGroupResponseVo> optionGroupsOf(MenuEntity menu) {
+        return menuOptionEditor.findByMenuIds(List.of(menu.getMenuId())).getOrDefault(menu.getMenuId(), List.of());
+    }
+
     private MenuItemResponseVo toResponse(MenuEntity menu) {
         Long activeFileId = menu.getImageAttachFileGroupId() == null
                 ? null
                 : fileService.findActiveFileId(menu.getImageAttachFileGroupId()).orElse(null);
-        return MenuItemResponseVo.of(menu, activeFileId);
+        return MenuItemResponseVo.of(menu, activeFileId, optionGroupsOf(menu));
     }
 
     /** 앞뒤 공백을 지우고 1~50자인지 확인한다 (D7). */

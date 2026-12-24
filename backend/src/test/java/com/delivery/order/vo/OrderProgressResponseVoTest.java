@@ -4,6 +4,7 @@ import com.delivery.order.entity.OrderEntity;
 import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -12,7 +13,7 @@ class OrderProgressResponseVoTest {
     private static final OffsetDateTime PAID_AT = OffsetDateTime.parse("2026-12-22T16:48:00+09:00");
 
     private static OrderEntity paidOrder() {
-        return OrderEntity.createTest("T-1", 1L, 1L, 1L, "치킨", 1000, 0, PAID_AT);
+        return OrderEntity.createTest("T-1", 1L, 1L, 1L, "치킨", 1000, List.of(), 0, PAID_AT);
     }
 
     @Test

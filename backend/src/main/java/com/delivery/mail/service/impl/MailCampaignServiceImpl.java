@@ -1,5 +1,7 @@
 package com.delivery.mail.service.impl;
 
+import com.delivery.audit.service.AdminAuditService;
+import com.delivery.audit.entity.AuditAction;
 import com.delivery.global.response.PageResponseVo;
 import com.delivery.global.config.ClockConfig;
 import com.delivery.global.crypto.CryptoProperties;
@@ -71,6 +73,7 @@ public class MailCampaignServiceImpl implements MailCampaignService {
     private final UserService userService;
     private final CryptoProperties cryptoProperties;
     private final JsonMapper jsonMapper;
+    private final AdminAuditService adminAuditService;
     private final Clock clock;
 
     @Override
@@ -247,6 +250,9 @@ public class MailCampaignServiceImpl implements MailCampaignService {
             recipientRepository.saveAll(built);
         }
         campaign.startSending(OffsetDateTime.now(clock));
+        String audience = campaign.getRecipientSource() == RecipientSource.OWNER ? "사장님 " : "";
+        adminAuditService.record(AuditAction.MAIL_SEND, campaign.getCampaignName(),
+                audience + count + "명에게 발송");
         return toDetail(campaignRepository.saveAndFlush(campaign));
     }
 
@@ -261,6 +267,8 @@ public class MailCampaignServiceImpl implements MailCampaignService {
         dailyLimit.require(failed.size());
         failed.forEach(MailCampaignRecipientEntity::retry);
         campaign.reopen();
+        adminAuditService.record(AuditAction.MAIL_RESEND_FAILED, campaign.getCampaignName(),
+                failed.size() + "명에게 다시 발송");
         return toDetail(campaignRepository.saveAndFlush(campaign));
     }
 
@@ -272,6 +280,7 @@ public class MailCampaignServiceImpl implements MailCampaignService {
         recipientRepository.deleteByCampaign(campaignId);
         historyRepository.detachCampaign(campaignId);
         campaignRepository.delete(campaign);
+        adminAuditService.record(AuditAction.CAMPAIGN_DELETE, campaign.getCampaignName(), null);
     }
 
     private List<MailCampaignRecipientEntity> resendable(Long campaignId) {

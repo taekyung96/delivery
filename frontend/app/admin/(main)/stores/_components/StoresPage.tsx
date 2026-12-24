@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminMenuName } from "@/components/layout/AdminMenuContext";
 import Link from "next/link";
 import { useState } from "react";
 import { FilterChips } from "@/components/common/FilterChips";
@@ -31,6 +32,7 @@ const OPEN_FILTERS = [
 
 /** 운영자 가게 목록. 영업 상태·검색으로 좁힌다. */
 export function StoresPage() {
+    const menuName = useAdminMenuName("STORE");
     const { codes } = useCodes("STORE_CATEGORY");
     const [status, setStatus] = useState<StoreAdminFilter | null>(null);
     const [q, setQ] = useState("");
@@ -44,7 +46,7 @@ export function StoresPage() {
 
     return (
         <>
-            <PageHeader title="가게 조회" />
+            <PageHeader title={menuName} />
             <PageBody>
                 <div className="flex flex-col gap-4">
                     <ListToolbar

@@ -1,5 +1,6 @@
 package com.delivery.mail.mapper;
 
+import com.delivery.adminrole.vo.AdminScope;
 import com.delivery.mail.vo.MailCampaignCountsVo;
 import com.delivery.mail.vo.MailCampaignListRowVo;
 import com.delivery.mail.vo.MailHistoryCountsVo;
@@ -26,12 +27,12 @@ public interface MailAdminMapper {
      * @param nameLike  이름 부분 검색 패턴, 없으면 null
      * @param since     이 시각 이후만, 전체 기간이면 null
      */
-    List<MailHistoryRowVo> findHistories(@Param("success") Boolean success, @Param("emailHash") String emailHash,
+    List<MailHistoryRowVo> findHistories(@Param("scope") AdminScope scope, @Param("success") Boolean success, @Param("emailHash") String emailHash,
                                           @Param("nameLike") String nameLike, @Param("since") OffsetDateTime since,
                                           @Param("offset") long offset, @Param("limit") int limit);
 
     /** 결과별 건수. */
-    MailHistoryCountsVo countHistories(@Param("emailHash") String emailHash, @Param("nameLike") String nameLike,
+    MailHistoryCountsVo countHistories(@Param("scope") AdminScope scope, @Param("emailHash") String emailHash, @Param("nameLike") String nameLike,
                                         @Param("since") OffsetDateTime since);
 
     /** 최근에 만든 순. 상태 필터가 null이면 전체. */

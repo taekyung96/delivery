@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminMenuName } from "@/components/layout/AdminMenuContext";
 import { useState } from "react";
 import { FilterChips } from "@/components/common/FilterChips";
 import { ListCard } from "@/components/common/ListCard";
@@ -54,6 +55,7 @@ function ResultText({ item }: { item: LoginHistoryItem }) {
 
 /** 로그인 이력 목록. 결과·기간·검색으로 좁힌다. */
 export function LoginsPage() {
+    const menuName = useAdminMenuName("LOGIN_HISTORY");
     const [result, setResult] = useState<LoginResult | null>(null);
     const [days, setDays] = useState<PeriodDays>(7);
     const [q, setQ] = useState("");
@@ -73,7 +75,7 @@ export function LoginsPage() {
 
     return (
         <>
-            <PageHeader title="로그인 이력" />
+            <PageHeader title={menuName} />
             <PageBody>
                 <div className="flex flex-col gap-4">
                     <ListToolbar

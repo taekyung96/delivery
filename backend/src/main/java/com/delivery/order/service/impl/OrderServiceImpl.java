@@ -9,7 +9,9 @@ import com.delivery.global.util.PeriodUtils;
 import com.delivery.global.util.SqlUtils;
 import com.delivery.menu.service.MenuService;
 import com.delivery.menu.vo.MenuItemResponseVo;
+import com.delivery.menu.vo.MenuOptionGroupResponseVo;
 import com.delivery.order.entity.OrderEntity;
+import com.delivery.order.entity.OrderItemOptionEntity;
 import com.delivery.order.entity.OrderStatus;
 import com.delivery.order.event.OrderEventPublisher;
 import com.delivery.order.event.OrderEventType;
@@ -152,9 +154,22 @@ public class OrderServiceImpl implements OrderService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT,
                         "판매 중인 메뉴가 있어야 테스트 주문을 보낼 수 있어요"));
         OrderEntity order = orderRepository.save(OrderEntity.createTest(orderNoGenerator.generate(), ownerUserId,
-                store.storeId(), menu.menuId(), menu.menuName(), menu.menuPrice(), store.deliveryFee(), now()));
+                store.storeId(), menu.menuId(), menu.menuName(), menu.menuPrice(), requiredOptions(menu),
+                store.deliveryFee(), now()));
         publish(order, OrderEventType.ORDER_PAID);
         return toDetail(order);
+    }
+
+    /** 필수 그룹마다 품절이 아닌 첫 선택지. 모두 품절인 그룹은 건너뛴다. */
+    private static List<OrderItemOptionEntity.SelectedOption> requiredOptions(MenuItemResponseVo menu) {
+        return menu.optionGroups().stream()
+                .filter(MenuOptionGroupResponseVo::required)
+                .flatMap(group -> group.options().stream()
+                        .filter(option -> !option.soldOut())
+                        .limit(1)
+                        .map(option -> new OrderItemOptionEntity.SelectedOption(group.optionGroupName(),
+                                option.optionName(), option.extraAmount())))
+                .toList();
     }
 
     private void publish(OrderEntity order, OrderEventType type) {

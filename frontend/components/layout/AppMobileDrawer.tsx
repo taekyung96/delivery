@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import {
     AppSidebarContent,
     SIDEBAR_TONE,
+    type MenuBadge,
 } from "@/components/layout/AppSidebarContent";
 import type { AppMenuItem } from "@/lib/utils/menu";
 
@@ -14,7 +15,7 @@ interface AppMobileDrawerProps {
     menuButtonRef: RefObject<HTMLButtonElement | null>;
     menu: AppMenuItem[];
     /** 메뉴 옆 건수 — `AppSidebarContent`와 같다. */
-    badges?: Record<string, number>;
+    badges?: Record<string, MenuBadge>;
     pathname: string;
     homeHref: string;
     /** 내 가게 카드 — `AppSidebarContent`와 같다. */

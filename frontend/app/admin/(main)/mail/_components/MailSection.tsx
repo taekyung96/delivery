@@ -1,8 +1,11 @@
 "use client";
 
+import { useAdminMenuName } from "@/components/layout/AdminMenuContext";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo, type ReactNode } from "react";
+import { LINK_BUTTON_CLASS } from "@/components/common/Button";
+import { TabNav } from "@/components/common/TabNav";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -21,6 +24,7 @@ interface MailSectionProps {
 
 /** 메일 관리 목록 화면의 제목 줄과 탭. */
 export function MailSection({ children, create }: MailSectionProps) {
+    const menuName = useAdminMenuName("MAIL");
     const pathname = usePathname();
     const createHref = create?.href;
     const mobileAction = useMemo(
@@ -35,41 +39,27 @@ export function MailSection({ children, create }: MailSectionProps) {
             ) : undefined,
         [createHref],
     );
-    useMobileTopBar({ title: "메일 관리", action: mobileAction });
+    useMobileTopBar({ title: menuName, action: mobileAction });
 
     return (
         <>
             <PageHeader
-                title="메일 관리"
+                title={menuName}
                 actions={
                     create && (
-                        <Link
-                            href={create.href}
-                            className="inline-flex h-12 items-center rounded-md bg-primary px-5 text-body-sm font-bold text-text-on-primary"
-                        >
+                        <Link href={create.href} className={LINK_BUTTON_CLASS}>
                             {create.label}
                         </Link>
                     )
                 }
             />
-            <nav
-                aria-label="메일 관리"
-                className="flex shrink-0 border-b border-border-default md:mx-6 md:mb-4 md:gap-5"
-            >
-                {TABS.map((tab) => {
-                    const active = pathname === tab.href;
-                    return (
-                        <Link
-                            key={tab.href}
-                            href={tab.href}
-                            aria-current={active ? "page" : undefined}
-                            className={`flex h-11 flex-1 items-center justify-center border-b-2 px-1 text-body-sm md:flex-none ${active ? "border-text-primary font-bold text-text-primary" : "border-transparent font-medium text-text-tertiary"}`}
-                        >
-                            {tab.label}
-                        </Link>
-                    );
-                })}
-            </nav>
+            <TabNav
+                label={menuName}
+                tabs={TABS.map((tab) => ({
+                    ...tab,
+                    active: pathname === tab.href,
+                }))}
+            />
             <PageBody>
                 <div className="flex flex-col gap-3">{children}</div>
             </PageBody>

@@ -71,6 +71,11 @@ public class AttachFileEntity extends BaseTimeEntity {
         return new AttachFileEntity(attachFileGroupId, originalName, storedName, filePath, contentType, fileSize);
     }
 
+    /** 묶음 안의 표시 순서를 정한다. */
+    public void placeAt(int sortOrder) {
+        this.sortOrder = sortOrder;
+    }
+
     /** 교체·삭제로 더는 쓰지 않는 파일을 표시한다 (D7). 실제 파일 삭제는 예약 작업이 한다. */
     public void deactivate() {
         this.use = false;

@@ -25,7 +25,8 @@ export function RejectDialog({
     onFail,
 }: RejectDialogProps) {
     const { run, pending } = useAsyncAction();
-    const { codes, loading } = useCodes("REJECT_REASON");
+    const { codes: allCodes, loading } = useCodes("REJECT_REASON");
+    const codes = allCodes.filter((code) => code.use);
     const [picked, setPicked] = useState<string | null>(null);
     const reasonCode = picked ?? codes[0]?.code;
 

@@ -4,6 +4,9 @@
 
     <!-- 검색어·기간은 목록·건수 조회가 함께 쓴다 -->
     <sql id="historySearchFilter">
+        <!-- 운영자에게 보낸 메일은 볼 수 있는 범위만 -->
+        AND (u.user_id IS NULL OR u.user_role != 'ADMIN'
+             OR <include refid="com.delivery.adminrole.mapper.AdminRoleMapper.visibleRole"><property name="column" value="u.admin_role_id"/></include>)
         <if test="emailHash != null">
             AND (u.user_email_hash = #{emailHash} OR h.recipient_email_hash = #{emailHash})
         </if>

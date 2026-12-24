@@ -1,5 +1,6 @@
 package com.delivery.mail.service;
 
+import com.delivery.adminrole.vo.AdminScope;
 import com.delivery.mail.vo.MailHistoryListResponseVo;
 import com.delivery.mail.vo.MailPreviewRequestVo;
 import com.delivery.mail.vo.MailPreviewResponseVo;
@@ -44,5 +45,5 @@ public interface MailAdminService {
      * @param q      '@'가 있으면 이메일 정확 검색, 아니면 이름 부분 검색
      * @param days   7·30·90, 없으면 전체 기간
      */
-    MailHistoryListResponseVo listHistories(String result, String q, Integer days, int page);
+    MailHistoryListResponseVo listHistories(AdminScope scope, String result, String q, Integer days, int page);
 }

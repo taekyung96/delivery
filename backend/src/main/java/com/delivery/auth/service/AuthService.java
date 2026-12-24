@@ -1,11 +1,13 @@
 package com.delivery.auth.service;
 
 import com.delivery.auth.oauth.OAuthUserInfo;
+import com.delivery.auth.vo.AuthActivityResult;
 import com.delivery.auth.vo.AuthLoginRequestVo;
 import com.delivery.auth.vo.AuthPasswordSetupInfoResponseVo;
 import com.delivery.auth.vo.AuthPasswordSetupResponseVo;
 import com.delivery.auth.vo.AuthTokens;
 import com.delivery.auth.vo.LoginClientInfo;
+import com.delivery.auth.vo.LoginResult;
 import com.delivery.auth.vo.PasswordSetupTokenVo;
 
 /**
@@ -18,7 +20,7 @@ public interface AuthService {
      * LOGIN_LOCKED를 던진다 (S1). 어느 쪽이 틀렸는지, 계정이 있는지는 알리지 않는다 (D1).
      * 비밀번호는 맞았지만 계정이 정지 상태면 ACCOUNT_SUSPENDED를 던진다 (A1) — 이때는 잠금 계산에 들어가지 않는다.
      */
-    AuthTokens login(AuthLoginRequestVo request, LoginClientInfo clientInfo);
+    LoginResult login(AuthLoginRequestVo request, LoginClientInfo clientInfo);
 
     /**
      * 간편 로그인: 이미 연결된 회원이면 그대로, 처음이면 자동 가입한 뒤 토큰을 발급한다.
@@ -61,4 +63,16 @@ public interface AuthService {
      * 로그인시키지 않는다 — 토큰을 사용 처리하고 그 회원의 Refresh 토큰을 모두 폐기한다.
      */
     AuthPasswordSetupResponseVo completePasswordSetup(String rawToken, String newPassword);
+
+    /**
+     * 인증이 모두 끝난 회원을 로그인시킨다: 성공 이력·마지막 로그인 일시를 남기고 토큰을 발급한다.
+     * 2차 인증 대상은 코드까지 통과한 뒤에만 부른다 (T5).
+     */
+    AuthTokens completeLogin(Long userId, String userEmailHash, LoginClientInfo clientInfo);
+
+    /**
+     * 운영자가 화면을 사용했음을 남기고 Access 토큰만 새로 만든다. Refresh 토큰은 바꾸지 않는다.
+     * 폐기·만료됐거나 기준 시간이 지난 세션이면 INVALID_REFRESH_TOKEN.
+     */
+    AuthActivityResult recordActivity(Long userId, String refreshToken);
 }

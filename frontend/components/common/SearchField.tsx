@@ -9,12 +9,15 @@ export function SearchField({
     placeholder,
     onSearch,
     defaultValue = "",
+    widthClass = "md:w-70",
 }: {
     label: string;
     placeholder: string;
     onSearch: (keyword: string) => void;
     /** 처음에 채워 둘 검색어 */
     defaultValue?: string;
+    /** 태블릿·PC에서의 너비 */
+    widthClass?: string;
 }) {
     const [value, setValue] = useState(defaultValue);
     return (
@@ -29,7 +32,7 @@ export function SearchField({
                     onSearch(value.trim());
                 }
             }}
-            className={`${FIELD_CLASS} border-border-default w-full md:w-70`}
+            className={`${FIELD_CLASS} border-border-default w-full ${widthClass}`}
         />
     );
 }

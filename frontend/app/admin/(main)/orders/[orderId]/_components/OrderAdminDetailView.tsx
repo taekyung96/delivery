@@ -8,6 +8,7 @@ import { OrderBadges } from "@/components/common/OrderBadges";
 import { SectionCard } from "@/components/common/SectionCard";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
+import { OrderItemOptions } from "@/components/common/OrderItemOptions";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useLoad } from "@/hooks/useLoad";
 import { fetchAdminOrder } from "@/lib/api/adminQuery";
@@ -79,17 +80,25 @@ export function OrderAdminDetailView({ orderId }: { orderId: number }) {
                         <div className="contents lg:flex lg:flex-col lg:gap-4">
                             <SectionCard title="주문 내용" className="order-2">
                                 {order.items.map((item, index) => (
-                                    <p key={index} className={LINE_CLASS}>
-                                        <span>
-                                            {item.menuName}{" "}
-                                            <span className="text-text-tertiary">
-                                                {item.quantity}개
+                                    <div
+                                        key={index}
+                                        className="flex flex-col gap-1"
+                                    >
+                                        <p className={LINE_CLASS}>
+                                            <span>
+                                                {item.menuName}{" "}
+                                                <span className="text-text-tertiary">
+                                                    {item.quantity}개
+                                                </span>
                                             </span>
-                                        </span>
-                                        <span className="tabular-nums">
-                                            {formatPrice(item.lineAmount)}
-                                        </span>
-                                    </p>
+                                            <span className="tabular-nums">
+                                                {formatPrice(item.lineAmount)}
+                                            </span>
+                                        </p>
+                                        <OrderItemOptions
+                                            options={item.options}
+                                        />
+                                    </div>
                                 ))}
                                 <div className="h-px bg-border-default" />
                                 <p className={LINE_CLASS}>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.delivery.notice.mapper.NoticeMapper">
+
+    <select id="findNotices" resultType="com.delivery.notice.vo.NoticeAdminRowVo">
+        SELECT
+            n.notice_id AS notice_id,
+            n.notice_type AS notice_type,
+            n.notice_audience AS notice_audience,
+            n.notice_title AS notice_title,
+            n.starts_at AS starts_at,
+            n.ends_at AS ends_at,
+            (n.important_yn = 'Y') AS important,
+            -- 볼 수 없는 운영자의 이름은 보내지 않는다
+            CASE WHEN <include refid="com.delivery.adminrole.mapper.AdminRoleMapper.visibleRole"><property name="column" value="u.admin_role_id"/></include>
+                 THEN u.user_name ELSE '운영자' END AS author_name
+        FROM tb_notice n
+        JOIN tb_user u ON u.user_id = n.created_by_user_id
+        <where>
+            n.use_yn = 'Y'
+            <if test="status != null">
+                <choose>
+                    <when test="status.name() == 'SCHEDULED'">AND n.starts_at &gt; #{now}</when>
+                    <when test="status.name() == 'ACTIVE'">AND n.starts_at &lt;= #{now} AND n.ends_at &gt; #{now}</when>
+                    <otherwise>AND n.ends_at &lt;= #{now}</otherwise>
+                </choose>
+            </if>
+        </where>
+        ORDER BY
+            CASE WHEN n.ends_at &lt;= #{now} THEN 2 WHEN n.starts_at &gt; #{now} THEN 1 ELSE 0 END,
+            n.starts_at DESC,
+            n.notice_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countByStatus" resultType="com.delivery.notice.vo.NoticeCountsVo">
+        SELECT
+            COUNT(*) AS total,
+            COUNT(*) FILTER (WHERE starts_at &lt;= #{now} AND ends_at &gt; #{now}) AS active,
+            COUNT(*) FILTER (WHERE starts_at &gt; #{now}) AS scheduled,
+            COUNT(*) FILTER (WHERE ends_at &lt;= #{now}) AS ended
+        FROM tb_notice
+        WHERE use_yn = 'Y'
+    </select>
+
+</mapper>

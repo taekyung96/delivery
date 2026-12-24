@@ -23,6 +23,14 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntity
             + "where r.id = :id and r.revoked = false")
     int revokeIfActive(@Param("id") Long id, @Param("now") OffsetDateTime now);
 
+    /** 본인의 살아 있는 토큰이고 마지막 사용이 기준 안일 때만 사용 일시를 지금으로 바꾼다. 반환값 0 = 대상 아님. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update RefreshTokenEntity r set r.lastActiveAt = :now, r.updatedAt = :now "
+            + "where r.tokenHash = :tokenHash and r.userId = :userId and r.revoked = false "
+            + "and r.expiresAt > :now and r.lastActiveAt > :activeAfter")
+    int touchIfActive(@Param("tokenHash") String tokenHash, @Param("userId") Long userId,
+                      @Param("now") OffsetDateTime now, @Param("activeAfter") OffsetDateTime activeAfter);
+
     /**
      * 회원의 유효한 Refresh 토큰을 모두 폐기한다 (재사용 감지 시). 활성 트랜잭션이 없는 호출부(비밀번호
      * 변경 API 대입 차단 등, 바깥 트랜잭션의 롤백과 무관하게 커밋돼야 하는 경로)에서도 바로 쓸 수 있도록

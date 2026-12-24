@@ -28,6 +28,14 @@ export interface OrderItem {
     menuName: string;
     quantity: number;
     lineAmount: number;
+    options: OrderItemOption[];
+}
+
+/** 주문 시점의 옵션. extraAmount는 메뉴 1개 기준이다. */
+export interface OrderItemOption {
+    optionGroupName: string;
+    optionName: string;
+    extraAmount: number;
 }
 
 /** 주문 상세. backend OrderDetailResponseVo와 짝을 이룬다. */

@@ -3,7 +3,10 @@ package com.delivery.auth.controller;
 import com.delivery.auth.cookie.AuthCookieManager;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.auth.service.AuthService;
+import com.delivery.auth.vo.AuthActivityResponseVo;
+import com.delivery.auth.vo.AuthActivityResult;
 import com.delivery.auth.vo.AuthLoginRequestVo;
+import com.delivery.auth.vo.AuthLoginResponseVo;
 import com.delivery.auth.vo.AuthPasswordChangeRequestVo;
 import com.delivery.auth.vo.AuthPasswordSetupInfoResponseVo;
 import com.delivery.auth.vo.AuthPasswordSetupRequestVo;
@@ -11,6 +14,7 @@ import com.delivery.auth.vo.AuthPasswordSetupResponseVo;
 import com.delivery.auth.vo.AuthUserResponseVo;
 import com.delivery.auth.vo.AuthTokens;
 import com.delivery.auth.vo.LoginClientInfo;
+import com.delivery.auth.vo.LoginResult;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.response.ApiResponse;
@@ -50,11 +54,15 @@ public class AuthApiController {
     }
 
     @PostMapping("/login")
-    public ApiResponse<AuthUserResponseVo> login(@Valid @RequestBody AuthLoginRequestVo request,
-                                                 HttpServletRequest httpRequest, HttpServletResponse response) {
-        AuthTokens tokens = authService.login(request, LoginClientInfo.from(httpRequest));
-        authCookieManager.addTokens(response, tokens);
-        return ApiResponse.success(AuthUserResponseVo.from(tokens.user()));
+    public ApiResponse<AuthLoginResponseVo> login(@Valid @RequestBody AuthLoginRequestVo request,
+                                                  HttpServletRequest httpRequest, HttpServletResponse response) {
+        LoginResult result = authService.login(request, LoginClientInfo.from(httpRequest));
+        if (result.otpStep() != null) {
+            authCookieManager.addOtpPending(response, result.otpPendingToken());
+            return ApiResponse.success(new AuthLoginResponseVo(null, result.otpStep()));
+        }
+        authCookieManager.addTokens(response, result.tokens());
+        return ApiResponse.success(new AuthLoginResponseVo(AuthUserResponseVo.from(result.tokens().user()), null));
     }
 
     @PostMapping("/refresh")
@@ -64,6 +72,16 @@ public class AuthApiController {
         AuthTokens tokens = authService.refresh(refreshToken);
         authCookieManager.addTokens(response, tokens);
         return ApiResponse.success(AuthUserResponseVo.from(tokens.user()));
+    }
+
+    /** 운영자가 화면을 사용했음을 알린다. Access 쿠키만 새로 내려준다. */
+    @PostMapping("/activity")
+    public ApiResponse<AuthActivityResponseVo> activity(@AuthenticationPrincipal AuthUser authUser,
+            @CookieValue(name = AuthCookieManager.REFRESH_TOKEN, required = false) String refreshToken,
+            HttpServletResponse response) {
+        AuthActivityResult result = authService.recordActivity(authUser.userId(), refreshToken);
+        authCookieManager.addAccessToken(response, result.accessToken(), result.accessTokenTtl());
+        return ApiResponse.success(new AuthActivityResponseVo(result.idleMinutes()));
     }
 
     @PostMapping("/logout")
@@ -77,8 +95,10 @@ public class AuthApiController {
 
     @GetMapping("/me")
     public ApiResponse<AuthUserResponseVo> me(@AuthenticationPrincipal AuthUser authUser) {
+        // 변경 사유는 DB가 아니라 이 세션(Access 토큰)이 막혀 있는지를 따른다
         return ApiResponse.success(AuthUserResponseVo.from(userService.findSummary(authUser.userId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED))));
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED))
+                .blockingOnly(authUser.passwordChangeRequired())));
     }
 
     @PostMapping("/password")

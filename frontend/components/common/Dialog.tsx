@@ -15,6 +15,13 @@ interface DialogProps {
     children: ReactNode;
     /** 요청 처리 중처럼 닫으면 안 될 때 true — Esc·배경 클릭으로 닫히지 않는다(닫기 버튼은 호출하는 쪽에서 막는다). */
     closeDisabled?: boolean;
+    /**
+     * 768px 미만에서 바텀시트 대신 화면 전체로 연다(뒤로가기 머리 줄). 내용은 스크롤 영역과 아래 버튼 줄을
+     * 직접 나눠 그린다. action은 머리 줄 오른쪽 버튼이다.
+     */
+    mobileScreen?: { action?: ReactNode };
+    /** 제목을 화면에 그리지 않고 이름으로만 쓴다 — 내용이 제목을 직접 그릴 때. */
+    hideTitle?: boolean;
 }
 
 /**
@@ -27,6 +34,8 @@ export function Dialog({
     title,
     children,
     closeDisabled = false,
+    mobileScreen,
+    hideTitle = false,
 }: DialogProps) {
     const dialogRef = useRef<HTMLDivElement>(null);
     const titleId = useId();
@@ -45,7 +54,11 @@ export function Dialog({
         }
         previouslyFocused.current =
             document.activeElement as HTMLElement | null;
-        dialogRef.current?.focus();
+        // 처음 포커스를 받을 요소(data-autofocus)가 있으면 그쪽으로 준다
+        (
+            dialogRef.current?.querySelector<HTMLElement>("[data-autofocus]") ??
+            dialogRef.current
+        )?.focus();
 
         // 대화상자가 열려 있는 동안 배경(본문) 스크롤을 막는다
         const previousOverflow = document.body.style.overflow;
@@ -107,16 +120,57 @@ export function Dialog({
                 aria-modal="true"
                 aria-labelledby={titleId}
                 tabIndex={-1}
-                className="relative flex max-h-[90vh] w-full flex-col gap-4 overflow-y-auto rounded-t-3xl bg-white p-6 md:w-120 md:max-w-[calc(100%-32px)] md:rounded-3xl md:p-8"
+                className={`relative flex w-full flex-col overflow-y-auto bg-white md:h-auto md:max-h-[90vh] md:w-120 md:max-w-[calc(100%-32px)] md:gap-4 md:rounded-3xl md:p-8 ${
+                    mobileScreen
+                        ? "h-full"
+                        : "max-h-[90vh] gap-4 rounded-t-3xl p-6"
+                } ${hideTitle ? "outline-none" : ""}`}
             >
-                {/* 모바일 바텀시트 손잡이 */}
-                <div className="mx-auto -mt-2 h-1 w-10 shrink-0 rounded-full bg-border-strong md:hidden" />
-                <h2
-                    id={titleId}
-                    className="text-title-3 font-bold text-text-primary"
-                >
-                    {title}
-                </h2>
+                {mobileScreen ? (
+                    <div className="flex h-14 shrink-0 items-center gap-1 border-b border-border-default px-2 md:h-auto md:border-0 md:px-0">
+                        <button
+                            type="button"
+                            aria-label="뒤로"
+                            onClick={onClose}
+                            className="flex size-11 shrink-0 items-center justify-center text-text-primary md:hidden"
+                        >
+                            <svg
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                                className="size-6"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            >
+                                <path d="M15 5l-7 7 7 7" />
+                            </svg>
+                        </button>
+                        <h2
+                            id={titleId}
+                            className="flex-1 text-subheading font-bold text-text-primary md:text-title-3"
+                        >
+                            {title}
+                        </h2>
+                        <div className="md:hidden">{mobileScreen.action}</div>
+                    </div>
+                ) : (
+                    <>
+                        {/* 모바일 바텀시트 손잡이 */}
+                        <div className="mx-auto -mt-2 h-1 w-10 shrink-0 rounded-full bg-border-strong md:hidden" />
+                        <h2
+                            id={titleId}
+                            className={
+                                hideTitle
+                                    ? "sr-only"
+                                    : "text-title-3 font-bold text-text-primary"
+                            }
+                        >
+                            {title}
+                        </h2>
+                    </>
+                )}
                 {children}
             </div>
         </div>

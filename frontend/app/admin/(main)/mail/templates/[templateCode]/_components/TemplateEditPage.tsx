@@ -10,11 +10,11 @@ import { RichTextEditor } from "@/components/common/RichTextEditor";
 import { TextField } from "@/components/common/TextField";
 import { useToast, useToastBottomOffset } from "@/components/common/Toast";
 import { VariableLineEditor } from "@/components/common/VariableLineEditor";
+import { UnsavedGuard } from "@/components/common/UnsavedGuard";
 import { PageBody } from "@/components/layout/PageBody";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useLoad } from "@/hooks/useLoad";
-import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import {
     createMailTemplate,
     deleteMailTemplate,
@@ -157,7 +157,6 @@ function TemplateForm({
             bodyHtml !== saved.bodyHtml ||
             name !== saved.name ||
             signature !== saved.variables);
-    useUnsavedGuard(dirty);
     useToastBottomOffset(true);
 
     function handleSubject(next: string) {
@@ -414,6 +413,7 @@ function TemplateForm({
                     이력은 그대로 남아요.
                 </p>
             </ConfirmDialog>
+            <UnsavedGuard dirty={dirty} />
         </MailDetailFrame>
     );
 }

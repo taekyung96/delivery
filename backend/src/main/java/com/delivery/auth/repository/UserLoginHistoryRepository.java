@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -30,27 +31,27 @@ public interface UserLoginHistoryRepository extends JpaRepository<UserLoginHisto
                                                            Pageable pageable);
 
     /**
-     * 기준점이 없을 때(한 번도 성공·잠금이 없었을 때) 전체 BAD_CREDENTIALS 실패 수.
+     * 기준점이 없을 때(한 번도 성공·잠금이 없었을 때) 전체 실패 수(비밀번호·2차 인증 코드 불일치).
      * LOCKED·LOCK_STARTED 행은 세지 않아, 잠금 중에 아무리 많이 시도해도 이 수가 늘지 않는다.
      */
     @Query("select count(h) from UserLoginHistoryEntity h "
             + "where h.userEmailHash = :userEmailHash and h.loginType = :loginType "
-            + "and h.failureReason = :badCredentials")
+            + "and h.failureReason in :countedReasons")
     long countBadCredentials(@Param("userEmailHash") String userEmailHash,
                               @Param("loginType") LoginType loginType,
-                              @Param("badCredentials") String badCredentials);
+                              @Param("countedReasons") Collection<String> countedReasons);
 
     /**
-     * 기준점(resetPointAt) 이후의 BAD_CREDENTIALS 실패 수.
+     * 기준점(resetPointAt) 이후의 실패 수(비밀번호·2차 인증 코드 불일치).
      * resetPointAt 파라미터를 {@code IS NULL} 비교에도 쓰면 PostgreSQL 드라이버가 파라미터 타입을 추론하지
      * 못해({@code could not determine data type of parameter}) 기준점 유무로 쿼리를 나눴다.
      */
     @Query("select count(h) from UserLoginHistoryEntity h "
             + "where h.userEmailHash = :userEmailHash and h.loginType = :loginType "
-            + "and h.failureReason = :badCredentials and h.createdAt > :resetPointAt")
+            + "and h.failureReason in :countedReasons and h.createdAt > :resetPointAt")
     long countBadCredentialsAfter(@Param("userEmailHash") String userEmailHash,
                                    @Param("loginType") LoginType loginType,
-                                   @Param("badCredentials") String badCredentials,
+                                   @Param("countedReasons") Collection<String> countedReasons,
                                    @Param("resetPointAt") OffsetDateTime resetPointAt);
 
     /**

@@ -1,6 +1,6 @@
 # 운영자 API — 사장님 관리
 
-> 기준: 계획서 `.notes/2026-12-21-admin-owners.md`, ADR [0010](../adr/0010-encryption.md)(이메일 암호화·해시), [0020](../adr/0020-login-security.md)(설정 링크·계정 정지). 모두 `ADMIN` 권한이 필요하고, 다른 역할이 부르면 `FORBIDDEN`(403)이다. 공통 응답·CSRF는 [auth.md](auth.md) §1.
+> 기준: 계획서 `.notes/2026-12-21-admin-owners.md`, ADR [0010](../adr/0010-encryption.md)(이메일 암호화·해시), [0020](../adr/0020-login-security.md)(설정 링크·계정 정지). 모두 `ADMIN` 권한이 필요하고, 다른 역할이 부르면 `FORBIDDEN`(403)이고, 운영자라도 그 메뉴 권한이 없으면 `MENU_FORBIDDEN`(403)이다(맨 아래 "운영자 권한과 메뉴"). 공통 응답·CSRF는 [auth.md](auth.md) §1.
 
 ## 1. API 목록
 
@@ -139,3 +139,119 @@
 
 - `orderedAt`은 결제 시각, 없으면 주문 생성 시각이다.
 - 로그인 이력의 이메일·IP는 서버에서 가려서 내려준다. 가입하지 않은 이메일은 주소를 저장하지 않아 `null`이다. 운영자가 조회한 사실은 기록하지 않는다.
+
+## 공통 코드 (ADR [0036](../adr/0036-common-code-admin.md))
+
+관리 대상은 `STORE_CATEGORY`·`REJECT_REASON`·`CANCEL_REASON`뿐이다. 다른 묶음은 `NOT_FOUND`(404). 항목 조회는 `GET /api/codes/{groupCode}`를 쓴다. 삭제와 묶음 추가는 없다.
+
+| 메서드·경로 | 요청 | 응답 |
+| --- | --- | --- |
+| `GET /api/admin/codes` | — | `[{ groupCode, groupName, count }]`. `count`는 사용 안 함 포함 |
+| `POST /api/admin/codes/{groupCode}` | `{ code, codeName }`, `Idempotency-Key` 필수 | 추가한 항목 `{ code, codeName, use }`. 맨 뒤에 사용 상태로 넣는다 |
+| `PATCH /api/admin/codes/{groupCode}/{code}` | `{ codeName?, use? }` | 바뀐 항목 |
+| `PUT /api/admin/codes/{groupCode}/order` | `{ codes: [] }` (전체) | 새 순서의 항목 목록 |
+
+| 규칙 | 실패 |
+| --- | --- |
+| 코드 값 `^[A-Z][A-Z0-9_]{0,29}$`, 추가할 때만 정한다 | `INVALID_INPUT` |
+| 코드 값은 묶음 안에서 하나 | `CODE_DUPLICATED` (409) |
+| 이름은 앞뒤 공백을 지우고 1~50자 | `INVALID_INPUT` |
+| 사용 중인 마지막 항목은 끌 수 없다 | `CODE_LAST_ACTIVE` (409) |
+| 순서 목록이 지금 항목과 같아야 한다 | `CODE_LIST_CHANGED` (409) |
+
+작업 기록은 `CODE_CREATE`·`CODE_UPDATE`(묶음 `SETTING`). 바뀐 것이 없으면 남기지 않는다.
+
+## 시스템 설정과 작업 기록 (ADR [0031](../adr/0031-system-setting-audit-log.md))
+
+모두 `ADMIN` 전용이다.
+
+| 메서드·경로 | 요청 | 응답 |
+| --- | --- | --- |
+| `GET /api/admin/settings` | — | `[{ settingKey, settingName, settingDescription, settingValue, updatedAt, updatedByName }]`. 처음 값이면 `updatedAt`·`updatedByName`은 `null` |
+| `PUT /api/admin/settings/{key}` | `{ value }` | 바뀐 설정 1건. 모르는 키는 `NOT_FOUND`(404), 범위 밖 값은 `INVALID_INPUT`(400). 같은 값이면 바꾸지 않고 기록도 없다 |
+| `GET /api/admin/audits` | `?type=ACCOUNT\|MAIL\|NOTICE\|SETTING&q=&days=&page=` | 로그인 이력과 같은 목록 모양. 항목 `auditLogId, createdAt, adminName, action, actionLabel, targetName, detail, maskedIp`, `counts`는 `all, account, mail, notice, setting`. `q`는 운영자 이름·대상 부분 검색 |
+
+| 설정 키 | 값 | 쓰는 곳 |
+| --- | --- | --- |
+| `MAIL_DAILY_LIMIT` | 정수 1~2,000 (처음 400) | 캠페인 보내기·실패 다시 보내기의 하루(최근 24시간) 한도 |
+| `ADMIN_OTP_ENABLED` | `Y`·`N` (처음 `N`) | 운영자 로그인의 2차 인증 (ADR [0033](../adr/0033-admin-otp.md)). 켤 때 내 인증 앱이 없으면 `OTP_NOT_REGISTERED`(409) |
+| `ADMIN_IDLE_MINUTES` | 정수 10~480 (처음 60) | 운영자 자동 로그아웃 시간(분) (ADR [0035](../adr/0035-admin-idle-logout-password-expiry.md)) |
+
+### 내 인증 앱 연결
+
+| 메서드·경로 | 요청 | 응답 |
+| --- | --- | --- |
+| `GET /api/admin/otp` | — | `{ registered }` |
+| `POST /api/admin/otp/setup` | — | `{ otpauthUri, secretKey }` |
+| `POST /api/admin/otp/confirm` | `{ code }` | `{ recoveryCodes[10], user: null }`. 로그인한 세션은 그대로 |
+
+연결이 이미 있으면 `setup`·`confirm`은 `FORBIDDEN`이다. 코드가 틀리면 로그인과 같이 `OTP_MISMATCH`를 세고 잠근다.
+
+작업 기록에는 고치거나 지우는 API가 없다. 남기는 작업: 사장님 등록, 설정 링크 재발송, 계정 정지, 정지 해제, 템플릿 등록·수정·삭제, 메일 보내기, 실패 다시 보내기, 캠페인 삭제, 설정 변경, 인증 앱 연결, 복구 코드 로그인. 캠페인 초안 저장·미리보기·테스트 발송은 남기지 않는다. `detail`은 적을 것이 없으면 `null`이다.
+
+## 공지·이벤트 (ADR [0032](../adr/0032-notice.md))
+
+| 메서드·경로 | 요청 | 응답 |
+| --- | --- | --- |
+| `GET /api/admin/notices` | `?status=ACTIVE\|SCHEDULED\|ENDED&page=` | 목록 모양. 항목 `noticeId, noticeType, noticeAudience, noticeTitle, startsAt, endsAt, important, status, authorName`, `counts`는 `total, active, scheduled, ended`. 게시 중 → 예정 → 종료 순 |
+| `GET /api/admin/notices/{id}` | — | `noticeId, noticeType, noticeAudience, noticeTitle, bodyHtml, startsAt, endsAt, popup, important, imageUrl, version, files: [{attachFileId, fileName, fileSize}]` |
+| `POST /api/admin/notices` | 아래 본문, `Idempotency-Key` | 상세 |
+| `PUT /api/admin/notices/{id}` | 아래 본문 + `version` | 상세. 그사이 다른 운영자가 고쳤으면 `NOTICE_CHANGED`(409) |
+| `DELETE /api/admin/notices/{id}` | — | `null`. 행과 파일은 남기고 `use_yn='N'` |
+| `PUT /api/admin/notices/{id}/image` | multipart `file` | 상세 (메뉴 사진과 같은 검사) |
+| `DELETE /api/admin/notices/{id}/image` | — | 상세. 연결만 끊는다 |
+| `POST /api/admin/notices/{id}/files` | multipart `file` 1개, `Idempotency-Key` | 새 파일 ID(숫자). 6번째·형식 오류는 400, 10MB 초과는 `FILE_TOO_LARGE`(413) |
+| `DELETE /api/admin/notices/{id}/files/{fileId}` | — | 상세. 그 공지의 파일이 아니면 404 |
+| `GET /api/admin/notices/{id}/files/{fileId}` | — | 파일 (`attachment`, `nosniff`, `no-store`) |
+| `GET /api/owner/notices/{id}/files/{fileId}` (`OWNER`) | — | 파일. 지금 목록에서 볼 수 있는 공지가 아니면 404 |
+| `GET /api/owner/notices/unread-count` (`OWNER`) | — | 안 읽은 공지 수(숫자). 시작했고 끝나지 않은 것만 |
+| `PUT /api/owner/notices/{id}/read` (`OWNER`) | — | `null`. 여러 번 불러도 같다. 볼 수 없는 공지는 404 |
+| `PUT /api/owner/notices/read-all` (`OWNER`) | — | `null`. 안 읽은 공지를 모두 읽음으로 |
+| `GET /api/owner/notices` (`OWNER`) | `?page=` | 게시를 시작한 사장님·모두 대상 공지(종료 포함). 항목 `noticeId, noticeType, noticeTitle, bodyHtml, startsAt, important, ended, imageUrl, unread, files` |
+| `GET /api/owner/notices/popups` (`OWNER`) | — | 게시 중이고 모달인 공지 최대 5개(중요 먼저, 최근 시작 순) |
+
+- 본문: `noticeType`(`NOTICE`·`EVENT`), `noticeAudience`(`OWNER`·`CUSTOMER`·`ALL`), `noticeTitle`(100자), `bodyHtml`(20,000자), `startsAt`·`endsAt`(오프셋 있는 ISO 8601, 끝이 더 뒤), `popup`, `important`.
+- `bodyHtml`은 저장할 때 정화한다. 남는 태그는 `p h2 strong em u ul ol li br a`, 링크는 http(s)만(새 창), 정렬은 왼쪽·가운데만. 글자가 없으면 `INVALID_INPUT`(400).
+- 없는 공지·삭제한 공지는 `NOTICE_NOT_FOUND`(404).
+- 작업 기록: 등록·수정·삭제. 사진 올리기·빼기는 남기지 않는다.
+
+## 운영자 권한과 메뉴 (ADR [0037](../adr/0037-admin-role-menu.md))
+
+### API별 필요 메뉴
+
+| 경로 | 필요 |
+| --- | --- |
+| `/api/admin/owners/**`, `/api/admin/users/**` | 사장님 관리 |
+| `/api/admin/stores/**` | 가게 조회 |
+| `/api/admin/orders/**` | 주문 조회 |
+| `/api/admin/mail/**` | 메일 관리 |
+| `/api/admin/notices/**` | 공지·이벤트 |
+| `/api/admin/logins` | 로그인 이력 |
+| `/api/admin/audits` | 작업 기록 |
+| `/api/admin/codes/**` | 공통 코드 |
+| `/api/admin/staff/**`, `/api/admin/roles/**` | 운영자·권한 |
+| `/api/admin/menus/**` | 운영자·권한 + 마스터 |
+| `/api/admin/settings`, `/api/admin/otp/**` | 시스템 설정(마스터 전용) |
+| `/api/admin/me/menus` | 운영자면 누구나 |
+
+### API
+
+| 메서드·경로 | 요청 | 응답 `data` |
+| --- | --- | --- |
+| `GET /api/admin/me/menus` | — | `{ roleName, master, groups: [{ groupName, menus: [{ menuCode, menuName }] }], menuNames }` |
+| `GET /api/admin/staff` | `?status=&roleId=&q=&page=` (`q`는 이름) | `{ items, page, totalPages, totalCount, counts }`. 이메일은 가린 값 |
+| `GET /api/admin/staff/{userId}` | — | 운영자 1명 |
+| `POST /api/admin/staff` (`Idempotency-Key`) | `{ userName, email, roleId }` | `{ userId, userName, mailSent, setupUrl? }`. 링크는 `/admin/password/setup` |
+| `POST /api/admin/staff/{userId}/password-setup-link` (`Idempotency-Key`) | — | 위와 같음. 비밀번호를 정하기 전 계정만 |
+| `PUT /api/admin/staff/{userId}/role` | `{ roleId }` | `null` |
+| `POST /api/admin/staff/{userId}/suspend` · `/activate` | — | `null`. 정지하면 바로 로그아웃 |
+| `GET /api/admin/roles` | — | `{ roles, menuGroups, levels }` |
+| `POST /api/admin/roles` (`Idempotency-Key`) | `{ roleName, level, menuCodes }` | 새 `roleId` |
+| `PUT /api/admin/roles/{roleId}` · `DELETE` | 위와 같음 · — | `null`. 쓰는 운영자가 있으면 `ROLE_IN_USE`(409) |
+| `GET /api/admin/menus` | — | 묶음과 메뉴 목록 |
+| `PUT /api/admin/menus/order` | `{ groups: [{ groupCode, menuCodes }] }` | `null` |
+| `PATCH /api/admin/menus/groups/{groupCode}` | `{ groupName }` | `null` |
+| `PATCH /api/admin/menus/{menuCode}` | `{ menuName?, used? }` | `null`. 운영자·권한과 시스템 설정은 숨길 수 없다 |
+
+- 볼 수 없는 운영자·권한은 `NOT_FOUND`(404), 볼 수는 있지만 바꿀 수 없으면 `FORBIDDEN`(403).
+- 사장님 API로 운영자를, 운영자 API로 사장님을 부르면 404.

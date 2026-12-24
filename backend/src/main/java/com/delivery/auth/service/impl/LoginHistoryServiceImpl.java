@@ -1,5 +1,6 @@
 package com.delivery.auth.service.impl;
 
+import com.delivery.adminrole.vo.AdminScope;
 import com.delivery.auth.entity.LoginType;
 import com.delivery.auth.entity.UserLoginHistoryEntity;
 import com.delivery.auth.repository.UserLoginHistoryRepository;
@@ -38,6 +39,11 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class LoginHistoryServiceImpl implements LoginHistoryService {
 
+    /** 잠금에 세는 실패 사유. */
+    private static final List<String> COUNTED_REASONS = List.of(
+            UserLoginHistoryEntity.FAILURE_REASON_BAD_CREDENTIALS,
+            UserLoginHistoryEntity.FAILURE_REASON_OTP_MISMATCH);
+
     private final UserLoginHistoryRepository userLoginHistoryRepository;
     private final LoginHistoryMapper loginHistoryMapper;
     private final UserService userService;
@@ -61,9 +67,9 @@ public class LoginHistoryServiceImpl implements LoginHistoryService {
     public long countBadCredentialsSince(String userEmailHash, Optional<OffsetDateTime> resetPointAt) {
         return resetPointAt
                 .map(at -> userLoginHistoryRepository.countBadCredentialsAfter(userEmailHash, LoginType.EMAIL,
-                        UserLoginHistoryEntity.FAILURE_REASON_BAD_CREDENTIALS, at))
+                        COUNTED_REASONS, at))
                 .orElseGet(() -> userLoginHistoryRepository.countBadCredentials(userEmailHash, LoginType.EMAIL,
-                        UserLoginHistoryEntity.FAILURE_REASON_BAD_CREDENTIALS));
+                        COUNTED_REASONS));
     }
 
     @Override
@@ -98,7 +104,7 @@ public class LoginHistoryServiceImpl implements LoginHistoryService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponseVo<LoginHistoryItemResponseVo, LoginHistoryCountsVo> listForAdmin(String result, String q,
+    public PageResponseVo<LoginHistoryItemResponseVo, LoginHistoryCountsVo> listForAdmin(AdminScope scope, String result, String q,
             Integer days, int page) {
         Boolean success = parseResult(result);
         OffsetDateTime since = PeriodUtils.since(days, clock);
@@ -106,11 +112,11 @@ public class LoginHistoryServiceImpl implements LoginHistoryService {
         String emailHash = keyword.contains("@") ? userService.hashEmail(keyword) : null;
         String nameLike = emailHash == null && !keyword.isEmpty() ? SqlUtils.containsPattern(keyword) : null;
 
-        LoginHistoryCountsVo counts = loginHistoryMapper.countHistories(emailHash, nameLike, since);
+        LoginHistoryCountsVo counts = loginHistoryMapper.countHistories(scope, emailHash, nameLike, since);
         long totalCount = success == null ? counts.all() : success ? counts.success() : counts.fail();
         int safePage = Math.max(page, 0);
         List<LoginHistoryItemResponseVo> items = loginHistoryMapper
-                .findHistories(success, emailHash, nameLike, since, (long) safePage * PageResponseVo.PAGE_SIZE,
+                .findHistories(scope, success, emailHash, nameLike, since, (long) safePage * PageResponseVo.PAGE_SIZE,
                         PageResponseVo.PAGE_SIZE)
                 .stream()
                 .map(this::toItem)

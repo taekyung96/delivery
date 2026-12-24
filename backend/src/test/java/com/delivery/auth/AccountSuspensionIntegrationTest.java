@@ -65,6 +65,7 @@ class AccountSuspensionIntegrationTest {
             jdbcTemplate.update("DELETE FROM tb_refresh_token WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_social_account WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_idempotency_key WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_admin_audit_log WHERE admin_user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
         }
     }

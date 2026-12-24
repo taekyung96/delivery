@@ -16,7 +16,7 @@ import java.util.Set;
 
 /**
  * 비밀번호 변경이 필요한 회원(pwd_change 클레임)의 요청을 막는다 (D3). 비밀번호 변경·로그아웃·내 정보·CSRF·
- * 재발급 요청만 예외로 허용한다. JwtAuthenticationFilter와 같은 이유로 빈 등록 금지, SecurityConfig에서만 등록한다.
+ * 재발급·활동 알림 요청만 예외로 허용한다. JwtAuthenticationFilter와 같은 이유로 빈 등록 금지, SecurityConfig에서만 등록한다.
  */
 public class PasswordChangeRequiredFilter extends OncePerRequestFilter {
 
@@ -29,7 +29,8 @@ public class PasswordChangeRequiredFilter extends OncePerRequestFilter {
             new AllowedRequest("POST", "/api/auth/logout"),
             new AllowedRequest("GET", "/api/auth/me"),
             new AllowedRequest("GET", "/api/auth/csrf"),
-            new AllowedRequest("POST", "/api/auth/refresh"));
+            new AllowedRequest("POST", "/api/auth/refresh"),
+            new AllowedRequest("POST", "/api/auth/activity"));
 
     private final HandlerExceptionResolver handlerExceptionResolver;
 

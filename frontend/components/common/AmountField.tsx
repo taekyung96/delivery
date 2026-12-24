@@ -1,7 +1,10 @@
 "use client";
 
 import { useId, type ChangeEvent } from "react";
-import { FIELD_CLASS } from "@/components/common/TextField";
+import {
+    COMPACT_FIELD_CLASS,
+    FIELD_CLASS,
+} from "@/components/common/TextField";
 
 interface AmountFieldProps {
     label: string;
@@ -11,6 +14,8 @@ interface AmountFieldProps {
     onChange: (value: number | null) => void;
     error?: string;
     disabled?: boolean;
+    /** 줄지어 놓는 입력창 — 라벨은 화면에서 감추고 높이를 낮춘다. */
+    compact?: boolean;
 }
 
 /**
@@ -24,6 +29,7 @@ export function AmountField({
     onChange,
     error,
     disabled,
+    compact = false,
 }: AmountFieldProps) {
     const generatedId = useId();
     const inputId = id ?? generatedId;
@@ -40,7 +46,11 @@ export function AmountField({
         <div className="flex flex-col gap-2">
             <label
                 htmlFor={inputId}
-                className="text-label font-medium text-text-secondary"
+                className={
+                    compact
+                        ? "sr-only"
+                        : "text-label font-medium text-text-secondary"
+                }
             >
                 {label}
             </label>
@@ -53,9 +63,11 @@ export function AmountField({
                     aria-invalid={error ? true : undefined}
                     aria-describedby={error ? errorId : undefined}
                     onChange={handleChange}
-                    className={`${FIELD_CLASS} w-full pr-11 text-right ${error ? "border-danger" : "border-border-default"}`}
+                    className={`${compact ? COMPACT_FIELD_CLASS : FIELD_CLASS} w-full ${compact ? "pr-8" : "pr-11"} text-right ${error ? "border-danger" : "border-border-default"}`}
                 />
-                <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-body text-text-secondary">
+                <span
+                    className={`pointer-events-none absolute inset-y-0 flex items-center text-text-secondary ${compact ? "right-3 text-body-sm" : "right-4 text-body"}`}
+                >
                     원
                 </span>
             </div>

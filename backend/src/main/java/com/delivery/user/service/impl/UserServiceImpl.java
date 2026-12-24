@@ -1,5 +1,9 @@
 package com.delivery.user.service.impl;
 
+import com.delivery.audit.service.AdminAuditService;
+import com.delivery.adminrole.service.AdminRoleService;
+import com.delivery.audit.entity.AuditAction;
+import com.delivery.user.vo.AdminAccountVo;
 import java.util.Set;
 import java.util.Collection;
 import com.delivery.global.response.PageResponseVo;
@@ -72,6 +76,8 @@ public class UserServiceImpl implements UserService {
     private final UserAdminMapper userAdminMapper;
     private final PasswordEncoder passwordEncoder;
     private final CryptoProperties cryptoProperties;
+    private final AdminAuditService adminAuditService;
+    private final AdminRoleService adminRoleService;
     private final Clock clock;
 
     @Override
@@ -87,6 +93,7 @@ public class UserServiceImpl implements UserService {
                 request.userName(), UserRole.OWNER);
         try {
             UserEntity saved = userRepository.save(owner);
+            adminAuditService.record(AuditAction.OWNER_REGISTER, saved.getUserName() + " 사장님", "계정 안내 메일");
             return new OwnerRegisterResponseVo(saved.getUserId(), saved.getUserName());
         } catch (DataIntegrityViolationException e) {
             // existsByUserEmailHash 확인과 저장 사이에 동시 등록이 끼어든 경우 — 유니크 제약 위반을 중복 이메일로 변환
@@ -122,7 +129,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(readOnly = true)
     public OwnerContactVo requireActiveOwnerContact(Long userId) {
-        UserEntity owner = requireOwner(userId);
+        UserEntity owner = requireRole(userId, UserRole.OWNER);
         if (!owner.isActive()) {
             throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
         }
@@ -143,8 +150,8 @@ public class UserServiceImpl implements UserService {
         }
         OffsetDateTime now = OffsetDateTime.now(clock);
         String encodedPassword = passwordEncoder.encode(rawPassword);
-        UserEntity admin = UserEntity.createEmailUser(email.trim(), userEmailHash, encodedPassword,
-                ADMIN_USER_NAME, UserRole.ADMIN);
+        UserEntity admin = UserEntity.createAdmin(email.trim(), userEmailHash, encodedPassword,
+                ADMIN_USER_NAME, adminRoleService.masterRoleId());
         admin.changePassword(encodedPassword, now);
         // 환경 변수로 만든 초기 비밀번호는 최초 로그인에서 변경을 강제한다 (S3)
         admin.requirePasswordChange();
@@ -186,7 +193,10 @@ public class UserServiceImpl implements UserService {
                 ? null
                 : PasswordChangeReason.of(user.isPasswordChangeRequired(), user.getPasswordChangedAt(),
                         OffsetDateTime.now(clock));
-        return new UserSummaryVo(user.getUserId(), user.getUserName(), user.getUserRole(), reason);
+        OffsetDateTime expiresAt = user.getUserRole() == UserRole.CUSTOMER
+                ? null
+                : PasswordChangeReason.expiresAt(user.getPasswordChangedAt());
+        return new UserSummaryVo(user.getUserId(), user.getUserName(), user.getUserRole(), reason, expiresAt);
     }
 
     @Override
@@ -279,19 +289,59 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void suspend(Long adminUserId, Long targetUserId, OffsetDateTime at) {
+    public void suspend(Long adminUserId, Long targetUserId, OffsetDateTime at, UserRole role) {
         if (adminUserId.equals(targetUserId)) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
-        UserEntity target = requireOwner(targetUserId);
+        UserEntity target = requireRole(targetUserId, role);
         target.suspend(at);
+        recordAccountAction(AuditAction.ACCOUNT_SUSPEND, target);
     }
 
     @Override
     @Transactional
-    public void activate(Long targetUserId) {
-        UserEntity target = requireOwner(targetUserId);
+    public void activate(Long targetUserId, UserRole role) {
+        UserEntity target = requireRole(targetUserId, role);
         target.activate();
+        recordAccountAction(AuditAction.ACCOUNT_ACTIVATE, target);
+    }
+
+    private void recordAccountAction(AuditAction action, UserEntity target) {
+        if (target.getUserRole() == UserRole.ADMIN) {
+            adminAuditService.record(action, target.getUserName() + " 운영자", null, target.getUserId());
+        } else {
+            adminAuditService.record(action, target.getUserName() + " 사장님", null);
+        }
+    }
+
+    @Override
+    @Transactional
+    public Long createInvitedAdmin(String email, String userName, Long adminRoleId) {
+        String userEmailHash = hashEmail(email);
+        if (userRepository.existsByUserEmailHash(userEmailHash)) {
+            throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
+        }
+        try {
+            return userRepository.save(UserEntity.createAdmin(email.trim(), userEmailHash, null, userName,
+                    adminRoleId)).getUserId();
+        } catch (DataIntegrityViolationException e) {
+            throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<AdminAccountVo> findAdmin(Long userId) {
+        return userRepository.findById(userId)
+                .filter(user -> user.getUserRole() == UserRole.ADMIN)
+                .map(user -> new AdminAccountVo(user.getUserId(), user.getUserName(), user.getUserEmail(),
+                        user.getAdminRoleId(), user.isActive()));
+    }
+
+    @Override
+    @Transactional
+    public void changeAdminRole(Long userId, Long adminRoleId) {
+        requireRole(userId, UserRole.ADMIN).changeAdminRole(adminRoleId);
     }
 
     @Override
@@ -359,12 +409,13 @@ public class UserServiceImpl implements UserService {
                 user.getCreatedAt(), user.getPasswordChangedAt(), user.getLastLoginAt());
     }
 
-    /** 정지·정지 해제 대상은 사장님 계정만 허용한다 (A1). */
-    private UserEntity requireOwner(Long targetUserId) {
+    private UserEntity requireRole(Long targetUserId, UserRole role) {
         UserEntity target = userRepository.findById(targetUserId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
-        if (target.getUserRole() != UserRole.OWNER) {
-            throw new BusinessException(ErrorCode.FORBIDDEN);
+        if (target.getUserRole() != role) {
+            // 운영자는 있다는 사실도 알리지 않는다 (L6)
+            throw new BusinessException(target.getUserRole() == UserRole.ADMIN
+                    ? ErrorCode.NOT_FOUND : ErrorCode.FORBIDDEN);
         }
         return target;
     }

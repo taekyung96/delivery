@@ -1,5 +1,9 @@
 package com.delivery.mail;
 
+import com.delivery.adminrole.vo.AdminScope;
+import com.delivery.support.AdminContext;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.mail.service.MailAdminService;
 import com.delivery.mail.vo.MailHistoryListResponseVo;
@@ -50,6 +54,19 @@ class MailAdminIntegrationTest {
     @MockitoBean
     private JavaMailSender mailSender;
 
+    /** 작업 기록이 남는 메서드를 직접 부르므로 로그인한 운영자를 둔다. */
+    @BeforeEach
+    void loginAdmin() {
+        String email = UUID.randomUUID() + "@admin.test";
+        userService.createAdminIfAbsent(email, "AdminPass1!");
+        AdminContext.login(userService.findCredentialByEmail(email).orElseThrow().userId());
+    }
+
+    @AfterEach
+    void clearAdmin() {
+        AdminContext.clear();
+    }
+
     /** V12가 넣은 본문은 저장 검사를 통과하고, 다시 저장해도 그대로다. */
     @Test
     void migratedTemplate_passesValidationUnchanged() {
@@ -90,15 +107,15 @@ class MailAdminIntegrationTest {
                 + "success_yn, failure_reason, sent_at) SELECT template_code, user_id, recipient_email_enc, 'N', "
                 + "'MailSendException', now() - interval '40 days' FROM tb_mail_send_history WHERE user_id = ?", userId);
 
-        MailHistoryListResponseVo all = mailAdminService.listHistories(null, tag, null, 0);
+        MailHistoryListResponseVo all = mailAdminService.listHistories(new AdminScope(0L, 1, true), null, tag, null, 0);
         assertThat(all.counts().all()).isEqualTo(2);
         assertThat(all.counts().success()).isEqualTo(1);
         assertThat(all.counts().fail()).isEqualTo(1);
         assertThat(all.items().get(0).test()).isTrue();
         assertThat(all.items().get(0).maskedEmail()).contains("****").isNotEqualTo(email);
         assertThat(all.items().get(1).test()).isFalse();
-        assertThat(mailAdminService.listHistories("FAIL", tag, 30, 0).items()).isEmpty();
-        assertThat(mailAdminService.listHistories("FAIL", tag, 90, 0).totalCount()).isEqualTo(1);
-        assertThat(mailAdminService.listHistories(null, email, 7, 0).totalCount()).isEqualTo(1);
+        assertThat(mailAdminService.listHistories(new AdminScope(0L, 1, true), "FAIL", tag, 30, 0).items()).isEmpty();
+        assertThat(mailAdminService.listHistories(new AdminScope(0L, 1, true), "FAIL", tag, 90, 0).totalCount()).isEqualTo(1);
+        assertThat(mailAdminService.listHistories(new AdminScope(0L, 1, true), null, email, 7, 0).totalCount()).isEqualTo(1);
     }
 }

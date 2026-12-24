@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.delivery.adminrole.mapper.AdminRoleMapper">
+
+    <!--
+        볼 수 있는 운영자 조건. 운영자 목록·개수·상세, 작업 기록, 로그인 이력, 메일 이력, 공지 작성자가 함께 쓴다.
+        column: 운영자의 admin_role_id 컬럼. 파라미터 scope(AdminScope)가 필요하다.
+    -->
+    <sql id="visibleRole">
+        ${column} IN (SELECT vr.admin_role_id FROM tb_admin_role vr
+                       WHERE #{scope.master} OR vr.admin_role_id = #{scope.roleId} OR vr.role_level &gt; #{scope.level})
+    </sql>
+
+    <!-- 요청마다 새로 읽는다 -->
+    <select id="findAccess" resultType="com.delivery.adminrole.vo.AdminAccessRowVo" flushCache="true" useCache="false">
+        SELECT
+            u.user_id AS user_id,
+            r.admin_role_id AS role_id,
+            r.role_name AS role_name,
+            r.role_level AS role_level,
+            (r.master_yn = 'Y') AS master,
+            m.menu_code AS menu_code
+        FROM tb_user u
+        JOIN tb_admin_role r ON r.admin_role_id = u.admin_role_id
+        LEFT JOIN tb_admin_menu m ON m.use_yn = 'Y'
+            AND (r.master_yn = 'Y'
+                 OR (m.master_only_yn = 'N' AND EXISTS (SELECT 1 FROM tb_admin_role_menu rm
+                                                        WHERE rm.admin_role_id = r.admin_role_id
+                                                          AND rm.menu_code = m.menu_code)))
+        WHERE u.user_id = #{userId}
+          AND u.user_role = 'ADMIN'
+          AND u.user_status = 'ACTIVE'
+          AND u.user_password IS NOT NULL
+    </select>
+
+    <sql id="staffColumns">
+        u.user_id AS user_id,
+        u.user_name AS user_name,
+        u.user_email_enc AS user_email_enc,
+        r.admin_role_id AS role_id,
+        r.role_name AS role_name,
+        r.role_level AS role_level,
+        u.user_status AS user_status,
+        (u.user_password IS NOT NULL) AS has_password,
+        (o.registered_at IS NOT NULL) AS otp_connected,
+        u.last_login_at AS last_login_at
+    </sql>
+
+    <sql id="staffFrom">
+        FROM tb_user u
+        JOIN tb_admin_role r ON r.admin_role_id = u.admin_role_id
+        LEFT JOIN tb_user_otp o ON o.user_id = u.user_id
+    </sql>
+
+    <sql id="staffFilter">
+        u.user_role = 'ADMIN'
+        AND <include refid="visibleRole"><property name="column" value="u.admin_role_id"/></include>
+        <if test="roleId != null">
+            AND u.admin_role_id = #{roleId}
+        </if>
+        <if test="nameLike != null">
+            AND u.user_name ILIKE #{nameLike} ESCAPE '\'
+        </if>
+    </sql>
+
+    <select id="findStaff" resultType="com.delivery.adminrole.vo.AdminStaffRowVo">
+        SELECT <include refid="staffColumns"/>
+        <include refid="staffFrom"/>
+        WHERE <include refid="staffFilter"/>
+        <if test="status == 'ACTIVE'">
+            AND u.user_status = 'ACTIVE' AND u.user_password IS NOT NULL
+        </if>
+        <if test="status == 'PENDING'">
+            AND u.user_status = 'ACTIVE' AND u.user_password IS NULL
+        </if>
+        <if test="status == 'SUSPENDED'">
+            AND u.user_status = 'SUSPENDED'
+        </if>
+        ORDER BY (u.user_id = #{me}) DESC, r.role_level, u.created_at, u.user_id
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countStaff" resultType="com.delivery.user.vo.OwnerStatusCountsVo">
+        SELECT
+            COUNT(*) AS "all",
+            COALESCE(SUM(CASE WHEN u.user_status = 'ACTIVE' AND u.user_password IS NOT NULL THEN 1 ELSE 0 END), 0) AS active,
+            COALESCE(SUM(CASE WHEN u.user_status = 'ACTIVE' AND u.user_password IS NULL THEN 1 ELSE 0 END), 0) AS pending,
+            COALESCE(SUM(CASE WHEN u.user_status = 'SUSPENDED' THEN 1 ELSE 0 END), 0) AS suspended
+        FROM tb_user u
+        WHERE <include refid="staffFilter"/>
+    </select>
+
+    <select id="findStaffById" resultType="com.delivery.adminrole.vo.AdminStaffRowVo">
+        SELECT <include refid="staffColumns"/>
+        <include refid="staffFrom"/>
+        WHERE u.user_role = 'ADMIN' AND u.user_id = #{userId}
+          AND <include refid="visibleRole"><property name="column" value="u.admin_role_id"/></include>
+    </select>
+
+    <select id="countByRole" resultType="long" flushCache="true">
+        SELECT COUNT(*) FROM tb_user WHERE admin_role_id = #{roleId}
+    </select>
+
+</mapper>

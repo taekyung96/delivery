@@ -1,12 +1,20 @@
 package com.delivery.file.service.impl;
 
+import com.delivery.file.attachment.AttachmentInspector;
 import com.delivery.file.entity.AttachFileEntity;
+import com.delivery.file.entity.AttachFileGroupEntity;
 import com.delivery.file.image.ImageProcessor;
+import com.delivery.file.repository.AttachFileGroupRepository;
 import com.delivery.file.repository.AttachFileRepository;
 import com.delivery.file.service.FileService;
 import com.delivery.file.storage.FileStorage;
+import com.delivery.file.vo.AttachFileVo;
+import com.delivery.file.vo.CheckedFileVo;
+import com.delivery.file.vo.DownloadFileVo;
 import com.delivery.file.vo.ProcessedImageVo;
 import com.delivery.file.vo.StoredFileVo;
+import com.delivery.global.exception.BusinessException;
+import com.delivery.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +24,7 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,6 +46,8 @@ public class FileServiceImpl implements FileService {
     private final FileStorage fileStorage;
     private final AttachFileRepository attachFileRepository;
     private final AttachFileWriter attachFileWriter;
+    private final AttachFileGroupRepository attachFileGroupRepository;
+    private final AttachmentInspector attachmentInspector;
     private final Clock clock;
 
     @Override
@@ -54,6 +65,62 @@ public class FileServiceImpl implements FileService {
             fileStorage.delete(dirPath, storedName);
             throw e;
         }
+    }
+
+    @Override
+    public CheckedFileVo checkAttachment(MultipartFile file) {
+        return attachmentInspector.inspect(file);
+    }
+
+    @Override
+    @Transactional
+    public Long createPrivateGroup() {
+        return attachFileGroupRepository.save(AttachFileGroupEntity.createPrivate()).getAttachFileGroupId();
+    }
+
+    @Override
+    public Long addAttachment(Long groupId, String purpose, CheckedFileVo file, int maxCount, Runnable afterSave) {
+        // 디스크 저장은 묶음을 잠그기 전에 끝낸다. 저장할 수 없으면(개수 초과 등) 파일을 지운다
+        String storedName = UUID.randomUUID() + "." + file.extension();
+        String dirPath = purpose + "/" + DIR_DATE_FORMATTER.format(OffsetDateTime.now(clock));
+        fileStorage.store(dirPath, storedName, file.content());
+        try {
+            return attachFileWriter.append(groupId, file, storedName, dirPath, maxCount, afterSave);
+        } catch (RuntimeException e) {
+            fileStorage.delete(dirPath, storedName);
+            throw e;
+        }
+    }
+
+    @Override
+    @Transactional
+    public void removeAttachment(Long groupId, Long attachFileId) {
+        attachFileRepository.findActiveInGroup(groupId, attachFileId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND))
+                .deactivate();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, List<AttachFileVo>> findAttachments(Collection<Long> groupIds) {
+        if (groupIds.isEmpty()) {
+            return Map.of();
+        }
+        return attachFileRepository.findActiveByGroupIdsOrderBySortOrder(groupIds).stream()
+                .collect(Collectors.groupingBy(AttachFileEntity::getAttachFileGroupId, Collectors.mapping(
+                        f -> new AttachFileVo(f.getAttachFileId(), f.getOriginalName(), f.getFileSize()),
+                        Collectors.toList())));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<DownloadFileVo> loadAttachment(Long groupId, Long attachFileId) {
+        if (groupId == null) {
+            return Optional.empty();
+        }
+        return attachFileRepository.findActiveInGroup(groupId, attachFileId)
+                .map(f -> new DownloadFileVo(f.getOriginalName(), f.getContentType(),
+                        fileStorage.read(f.getFilePath(), f.getStoredName())));
     }
 
     @Override

@@ -7,6 +7,11 @@ export type AppMenuIcon =
     | "mail"
     | "shop"
     | "history"
+    | "audit"
+    | "notice"
+    | "settings"
+    | "code"
+    | "shield"
     | "home"
     | "chart"
     | "card";

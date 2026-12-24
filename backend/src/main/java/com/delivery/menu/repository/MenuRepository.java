@@ -33,4 +33,9 @@ public interface MenuRepository extends JpaRepository<MenuEntity, Long> {
     /** 로그인한 사장님 가게에 속한 메뉴만 찾는다 — 남의 메뉴 ID면 빈 값이 되어 MENU_NOT_FOUND로 이어진다 (D6). */
     @Query("select m from MenuEntity m where m.menuId = :menuId and m.storeId = :storeId and m.use = true")
     Optional<MenuEntity> findActiveByMenuIdAndStoreId(@Param("menuId") Long menuId, @Param("storeId") Long storeId);
+
+    /** 옵션 저장·옵션 품절용. {@link #findActiveByMenuIdAndStoreId}와 같고 메뉴 행을 잠근다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from MenuEntity m where m.menuId = :menuId and m.storeId = :storeId and m.use = true")
+    Optional<MenuEntity> lockActiveByMenuIdAndStoreId(@Param("menuId") Long menuId, @Param("storeId") Long storeId);
 }

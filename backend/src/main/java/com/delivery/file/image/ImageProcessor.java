@@ -33,6 +33,9 @@ public class ImageProcessor {
 
     private static final Set<String> ALLOWED_FORMATS = Set.of("jpeg", "png", "webp");
     private static final int MAX_LONG_SIDE = 1280;
+    /** 사진 1장의 크기 한도. */
+    private static final long MAX_BYTES = 5L * 1024 * 1024;
+
     /** 디코딩을 허용하는 최대 화소 수 (약 4000만 화소 — 휴대폰 사진 최대 크기 수준). */
     private static final long MAX_PIXELS = 40_000_000L;
     private static final float JPEG_QUALITY = 0.85f;
@@ -46,6 +49,9 @@ public class ImageProcessor {
     public ProcessedImageVo process(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_FILE_TYPE);
+        }
+        if (file.getSize() > MAX_BYTES) {
+            throw new BusinessException(ErrorCode.FILE_TOO_LARGE, "5MB 이하 사진만 올릴 수 있어요");
         }
         try (ImageInputStream iis = ImageIO.createImageInputStream(file.getInputStream())) {
             if (iis == null) {

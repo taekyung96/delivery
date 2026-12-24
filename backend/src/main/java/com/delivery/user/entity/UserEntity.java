@@ -67,6 +67,10 @@ public class UserEntity extends BaseTimeEntity {
     @Column(name = "credentials_changed_at")
     private OffsetDateTime credentialsChangedAt;
 
+    /** 운영자만 값이 있다. */
+    @Column(name = "admin_role_id")
+    private Long adminRoleId;
+
     private UserEntity(String userEmail, String userEmailHash, String userPassword, String userName, UserRole userRole) {
         this.userEmail = userEmail;
         this.userEmailHash = userEmailHash;
@@ -76,7 +80,7 @@ public class UserEntity extends BaseTimeEntity {
     }
 
     /**
-     * 이메일 로그인 회원(사장님·운영자)을 만든다.
+     * 이메일 로그인 회원(사장님)을 만든다.
      *
      * @param userEmailHash   정규화한 이메일의 HMAC
      * @param encodedPassword BCrypt 해시
@@ -86,7 +90,22 @@ public class UserEntity extends BaseTimeEntity {
         if (userRole == UserRole.CUSTOMER) {
             throw new IllegalArgumentException("손님은 간편 로그인으로만 가입해요");
         }
+        if (userRole == UserRole.ADMIN) {
+            throw new IllegalArgumentException("운영자는 createAdmin으로 만들어요");
+        }
         return new UserEntity(userEmail, userEmailHash, encodedPassword, userName, userRole);
+    }
+
+    /** 운영자를 만든다. 비밀번호 설정 링크로 초대할 때는 encodedPassword가 null이다. */
+    public static UserEntity createAdmin(String userEmail, String userEmailHash, String encodedPassword,
+                                         String userName, Long adminRoleId) {
+        UserEntity admin = new UserEntity(userEmail, userEmailHash, encodedPassword, userName, UserRole.ADMIN);
+        admin.adminRoleId = adminRoleId;
+        return admin;
+    }
+
+    public void changeAdminRole(Long adminRoleId) {
+        this.adminRoleId = adminRoleId;
     }
 
     /**

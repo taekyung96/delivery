@@ -13,6 +13,11 @@ public enum PasswordChangeReason {
 
     private static final int EXPIRY_DAYS = 90;
 
+    /** 비밀번호 만료 일시. 바꾼 일시가 없으면 null. */
+    public static OffsetDateTime expiresAt(OffsetDateTime passwordChangedAt) {
+        return passwordChangedAt == null ? null : passwordChangedAt.plusDays(EXPIRY_DAYS);
+    }
+
     /**
      * @param passwordChangeRequired tb_user.password_change_required_yn
      * @param passwordChangedAt      tb_user.password_changed_at — 없으면 만료로 본다
@@ -24,7 +29,7 @@ public enum PasswordChangeReason {
         if (passwordChangeRequired) {
             return INITIAL;
         }
-        if (passwordChangedAt == null || passwordChangedAt.isBefore(now.minusDays(EXPIRY_DAYS))) {
+        if (passwordChangedAt == null || expiresAt(passwordChangedAt).isBefore(now)) {
             return EXPIRED;
         }
         return null;

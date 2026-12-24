@@ -1,5 +1,6 @@
 package com.delivery.mail.service.impl;
 
+import com.delivery.global.util.HtmlUtils;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -7,9 +8,6 @@ import org.jsoup.nodes.Node;
 import org.jsoup.nodes.TextNode;
 import org.jsoup.safety.Cleaner;
 import org.jsoup.safety.Safelist;
-
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * 에디터가 보낸 메일 본문을 정화하고 메일용 스타일·바깥 틀·텍스트 본문을 만든다 (ADR 0025).
@@ -37,15 +35,10 @@ final class MailHtmlComposer {
     private static final String HEADING_STYLE = "margin: 0 0 16px; font-size: 22px; line-height: 1.4;";
     private static final String LIST_STYLE = "margin: 0 0 12px; padding-left: 24px; font-size: 16px; line-height: 1.6;";
 
-    private static final Pattern ALIGN = Pattern.compile("text-align\\s*:\\s*(left|center)", Pattern.CASE_INSENSITIVE);
-    private static final Pattern WEB_LINK = Pattern.compile("(?i)^https?://.+");
-
-    /** 허용 목록. 목록에 없는 태그는 글자만 남고(script·style은 내용까지 제거), 속성은 지워진다. */
-    private static final Safelist SAFELIST = new Safelist()
-            .addTags("p", "h2", "strong", "em", "u", "ul", "ol", "li", "br", "a")
-            .addAttributes("p", "data-size", "style")
-            .addAttributes("h2", "style")
-            .addAttributes("a", "href", "data-mail-button", "style");
+    /** 공용 허용 목록에 메일 전용 속성(작은 글씨, 버튼 표시, 링크 style)을 더한다. */
+    private static final Safelist SAFELIST = HtmlUtils.editorSafelist()
+            .addAttributes("p", "data-size")
+            .addAttributes("a", "data-mail-button", "style");
 
     private MailHtmlComposer() {
     }
@@ -58,7 +51,7 @@ final class MailHtmlComposer {
         boolean buttonOk = false;
         for (Element link : body.select("a")) {
             String href = link.attr("href").trim();
-            if (!href.equals(SETUP_URL) && !WEB_LINK.matcher(href).matches()) {
+            if (!href.equals(SETUP_URL) && !HtmlUtils.isWebLink(href)) {
                 link.unwrap();
                 continue;
             }
@@ -72,9 +65,8 @@ final class MailHtmlComposer {
             }
         }
         for (Element element : body.select("p, h2, ul, ol")) {
-            Matcher align = ALIGN.matcher(element.attr("style"));
-            String alignStyle = align.find() ? " text-align: " + align.group(1).toLowerCase() + ";" : "";
-            element.attr("style", baseStyle(element) + alignStyle);
+            String align = HtmlUtils.textAlignOf(element);
+            element.attr("style", baseStyle(element) + (align == null ? "" : " " + align));
             if (element.hasAttr("data-size") && !element.attr("data-size").equals("small")) {
                 element.removeAttr("data-size");
             }

@@ -1,5 +1,11 @@
 package com.delivery.mail.service.impl;
 
+import java.util.Objects;
+import java.util.ArrayList;
+import com.delivery.auth.service.PasswordSetupMailer;
+import com.delivery.adminrole.vo.AdminScope;
+import com.delivery.audit.service.AdminAuditService;
+import com.delivery.audit.entity.AuditAction;
 import com.delivery.global.config.ClockConfig;
 import com.delivery.global.config.FrontendProperties;
 import com.delivery.global.crypto.CryptoProperties;
@@ -54,8 +60,8 @@ import java.util.stream.Collectors;
 public class MailAdminServiceImpl implements MailAdminService {
 
     private static final int HISTORY_PAGE_SIZE = 20;
-    /** 동작하지 않는 예시 링크 — 미리보기·테스트 발송에서는 실제 토큰을 만들지 않는다. */
-    private static final String SAMPLE_SETUP_PATH = "/owner/password/setup?token=example-preview";
+    /** 동작하지 않는 예시 토큰 — 미리보기·테스트 발송에서는 실제 토큰을 만들지 않는다. */
+    private static final String SAMPLE_SETUP_TOKEN = "example-preview";
 
     private final MailTemplateRepository mailTemplateRepository;
     private final MailAdminMapper mailAdminMapper;
@@ -64,6 +70,7 @@ public class MailAdminServiceImpl implements MailAdminService {
     private final MailPreviewFactory mailPreviewFactory;
     private final FrontendProperties frontendProperties;
     private final CryptoProperties cryptoProperties;
+    private final AdminAuditService adminAuditService;
     private final Clock clock;
 
     @Override
@@ -90,7 +97,9 @@ public class MailAdminServiceImpl implements MailAdminService {
                 "CAMPAIGN_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase());
         define(template, request.templateName(), request.variables());
         applyContent(template, request.subject(), request.bodyHtml());
-        return toDetail(mailTemplateRepository.saveAndFlush(template));
+        MailTemplateEntity saved = mailTemplateRepository.saveAndFlush(template);
+        adminAuditService.record(AuditAction.TEMPLATE_CREATE, saved.getTemplateName(), null);
+        return toDetail(saved);
     }
 
     @Override
@@ -100,6 +109,10 @@ public class MailAdminServiceImpl implements MailAdminService {
         if (template.getVersion() != request.version().longValue()) {
             throw new BusinessException(ErrorCode.MAIL_TEMPLATE_CHANGED);
         }
+        String oldName = template.getTemplateName();
+        List<MailTemplateVariable> oldVariables = List.copyOf(template.getVariables());
+        String oldSubject = template.getSubject();
+        String oldBody = template.getBodyHtml();
         if (request.templateName() != null || request.variables() != null) {
             requireCampaign(template);
             define(template, request.templateName(), request.variables());
@@ -110,6 +123,22 @@ public class MailAdminServiceImpl implements MailAdminService {
         } catch (ObjectOptimisticLockingFailureException e) {
             throw new BusinessException(ErrorCode.MAIL_TEMPLATE_CHANGED);
         }
+        // 내용은 남기지 않고 바뀐 항목 이름만 기록한다
+        List<String> changed = new ArrayList<>();
+        if (!Objects.equals(oldName, template.getTemplateName())) {
+            changed.add("이름");
+        }
+        if (!oldVariables.equals(List.copyOf(template.getVariables()))) {
+            changed.add("치환문자");
+        }
+        if (!Objects.equals(oldSubject, template.getSubject())) {
+            changed.add("제목");
+        }
+        if (!Objects.equals(oldBody, template.getBodyHtml())) {
+            changed.add("본문");
+        }
+        adminAuditService.record(AuditAction.TEMPLATE_UPDATE, template.getTemplateName(),
+                changed.isEmpty() ? null : String.join(", ", changed));
         return toDetail(template);
     }
 
@@ -119,6 +148,7 @@ public class MailAdminServiceImpl implements MailAdminService {
         MailTemplateEntity template = find(templateCode);
         requireCampaign(template);
         template.hide();
+        adminAuditService.record(AuditAction.TEMPLATE_DELETE, template.getTemplateName(), null);
     }
 
     @Override
@@ -134,7 +164,7 @@ public class MailAdminServiceImpl implements MailAdminService {
     public MailPreviewResponseVo preview(String templateCode, MailPreviewRequestVo request) {
         List<MailVariableResponseVo> variables = draftVariables(templateCode, request);
         MailHtmlComposer.Composed body = MailHtmlComposer.compose(request.bodyHtml());
-        Map<String, String> values = previewValues(variables, request.values());
+        Map<String, String> values = previewValues(templateCode, variables, request.values());
         return mailPreviewFactory.create(request.subject(), body.html(), body.text(), values);
     }
 
@@ -144,7 +174,7 @@ public class MailAdminServiceImpl implements MailAdminService {
         String subject = request.subject().strip();
         MailHtmlComposer.Composed body = MailHtmlComposer.compose(request.bodyHtml());
         MailTemplateRules.validate(subject, body, variables);
-        Map<String, String> values = previewValues(variables, request.values());
+        Map<String, String> values = previewValues(templateCode, variables, request.values());
         String email = userService.findEmail(adminUserId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
         boolean sent = mailService.sendTest(templateCode, adminUserId, email,
@@ -156,7 +186,8 @@ public class MailAdminServiceImpl implements MailAdminService {
 
     @Override
     @Transactional(readOnly = true)
-    public MailHistoryListResponseVo listHistories(String result, String q, Integer days, int page) {
+    public MailHistoryListResponseVo listHistories(AdminScope scope, String result, String q, Integer days,
+            int page) {
         Boolean success = parseResult(result);
         OffsetDateTime since = PeriodUtils.since(days, clock);
         String emailHash = null;
@@ -167,11 +198,11 @@ public class MailAdminServiceImpl implements MailAdminService {
         } else if (!keyword.isEmpty()) {
             nameLike = SqlUtils.containsPattern(keyword);
         }
-        MailHistoryCountsVo counts = mailAdminMapper.countHistories(emailHash, nameLike, since);
+        MailHistoryCountsVo counts = mailAdminMapper.countHistories(scope, emailHash, nameLike, since);
         long totalCount = success == null ? counts.all() : success ? counts.success() : counts.fail();
         int safePage = Math.max(page, 0);
         List<MailHistoryItemResponseVo> items = mailAdminMapper
-                .findHistories(success, emailHash, nameLike, since, (long) safePage * HISTORY_PAGE_SIZE,
+                .findHistories(scope, success, emailHash, nameLike, since, (long) safePage * HISTORY_PAGE_SIZE,
                         HISTORY_PAGE_SIZE)
                 .stream()
                 .map(this::toHistoryItem)
@@ -250,7 +281,8 @@ public class MailAdminServiceImpl implements MailAdminService {
     }
 
     /** 치환문자마다 요청 값이나 예시 값을 쓴다. setupUrl은 항상 서버의 예시 주소다. */
-    private Map<String, String> previewValues(List<MailVariableResponseVo> variables, Map<String, String> requested) {
+    private Map<String, String> previewValues(String templateCode, List<MailVariableResponseVo> variables,
+            Map<String, String> requested) {
         Map<String, String> values = new HashMap<>();
         for (MailVariableResponseVo variable : variables) {
             String value = requested == null ? null : requested.get(variable.key());
@@ -259,7 +291,8 @@ public class MailAdminServiceImpl implements MailAdminService {
             }
             values.put(variable.key(), value == null || value.isBlank() ? variable.sample() : value);
         }
-        values.put("setupUrl", frontendProperties.frontendBaseUrl() + SAMPLE_SETUP_PATH);
+        values.put("setupUrl", frontendProperties.frontendBaseUrl()
+                + PasswordSetupMailer.setupPath(templateCode) + SAMPLE_SETUP_TOKEN);
         return values;
     }
 

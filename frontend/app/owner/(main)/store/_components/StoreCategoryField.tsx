@@ -13,7 +13,7 @@ interface StoreCategoryFieldProps {
     error?: string;
 }
 
-/** 가게 분류 선택 칩. 최대 개수를 고르면 나머지는 잠근다. */
+/** 가게 분류 선택 칩. 최대 개수를 고르면 나머지는 잠근다. 사용 안 함 분류는 고른 상태일 때만 보인다. */
 export function StoreCategoryField({
     codes,
     loading,
@@ -44,8 +44,11 @@ export function StoreCategoryField({
                 </p>
             ) : (
                 <div className="flex flex-wrap gap-2">
-                    {codes.map(({ code, codeName }) => {
+                    {codes.map(({ code, codeName, use }) => {
                         const selected = value.includes(code);
+                        if (!use && !selected) {
+                            return null;
+                        }
                         return (
                             <Chip
                                 key={code}

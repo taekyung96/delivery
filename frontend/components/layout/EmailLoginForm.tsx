@@ -1,17 +1,33 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import {
+    useEffect,
+    useState,
+    useSyncExternalStore,
+    type FormEvent,
+} from "react";
 import { AuthCard } from "@/components/layout/AuthCard";
 import { Button } from "@/components/common/Button";
 import { Logo } from "@/components/common/Logo";
+import {
+    OtpLoginSteps,
+    type OtpLoginStep,
+} from "@/components/layout/OtpLoginSteps";
 import { NoticeBox } from "@/components/common/NoticeBox";
 import { TextField } from "@/components/common/TextField";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
-import { login, logout } from "@/lib/api/auth";
+import { login, logout, setupLoginOtp } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { passwordPathFor } from "@/lib/constants/authRoutes";
 import { formatHourMinute } from "@/lib/utils/formatDateTime";
-import type { UserRole } from "@/types/auth";
+import {
+    formatIdleDuration,
+    readIdleNotice,
+    returnPathOf,
+    type IdleNotice,
+} from "@/lib/utils/idleLogout";
+import { forgetClosedNotices } from "@/lib/utils/noticeHidden";
+import type { AuthUser, UserRole } from "@/types/auth";
 
 interface EmailLoginFormProps {
     /** 로고 옆에 보여줄 역할 이름 (예: "사장님") */
@@ -25,6 +41,9 @@ interface EmailLoginFormProps {
     /** 있으면 "비밀번호를 잊으셨나요?" 링크를 보여주고, 누르면 이 안내 문구를 펼친다 */
     forgotPasswordHelp?: string;
 }
+
+/** 주소와 저장값은 화면이 떠 있는 동안 바뀌지 않아 구독하지 않는다. */
+const subscribeNothing = () => () => {};
 
 /**
  * 사장님·운영자 이메일 로그인 폼. 다른 역할 계정으로 로그인하면 바로 로그아웃하고 안내한다.
@@ -46,6 +65,16 @@ export function EmailLoginForm({
     const [suspended, setSuspended] = useState(false);
     const { run, pending } = useAsyncAction();
     const [showForgotHelp, setShowForgotHelp] = useState(false);
+    const [otpStep, setOtpStep] = useState<OtpLoginStep | null>(null);
+    const [lockedByCode, setLockedByCode] = useState(false);
+    const [otpExpired, setOtpExpired] = useState(false);
+    // 자동 로그아웃(?reason=idle)은 운영자만 있다
+    const idleText = useSyncExternalStore(
+        subscribeNothing,
+        () => (expectedRole === "ADMIN" ? readIdleNotice() : null),
+        () => null,
+    );
+    const idle = idleText ? (JSON.parse(idleText) as IdleNotice) : null;
 
     // 잠금 해제 시각이 지나면 다시 시도해 보지 않아도 자동으로 입력·버튼을 활성화한다.
     // 이미 지난 시각이어도 setTimeout(0)으로 다음 틱에 풀어, 이펙트 본문에서 곧바로 상태를 바꾸지 않는다
@@ -58,40 +87,84 @@ export function EmailLoginForm({
         return () => clearTimeout(timer);
     }, [lockedUntil]);
 
+    /** 로그인이 끝난 뒤의 역할 확인과 화면 이동. */
+    async function finishLogin(user: AuthUser) {
+        // 닫은 공지는 다음 로그인 때 다시 띄운다
+        forgetClosedNotices();
+        if (user.userRole !== expectedRole) {
+            try {
+                await logout();
+            } catch {
+                // 무시: 로그아웃이 실패해도 아래 안내 문구는 그대로 보여 준다
+            }
+            setPassword("");
+            setError(wrongRoleMessage);
+            return;
+        }
+        // cacheComponents가 보존하는 입력값을 지우도록 로그인 경계를 넘을 때는 하드 이동한다
+        const destination = user.passwordChangeReason
+            ? passwordPathFor(successPath)
+            : idle
+              ? returnPathOf(idle, successPath)
+              : successPath;
+        window.location.replace(destination);
+    }
+
+    function showLock(e: ApiError) {
+        const until = e.details?.lockedUntil;
+        setLockedUntil(
+            typeof until === "string" ? new Date(until) : new Date(),
+        );
+        setPassword("");
+    }
+
+    /** 2차 인증 중 잠기거나 시간이 지나면 로그인 처음으로 돌아간다. */
+    function handleOtpFatal(e: ApiError): boolean {
+        if (e.code === "LOGIN_LOCKED") {
+            setLockedByCode(true);
+            showLock(e);
+        } else if (e.code === "OTP_SESSION_EXPIRED") {
+            setOtpExpired(true);
+        } else {
+            return false;
+        }
+        setOtpStep(null);
+        return true;
+    }
+
+    async function submitPassword() {
+        const response = await login({ email, password });
+        if (!response.otpStep) {
+            if (response.user) {
+                await finishLogin(response.user);
+            }
+            return;
+        }
+        setPassword("");
+        // 2차 인증은 운영자만 받는다 — 다른 로그인 화면에서는 코드 단계로 넘어가지 않는다
+        if (expectedRole !== "ADMIN") {
+            setError(wrongRoleMessage);
+            return;
+        }
+        setOtpStep(
+            response.otpStep === "SETUP"
+                ? { kind: "setup", setup: await setupLoginOtp() }
+                : { kind: "code" },
+        );
+    }
+
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setError(null);
         setSuspended(false);
+        setLockedByCode(false);
+        setOtpExpired(false);
         try {
-            const user = await run(() => login({ email, password }));
-            if (!user) {
-                return;
-            }
-            if (user.userRole !== expectedRole) {
-                try {
-                    await logout();
-                } catch {
-                    // 무시: 로그아웃이 실패해도 아래 안내 문구는 그대로 보여 준다
-                }
-                setPassword("");
-                setError(wrongRoleMessage);
-                return;
-            }
-            // cacheComponents가 보존하는 입력값을 지우도록 로그인 경계를 넘을 때는 하드 이동한다
-            const destination = user.passwordChangeReason
-                ? passwordPathFor(successPath)
-                : successPath;
-            window.location.replace(destination);
+            await run(submitPassword);
         } catch (e) {
             if (e instanceof ApiError) {
                 if (e.code === "LOGIN_LOCKED") {
-                    const until = e.details?.lockedUntil;
-                    setLockedUntil(
-                        typeof until === "string"
-                            ? new Date(until)
-                            : new Date(),
-                    );
-                    setPassword("");
+                    showLock(e);
                     return;
                 }
                 if (e.code === "ACCOUNT_SUSPENDED") {
@@ -114,6 +187,17 @@ export function EmailLoginForm({
         }
     }
 
+    if (otpStep) {
+        return (
+            <OtpLoginSteps
+                roleLabel={roleLabel}
+                initialStep={otpStep}
+                onDone={finishLogin}
+                onFatal={handleOtpFatal}
+            />
+        );
+    }
+
     return (
         <AuthCard>
             <form onSubmit={handleSubmit} noValidate className="contents">
@@ -128,6 +212,13 @@ export function EmailLoginForm({
                         {title}
                     </h1>
                 </div>
+                {idle && (
+                    <NoticeBox
+                        variant="info"
+                        title={`${idle.minutes ? `${formatIdleDuration(idle.minutes)} 동안` : "오랫동안"} 사용하지 않아 로그아웃했어요`}
+                        description="다시 로그인하면 보던 화면으로 돌아가요."
+                    />
+                )}
                 <TextField
                     label="이메일"
                     type="email"
@@ -155,7 +246,14 @@ export function EmailLoginForm({
                     <NoticeBox
                         variant="warn"
                         title="로그인이 잠시 잠겼어요"
-                        description={`비밀번호를 5번 잘못 입력해서 30분 동안 로그인할 수 없어요. ${formatHourMinute(lockedUntil.toISOString())} 이후에 다시 시도해 주세요.`}
+                        description={`${lockedByCode ? "비밀번호나 인증 코드를" : "비밀번호를"} 5번 잘못 입력해서 30분 동안 로그인할 수 없어요. ${formatHourMinute(lockedUntil.toISOString())} 이후에 다시 시도해 주세요.`}
+                    />
+                )}
+                {otpExpired && (
+                    <NoticeBox
+                        variant="warn"
+                        title="시간이 지났어요"
+                        description="2차 인증을 마치지 못했어요. 다시 로그인해 주세요."
                     />
                 )}
                 {suspended && (

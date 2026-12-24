@@ -125,3 +125,38 @@ export interface StoreAdminDetail {
     menus: MenuItem[];
     recentOrders: OrderListItem[];
 }
+
+export type AuditType = "ACCOUNT" | "MAIL" | "NOTICE" | "SETTING";
+
+/** 작업 기록 1건. 적을 내용이 없으면 detail은 null이다. */
+export interface AuditItem {
+    auditLogId: number;
+    createdAt: string;
+    adminName: string;
+    action: string;
+    actionLabel: string;
+    targetName: string;
+    detail: string | null;
+    maskedIp: string;
+}
+
+export interface AuditCounts {
+    all: number;
+    account: number;
+    mail: number;
+    notice: number;
+    setting: number;
+}
+
+export type SystemSettingKey =
+    "MAIL_DAILY_LIMIT" | "ADMIN_OTP_ENABLED" | "ADMIN_IDLE_MINUTES";
+
+/** 시스템 설정 1건. 처음 값 그대로면 updatedAt·updatedByName이 null이다. */
+export interface SystemSetting {
+    settingKey: SystemSettingKey;
+    settingName: string;
+    settingDescription: string;
+    settingValue: string;
+    updatedAt: string | null;
+    updatedByName: string | null;
+}
