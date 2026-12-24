@@ -2,8 +2,12 @@ package com.delivery.order.vo;
 
 import java.time.OffsetDateTime;
 
-/** 주문 1건의 결제 조회 결과 (OrderMapper). */
-public record OrderPaymentRowVo(String paymentStatus, String paymentMethod, OffsetDateTime canceledAt) {
+/**
+ * 주문 1건의 결제 조회 결과 (OrderMapper).
+ * @param refundFailureCode 환불에 실패해 다시 시도하는 중이 아니면 null
+ */
+public record OrderPaymentRowVo(String paymentStatus, String paymentMethod, OffsetDateTime canceledAt,
+        String refundFailureCode, OffsetDateTime refundAttemptedAt, OffsetDateTime nextRefundAt) {
 
     /** 결제 상태 이름. */
     public String statusLabel() {

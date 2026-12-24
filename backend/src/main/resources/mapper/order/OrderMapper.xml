@@ -2,6 +2,11 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.delivery.order.mapper.OrderMapper">
 
+    <!-- 환불에 한 번이라도 실패했고 아직 끝나지 않은 결제 -->
+    <sql id="refundFailed">
+        pay.payment_status = 'CANCEL_PENDING' AND pay.cancel_failure_count &gt; 0
+    </sql>
+
     <!-- 목록 1행. 첫 메뉴와 줄 수를 함께 읽어 주문마다 추가 쿼리가 나가지 않게 한다 -->
     <sql id="listSelect">
         SELECT
@@ -17,7 +22,8 @@
             (o.test_order_yn = 'Y') AS test_order,
             COALESCE(o.paid_at, o.created_at) AS ordered_at,
             s.image_attach_file_group_id AS store_image_group_id,
-            pay.payment_status AS payment_status
+            pay.payment_status AS payment_status,
+            COALESCE(<include refid="refundFailed"/>, false) AS refund_failed
         FROM tb_order o
         JOIN tb_store s ON s.store_id = o.store_id
         LEFT JOIN tb_payment pay ON pay.order_id = o.order_id
@@ -30,10 +36,14 @@
         ) i ON true
     </sql>
 
-    <sql id="adminFilter">
+    <sql id="adminKeyword">
         <if test="keywordLike != null">
             AND (o.order_no ILIKE #{keywordLike} ESCAPE '\' OR s.store_name ILIKE #{keywordLike} ESCAPE '\')
         </if>
+    </sql>
+
+    <sql id="adminFilter">
+        <include refid="adminKeyword"/>
         <if test="since != null">
             AND o.created_at &gt;= #{since}
         </if>
@@ -44,6 +54,7 @@
         <where>
             <choose>
                 <when test="status == 'CLOSED'">AND o.order_status IN ('CANCELED', 'FAILED')</when>
+                <when test="status == 'REFUND_FAILED'">AND <include refid="refundFailed"/></when>
                 <when test="status != null">AND o.order_status = #{status}</when>
             </choose>
             <if test="storeId != null">
@@ -67,9 +78,15 @@
     </select>
 
     <select id="findPayment" resultType="com.delivery.order.vo.OrderPaymentRowVo">
-        SELECT payment_status, payment_method, canceled_at
-        FROM tb_payment
-        WHERE order_id = #{orderId}
+        SELECT
+            pay.payment_status AS payment_status,
+            pay.payment_method AS payment_method,
+            pay.canceled_at AS canceled_at,
+            CASE WHEN <include refid="refundFailed"/> THEN pay.cancel_failure_code END AS refund_failure_code,
+            pay.cancel_attempted_at AS refund_attempted_at,
+            <include refid="com.delivery.payment.mapper.PaymentMapper.nextCancelAt"><property name="alias" value="pay"/></include> AS next_refund_at
+        FROM tb_payment pay
+        WHERE pay.order_id = #{orderId}
     </select>
 
     <select id="countOrders" resultType="com.delivery.order.vo.OrderAdminCountsVo">
@@ -78,7 +95,13 @@
             COUNT(*) FILTER (WHERE o.order_status = 'PAID') AS paid,
             COUNT(*) FILTER (WHERE o.order_status = 'COOKING') AS cooking,
             COUNT(*) FILTER (WHERE o.order_status = 'COMPLETED') AS completed,
-            COUNT(*) FILTER (WHERE o.order_status IN ('CANCELED', 'FAILED')) AS closed
+            COUNT(*) FILTER (WHERE o.order_status IN ('CANCELED', 'FAILED')) AS closed,
+            <!-- 기간과 상관없이 센다 -->
+            (SELECT COUNT(*)
+             FROM tb_payment pay
+             JOIN tb_order o ON o.order_id = pay.order_id
+             JOIN tb_store s ON s.store_id = o.store_id
+             WHERE <include refid="refundFailed"/><include refid="adminKeyword"/>) AS refund_failed
         FROM tb_order o
         JOIN tb_store s ON s.store_id = o.store_id
         <where>

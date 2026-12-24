@@ -19,6 +19,13 @@ public sealed interface TossResult {
     record Canceled() implements TossResult {
     }
 
+    /**
+     * 취소를 요청했지만 취소되지 않았다.
+     * @param code 토스 에러 코드. 응답을 받지 못했으면 NO_RESPONSE
+     */
+    record CancelFailed(String code) implements TossResult {
+    }
+
     /** 가상계좌 입금 대기처럼 이 서비스가 받지 않는 결제다. */
     record Unsupported() implements TossResult {
     }

@@ -28,6 +28,7 @@ public class TossClient {
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(30);
     private static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     private static final String CONFIRM = "승인";
+    private static final String CANCEL = "취소";
     /** 4xx지만 승인되지 않았다고 단정할 수 없는 상태 — 시간 초과, 같은 요청 처리 중, 호출 한도. */
     private static final Set<Integer> UNCERTAIN_STATUSES = Set.of(408, 409, 429);
 
@@ -68,14 +69,18 @@ public class TossClient {
     /**
      * 결제를 전액 취소한다. 전액 취소는 두 번 처리되지 않으므로 호출마다 새 멱등 키를 쓴다 —
      * 토스는 같은 키에 처음 응답(실패 포함)을 그대로 돌려줘 재시도가 되지 않는다.
+     * @return Canceled 또는 CancelFailed
      */
     public TossResult cancel(String paymentKey, String reason) {
-        TossResult result = send("취소", restClient.post()
+        TossResult result = send(CANCEL, restClient.post()
                 .uri("/v1/payments/{paymentKey}/cancel", paymentKey)
                 .header(IDEMPOTENCY_KEY, UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("cancelReason", reason)));
-        return result instanceof TossResult.Canceled ? result : find(paymentKey);
+        if (result instanceof TossResult.Canceled || find(paymentKey) instanceof TossResult.Canceled) {
+            return new TossResult.Canceled();
+        }
+        return result instanceof TossResult.CancelFailed ? result : new TossResult.CancelFailed("NO_RESPONSE");
     }
 
     private TossResult send(String action, RestClient.RequestHeadersSpec<?> request) {
@@ -102,7 +107,10 @@ public class TossClient {
         }
         String code = errorCode(body);
         log.warn("토스 {} 실패: status={}, code={}", action, status.value(), code);
-        // 조회나 취소 요청이 거절된 것은 결제가 거절된 것이 아니다
+        if (CANCEL.equals(action)) {
+            return new TossResult.CancelFailed(code);
+        }
+        // 조회 요청이 거절된 것은 결제가 거절된 것이 아니다
         return CONFIRM.equals(action) && status.is4xxClientError() && !UNCERTAIN_STATUSES.contains(status.value())
                 ? new TossResult.Rejected(code)
                 : new TossResult.Unknown();

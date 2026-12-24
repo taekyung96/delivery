@@ -58,6 +58,15 @@ public class PaymentEntity extends BaseTimeEntity {
     @Column(name = "canceled_at")
     private OffsetDateTime canceledAt;
 
+    @Column(name = "cancel_failure_code", length = 100)
+    private String cancelFailureCode;
+
+    @Column(name = "cancel_attempted_at")
+    private OffsetDateTime cancelAttemptedAt;
+
+    @Column(name = "cancel_failure_count", nullable = false)
+    private int cancelFailureCount;
+
     @Version
     @Column(name = "version", nullable = false)
     private long version;
@@ -108,6 +117,14 @@ public class PaymentEntity extends BaseTimeEntity {
         }
         this.paymentStatus = PaymentStatus.CANCELED;
         this.canceledAt = now;
+    }
+
+    /** 토스 취소에 실패했다. 다시 시도해야 하므로 CANCEL_PENDING에 머문다. */
+    public void failCancel(String failureCode, OffsetDateTime now) {
+        requireStatus(PaymentStatus.CANCEL_PENDING);
+        this.cancelFailureCode = failureCode;
+        this.cancelAttemptedAt = now;
+        this.cancelFailureCount++;
     }
 
     private void requireStatus(PaymentStatus required) {

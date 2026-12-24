@@ -95,6 +95,7 @@ public class AdminAuditServiceImpl implements AdminAuditService {
                 byGroup.getOrDefault(AuditAction.Group.ACCOUNT, 0L),
                 byGroup.getOrDefault(AuditAction.Group.MAIL, 0L),
                 byGroup.getOrDefault(AuditAction.Group.NOTICE, 0L),
+                byGroup.getOrDefault(AuditAction.Group.ORDER, 0L),
                 byGroup.getOrDefault(AuditAction.Group.SETTING, 0L));
         long totalCount = group == null ? counts.all() : byGroup.getOrDefault(group, 0L);
         List<AuditAction> actions = group == null ? null

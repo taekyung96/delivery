@@ -43,8 +43,8 @@
 | `/admin/mail/templates/{templateCode}` (수정·미리보기) | `AdminMailTemplateEdit`·`AdminMailPreview`·`AdminMailPreviewPhone.dc.html` · 모바일 `AdminMobileMailTemplateEdit`·`AdminMobileMailPreview` | 미리보기는 PC 창, 모바일 전체 화면. 모바일은 아래에 테스트 발송·저장 |
 | `/admin/mail/histories` (발송 이력) | `AdminMailHistory.dc.html` · 모바일 `AdminMobileMailHistory` | 태블릿은 PC와 같은 표(1280px 미만은 이메일 열 생략), 모바일은 카드 |
 | `/admin/logins` (로그인 이력) | `AdminLogins` · 모바일 `AdminMobileLogins` | 태블릿은 PC와 같은 표(1280px 미만은 이메일 열 생략) |
-| `/admin/orders` (주문 조회) | `AdminOrders` · 모바일 `AdminMobileOrders` | 1280px 미만은 메뉴 열 생략. `?q=`로 검색어를 받으면 전체 기간 |
-| `/admin/orders/{orderId}` (주문 상세) | `AdminOrderDetail` · 모바일 `AdminMobileOrderDetail` | 연락처·주소는 항상 가림 |
+| `/admin/orders` (주문 조회) | `AdminOrders` · 모바일 `AdminMobileOrders` | 1280px 미만은 메뉴 열 생략. `?q=`로 검색어를 받으면 전체 기간. 환불 실패만 보기 `AdminOrdersRefundFailed` · 모바일 `AdminMobileOrdersRefundFailed` (항상 전체 기간) |
+| `/admin/orders/{orderId}` (주문 상세) | `AdminOrderDetail` · 모바일 `AdminMobileOrderDetail` | 연락처·주소는 항상 가림. 환불 실패 `AdminOrderRefundFailed` · 모바일 `AdminMobileOrderRefundFailed` |
 | `/admin/stores` (가게 조회) | `AdminStores` · 모바일 `AdminMobileStores` | 1280px 미만은 등록일 열 생략 |
 | `/admin/stores/{storeId}` (가게 상세) | `AdminStoreDetail` | 태블릿·모바일은 시안 없음. 1024px 미만 한 칸 |
 | `/owner/orders` (지난 주문) | `OwnerOrderHistory` · 모바일 `OwnerMobileOrderHistory` | 768px 이상은 옆 패널(`?orderId=`), 모바일은 `/owner/orders/{id}?from=history` |

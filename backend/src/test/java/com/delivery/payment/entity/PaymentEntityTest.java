@@ -22,7 +22,7 @@ class PaymentEntityTest {
     @ParameterizedTest
     @EnumSource(PaymentStatus.class)
     void orderSideLabel_matchesPaymentStatus(PaymentStatus status) {
-        assertThat(new OrderPaymentRowVo(status.name(), null, null).statusLabel()).isEqualTo(status.getLabel());
+        assertThat(new OrderPaymentRowVo(status.name(), null, null, null, null, null).statusLabel()).isEqualTo(status.getLabel());
     }
 
     private static PaymentEntity paymentIn(PaymentStatus status) {
@@ -69,6 +69,25 @@ class PaymentEntityTest {
     @EnumSource(value = PaymentStatus.class, names = "DONE", mode = EnumSource.Mode.EXCLUDE)
     void refund_blockedUnlessDone(PaymentStatus status) {
         assertThatThrownBy(() -> paymentIn(status).requireRefund()).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void cancelFailure_keepsLastReasonAndCount() {
+        PaymentEntity payment = paymentIn(PaymentStatus.CANCEL_PENDING);
+
+        payment.failCancel("NO_RESPONSE", NOW);
+        payment.failCancel("NOT_AVAILABLE_BANK", NOW.plusMinutes(1));
+
+        assertThat(payment.getPaymentStatus()).isEqualTo(PaymentStatus.CANCEL_PENDING);
+        assertThat(payment.getCancelFailureCode()).isEqualTo("NOT_AVAILABLE_BANK");
+        assertThat(payment.getCancelAttemptedAt()).isEqualTo(NOW.plusMinutes(1));
+        assertThat(payment.getCancelFailureCount()).isEqualTo(2);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = PaymentStatus.class, names = "CANCEL_PENDING", mode = EnumSource.Mode.EXCLUDE)
+    void cancelFailure_blockedUnlessCancelPending(PaymentStatus status) {
+        assertThatThrownBy(() -> paymentIn(status).failCancel("X", NOW)).isInstanceOf(BusinessException.class);
     }
 
     @ParameterizedTest

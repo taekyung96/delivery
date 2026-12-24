@@ -21,6 +21,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -47,7 +49,6 @@ import static com.delivery.support.ConcurrentRequests.awaitBlockedOrderUpdates;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.timeout;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -323,20 +324,142 @@ class CustomerOrderPaymentIntegrationTest {
     @Test
     void failedRefund_isRetriedByScheduler_withSameReason() throws Exception {
         String orderNo = paidOrder();
-        tossCancels(new TossResult.Unknown());
-        cancel(customer, orderNo, "CHANGE_MIND", "").andExpect(status().isOk());
-        verify(tossClient, timeout(10_000)).cancel(eq(paymentKey), anyString());
+        failRefund(orderNo);
         assertStatuses(orderNo, "CANCELED", "CANCEL_PENDING");
         mockMvc.perform(get("/api/orders/{no}", orderNo).cookie(customer))
                 .andExpect(jsonPath("$.data.refundStatus").value("PENDING"));
 
         when(tossClient.find(paymentKey)).thenReturn(approved(orderNo, TOTAL));
         tossCancels(new TossResult.Canceled());
-        agePayment(orderNo, 2);
+        ageRefund(orderNo, 1, 2);
         paymentService.settleUnfinished();
 
         assertStatuses(orderNo, "CANCELED", "CANCELED");
         verify(tossClient, times(2)).cancel(paymentKey, "손님이 주문을 취소했어요");
+    }
+
+    /** 실패 횟수별로 아직 기다려야 하는 시간과 다시 시도하는 시간. */
+    @ParameterizedTest
+    @CsvSource({"1,0,1", "3,0,1", "4,9,10", "6,9,10", "7,59,60", "30,59,60"})
+    void refundRetry_waitsLongerAsFailuresGrow(int failures, int waiting, int due) throws Exception {
+        String orderNo = paidOrder();
+        failRefund(orderNo);
+        when(tossClient.find(paymentKey)).thenReturn(approved(orderNo, TOTAL));
+        agePayment(orderNo, 600);
+
+        ageRefund(orderNo, failures, waiting);
+        paymentService.settleUnfinished();
+        verify(tossClient, times(1)).cancel(eq(paymentKey), anyString());
+
+        ageRefund(orderNo, failures, due);
+        paymentService.settleUnfinished();
+        verify(tossClient, times(2)).cancel(eq(paymentKey), anyString());
+        assertThat(refundFailureCount(orderNo)).isEqualTo(failures + 1);
+    }
+
+    @Test
+    void admin_findsFailedRefund_andRetriesIt() throws Exception {
+        String orderNo = paidOrder();
+        failRefund(orderNo);
+        Long adminId = createAdmin();
+        try {
+            Cookie admin = cookie(adminId, UserRole.ADMIN);
+            long orderId = orderId(orderNo);
+            // 기간을 좁혀도 환불 실패는 전체 기간에서 찾는다
+            jdbcTemplate.update("UPDATE tb_order SET created_at = now() - interval '40 days' WHERE order_no = ?",
+                    orderNo);
+            mockMvc.perform(get("/api/admin/orders?status=REFUND_FAILED&days=1&q={no}", orderNo).cookie(admin))
+                    .andExpect(jsonPath("$.data.counts.all").value(0))
+                    .andExpect(jsonPath("$.data.counts.refundFailed").value(1))
+                    .andExpect(jsonPath("$.data.totalCount").value(1))
+                    .andExpect(jsonPath("$.data.items[0].orderNo").value(orderNo))
+                    .andExpect(jsonPath("$.data.items[0].refundFailed").value(true));
+            mockMvc.perform(get("/api/admin/orders/{id}", orderId).cookie(admin))
+                    .andExpect(jsonPath("$.data.refundFailure.code").value("NOT_AVAILABLE_BANK"))
+                    .andExpect(jsonPath("$.data.refundFailure.reason").value("은행 서비스 시간이 아니라 환불하지 못했어요"))
+                    .andExpect(jsonPath("$.data.refundFailure.attemptedAt").isNotEmpty())
+                    .andExpect(jsonPath("$.data.refundFailure.nextAttemptAt").isNotEmpty());
+
+            retryRefund(admin, orderId).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.refunded").value(false));
+            assertThat(refundFailureCount(orderNo)).isEqualTo(2);
+
+            tossCancels(new TossResult.Canceled());
+            retryRefund(admin, orderId).andExpect(jsonPath("$.data.refunded").value(true));
+            assertStatuses(orderNo, "CANCELED", "CANCELED");
+            verify(tossClient, times(3)).cancel(paymentKey, "손님이 주문을 취소했어요");
+            mockMvc.perform(get("/api/admin/orders?status=REFUND_FAILED&q={no}", orderNo).cookie(admin))
+                    .andExpect(jsonPath("$.data.counts.refundFailed").value(0))
+                    .andExpect(jsonPath("$.data.items").isEmpty());
+            mockMvc.perform(get("/api/admin/orders/{id}", orderId).cookie(admin))
+                    .andExpect(jsonPath("$.data.refundFailure").value(nullValue()));
+
+            // 이미 끝난 환불은 토스를 다시 부르지 않고, 누른 기록도 남기지 않는다
+            retryRefund(admin, orderId).andExpect(jsonPath("$.data.refunded").value(true));
+            verify(tossClient, times(3)).cancel(any(), any());
+            mockMvc.perform(get("/api/admin/audits?type=ORDER&q={no}", orderNo).cookie(admin))
+                    .andExpect(jsonPath("$.data.counts.order").value(2))
+                    .andExpect(jsonPath("$.data.items[0].actionLabel").value("환불 다시 시도"));
+        } finally {
+            deleteAdmin(adminId);
+        }
+    }
+
+    @Test
+    void refundRetry_rejectsOrderThatNeedsNoRefund_andOtherRoles() throws Exception {
+        String orderNo = paidOrder();
+        Long adminId = createAdmin();
+        try {
+            retryRefund(cookie(adminId, UserRole.ADMIN), orderId(orderNo)).andExpect(status().isConflict());
+            retryRefund(cookie(adminId, UserRole.ADMIN), -1).andExpect(status().isNotFound());
+            retryRefund(cookie(ownerId, UserRole.OWNER), orderId(orderNo)).andExpect(status().isForbidden());
+        } finally {
+            deleteAdmin(adminId);
+        }
+
+        assertStatuses(orderNo, "PAID", "DONE");
+        verify(tossClient, never()).cancel(any(), any());
+    }
+
+    /** 손님이 취소했지만 은행 점검으로 환불에 실패한 주문을 만든다. */
+    private void failRefund(String orderNo) throws Exception {
+        tossCancels(new TossResult.CancelFailed("NOT_AVAILABLE_BANK"));
+        cancel(customer, orderNo, "CHANGE_MIND", "").andExpect(status().isOk());
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline && refundFailureCount(orderNo) == 0) {
+            Thread.sleep(50);
+        }
+        assertThat(refundFailureCount(orderNo)).isEqualTo(1);
+    }
+
+    private int refundFailureCount(String orderNo) {
+        return jdbcTemplate.queryForObject("SELECT cancel_failure_count FROM tb_payment WHERE order_id = ?",
+                Integer.class, orderId(orderNo));
+    }
+
+    /** 환불에 실패한 횟수와 마지막 시도 뒤 지난 시간을 흉내 낸다. */
+    private void ageRefund(String orderNo, int failures, int minutes) {
+        jdbcTemplate.update("UPDATE tb_payment SET cancel_failure_count = ?, "
+                + "cancel_attempted_at = now() - make_interval(mins => ?) WHERE order_id = ?", failures, minutes,
+                orderId(orderNo));
+    }
+
+    private ResultActions retryRefund(Cookie access, long orderId) throws Exception {
+        return mockMvc.perform(post("/api/admin/orders/{id}/refund/retry", orderId).with(csrf()).cookie(access));
+    }
+
+    private Long createAdmin() {
+        String email = "refund-" + UUID.randomUUID() + "@test.com";
+        userService.createAdminIfAbsent(email, "AdminPass1!");
+        Long adminId = userService.findCredentialByEmail(email).orElseThrow().userId();
+        jdbcTemplate.update("UPDATE tb_user SET password_change_required_yn = 'N' WHERE user_id = ?", adminId);
+        return adminId;
+    }
+
+    private void deleteAdmin(Long adminId) {
+        jdbcTemplate.update("DELETE FROM tb_admin_audit_log WHERE admin_user_id = ?", adminId);
+        jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", adminId);
+        jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", adminId);
     }
 
     @Test
@@ -515,7 +638,7 @@ class CustomerOrderPaymentIntegrationTest {
         String orderNo = createOrder();
         // 토스가 승인한 금액이 주문 금액과 다르다
         tossConfirms(approved(orderNo, 100));
-        when(tossClient.cancel(eq(paymentKey), anyString())).thenReturn(new TossResult.Unknown());
+        when(tossClient.cancel(eq(paymentKey), anyString())).thenReturn(new TossResult.CancelFailed("NO_RESPONSE"));
 
         confirm(customer, orderNo, TOTAL).andExpect(jsonPath("$.data.status").value("CANCEL_PENDING"));
         assertStatuses(orderNo, "FAILED", "CANCEL_PENDING");
@@ -523,6 +646,7 @@ class CustomerOrderPaymentIntegrationTest {
         when(tossClient.find(paymentKey)).thenReturn(approved(orderNo, 100));
         when(tossClient.cancel(eq(paymentKey), anyString())).thenReturn(new TossResult.Canceled());
         agePayment(orderNo, 2);
+        ageRefund(orderNo, 1, 2);
         paymentService.settleUnfinished();
 
         assertStatuses(orderNo, "FAILED", "CANCELED");

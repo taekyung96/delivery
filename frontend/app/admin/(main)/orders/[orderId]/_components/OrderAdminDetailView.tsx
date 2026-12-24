@@ -1,17 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
+import { Button } from "@/components/common/Button";
 import { DetailState } from "@/components/common/DetailState";
 import { InfoList } from "@/components/common/InfoList";
+import { NoticeBox } from "@/components/common/NoticeBox";
 import { OrderBadges } from "@/components/common/OrderBadges";
 import { SectionCard } from "@/components/common/SectionCard";
+import { useToast } from "@/components/common/Toast";
 import { useMobileTopBar } from "@/components/layout/MobileTopBarContext";
 import { PageBody } from "@/components/layout/PageBody";
 import { OrderItemOptions } from "@/components/common/OrderItemOptions";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useLoad } from "@/hooks/useLoad";
-import { fetchAdminOrder } from "@/lib/api/adminQuery";
+import { fetchAdminOrder, retryRefund } from "@/lib/api/adminQuery";
+import { messageOf } from "@/lib/api/client";
 import { formatFullDateTime } from "@/lib/utils/formatDateTime";
 import { formatPrice } from "@/lib/utils/formatPrice";
 import type { OrderProgress } from "@/types/adminQuery";
@@ -26,7 +31,7 @@ const DOT_CLASS: Record<OrderProgress["type"], string> = {
 
 const LINE_CLASS = "flex justify-between gap-4 text-body-sm";
 
-/** 운영자 주문 상세. "/admin/orders/{orderId}" 경로. 조회만 한다. */
+/** 운영자 주문 상세. "/admin/orders/{orderId}" 경로. 실패한 환불을 다시 시도할 수 있다. */
 export function OrderAdminDetailView({ orderId }: { orderId: number }) {
     const {
         data: order,
@@ -38,6 +43,29 @@ export function OrderAdminDetailView({ orderId }: { orderId: number }) {
         "주문을 불러오지 못했어요",
     );
 
+    const { showToast } = useToast();
+    const { run, pending } = useAsyncAction();
+
+    async function handleRetryRefund() {
+        try {
+            const result = await run(() => retryRefund(orderId));
+            if (!result) return;
+            showToast(
+                result.refunded
+                    ? { variant: "success", message: "환불했어요" }
+                    : { variant: "error", message: "아직 환불하지 못했어요" },
+            );
+        } catch (err) {
+            showToast({
+                variant: "error",
+                message: messageOf(err, "환불을 요청하지 못했어요"),
+            });
+        }
+        reload();
+    }
+
+    const refundFailure = order?.refundFailure;
+    const refundFailed = Boolean(refundFailure);
     const orderNo = order?.orderNo;
     const status = order?.status;
     const statusLabel = order?.statusLabel;
@@ -51,10 +79,11 @@ export function OrderAdminDetailView({ orderId }: { orderId: number }) {
                         status={status}
                         statusLabel={statusLabel}
                         testOrder={testOrder}
+                        refundFailed={refundFailed}
                     />
                 </>
             ) : undefined,
-        [orderNo, status, statusLabel, testOrder],
+        [orderNo, status, statusLabel, testOrder, refundFailed],
     );
     useMobileTopBar({ backHref: "/admin/orders", title });
 
@@ -75,7 +104,7 @@ export function OrderAdminDetailView({ orderId }: { orderId: number }) {
                 />
             ) : (
                 <PageBody>
-                    {/* 모바일은 한 줄로 진행 기록 → 주문 내용 → 주문 정보 → 결제, PC는 두 칸이다 */}
+                    {/* 모바일은 한 줄로 진행 기록 → 주문 내용 → 주문 정보 → 결제, PC는 두 칸이다. 환불에 실패했으면 모바일에서 결제를 맨 위에 둔다 */}
                     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
                         <div className="contents lg:flex lg:flex-col lg:gap-4">
                             <SectionCard title="주문 내용" className="order-2">
@@ -114,7 +143,14 @@ export function OrderAdminDetailView({ orderId }: { orderId: number }) {
                                     </span>
                                 </p>
                             </SectionCard>
-                            <SectionCard title="결제" className="order-4">
+                            <SectionCard
+                                title="결제"
+                                className={
+                                    refundFailure
+                                        ? "order-first lg:order-4"
+                                        : "order-4"
+                                }
+                            >
                                 <InfoList
                                     rows={[
                                         [
@@ -146,8 +182,55 @@ export function OrderAdminDetailView({ orderId }: { orderId: number }) {
                                                   ] as [string, string],
                                               ]
                                             : []),
+                                        ...(refundFailure
+                                            ? ([
+                                                  [
+                                                      "마지막 시도",
+                                                      formatFullDateTime(
+                                                          refundFailure.attemptedAt,
+                                                      ),
+                                                  ],
+                                                  [
+                                                      "다음 시도",
+                                                      formatFullDateTime(
+                                                          refundFailure.nextAttemptAt,
+                                                      ),
+                                                  ],
+                                                  [
+                                                      "실패 이유",
+                                                      <span key="reason">
+                                                          {refundFailure.reason}{" "}
+                                                          <span className="text-caption text-text-tertiary">
+                                                              (
+                                                              {
+                                                                  refundFailure.code
+                                                              }
+                                                              )
+                                                          </span>
+                                                      </span>,
+                                                  ],
+                                              ] as [string, ReactNode][])
+                                            : []),
                                     ]}
                                 />
+                                {refundFailure && (
+                                    <NoticeBox
+                                        variant="warn"
+                                        title="아직 환불되지 않았어요"
+                                        description="자동으로 다시 시도하고 있어요."
+                                        stackAction
+                                        action={
+                                            <Button
+                                                variant="warning"
+                                                size="medium"
+                                                loading={pending}
+                                                onClick={handleRetryRefund}
+                                            >
+                                                환불 다시 시도
+                                            </Button>
+                                        }
+                                    />
+                                )}
                             </SectionCard>
                         </div>
                         <div className="contents lg:flex lg:flex-col lg:gap-4">

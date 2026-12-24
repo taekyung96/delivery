@@ -1,5 +1,7 @@
 package com.delivery.payment.service.impl;
 
+import com.delivery.audit.entity.AuditAction;
+import com.delivery.audit.service.AdminAuditService;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.order.entity.CanceledBy;
@@ -35,6 +37,7 @@ class PaymentRecorder {
 
     private final PaymentRepository paymentRepository;
     private final OrderPaymentService orderPaymentService;
+    private final AdminAuditService adminAuditService;
     private final Clock clock;
 
     /**
@@ -76,6 +79,8 @@ class PaymentRecorder {
         if (payment.getPaymentStatus() == PaymentStatus.CANCEL_PENDING) {
             if (result instanceof TossResult.Canceled) {
                 payment.cancel(OffsetDateTime.now(clock));
+            } else if (result instanceof TossResult.CancelFailed(String code)) {
+                payment.failCancel(code, OffsetDateTime.now(clock));
             }
             return payment;
         }
@@ -105,6 +110,7 @@ class PaymentRecorder {
                 payment.cancel(OffsetDateTime.now(clock));
                 failOrder(order);
             }
+            case TossResult.CancelFailed(String code) -> { }
             case TossResult.Unknown() -> { }
         }
         return payment;
@@ -122,6 +128,23 @@ class PaymentRecorder {
     Optional<PaymentEntity> findCancelPending(Long orderId) {
         return paymentRepository.findByOrderId(orderId)
                 .filter(payment -> payment.getPaymentStatus() == PaymentStatus.CANCEL_PENDING);
+    }
+
+    /**
+     * 운영자가 요청한 환불을 시작한다. 취소해야 하는 결제면 작업 기록을 남긴다.
+     * 환불이 필요 없는 주문이면 예외.
+     */
+    @Transactional
+    PaymentEntity startRefundRetry(Long orderId) {
+        OrderPaymentVo order = orderPaymentService.lockOrder(orderId);
+        PaymentEntity payment = paymentRepository.findByOrderId(orderId)
+                .filter(found -> found.getPaymentStatus() == PaymentStatus.CANCEL_PENDING
+                        || found.getPaymentStatus() == PaymentStatus.CANCELED)
+                .orElseThrow(() -> new BusinessException(ErrorCode.REFUND_NOT_REQUIRED));
+        if (payment.getPaymentStatus() == PaymentStatus.CANCEL_PENDING) {
+            adminAuditService.record(AuditAction.REFUND_RETRY, order.orderNo(), null);
+        }
+        return payment;
     }
 
     /** 주문을 취소한 주체. 결제를 진행하지 못해 취소하는 것이면 null. */

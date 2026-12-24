@@ -2,6 +2,7 @@ package com.delivery.payment.service;
 
 import com.delivery.payment.vo.PaymentConfirmRequestVo;
 import com.delivery.payment.vo.PaymentResultResponseVo;
+import com.delivery.payment.vo.RefundRetryResponseVo;
 
 /**
  * 토스 결제 승인과 뒤처리 (ADR 0039).
@@ -17,7 +18,10 @@ public interface PaymentService {
     /** 취소해야 하는 결제면 토스에 전액 취소를 요청한다. 그 밖의 결제나 결제가 없는 주문은 아무것도 하지 않는다. */
     void refund(Long orderId);
 
-    /** 결과를 모르는 결제를 다시 확인하고, 취소해야 하는 결제를 취소한다. */
+    /** 운영자가 환불을 바로 다시 요청한다. 이미 환불된 주문이면 토스를 부르지 않는다. */
+    RefundRetryResponseVo retryRefund(Long orderId);
+
+    /** 결과를 모르는 결제를 다시 확인하고, 취소할 때가 된 결제를 취소한다. */
     void settleUnfinished();
 
     /** 결제하지 않고 30분이 지난 주문을 결제 실패로 바꾼다. */

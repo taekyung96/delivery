@@ -12,7 +12,7 @@ import type {
     OrderAdminCounts,
     OrderAdminDetail,
     OrderAdminFilter,
-    OrderListItem,
+    OrderAdminListItem,
     PageResult,
     StoreAdminCounts,
     StoreAdminDetail,
@@ -34,12 +34,19 @@ export function fetchAdminOrders(params: {
     q?: string;
     days?: number;
     page: number;
-}): Promise<PageResult<OrderListItem, OrderAdminCounts>> {
+}): Promise<PageResult<OrderAdminListItem, OrderAdminCounts>> {
     return apiFetch(`/api/admin/orders?${queryString(params)}`);
 }
 
 export function fetchAdminOrder(orderId: number): Promise<OrderAdminDetail> {
     return apiFetch(`/api/admin/orders/${orderId}`);
+}
+
+/** 환불을 바로 다시 요청한다. refunded가 false면 아직 환불되지 않았다. */
+export function retryRefund(orderId: number): Promise<{ refunded: boolean }> {
+    return apiFetch(`/api/admin/orders/${orderId}/refund/retry`, {
+        method: "POST",
+    });
 }
 
 export function fetchAdminStores(params: {
