@@ -49,6 +49,21 @@ class PaymentEntityTest {
         assertThatThrownBy(() -> paymentIn(status).requireCancel("카드", NOW)).isInstanceOf(BusinessException.class);
     }
 
+    @Test
+    void done_canBeRefunded() {
+        PaymentEntity payment = paymentIn(PaymentStatus.DONE);
+
+        payment.requireRefund();
+
+        assertThat(payment.getPaymentStatus()).isEqualTo(PaymentStatus.CANCEL_PENDING);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = PaymentStatus.class, names = "DONE", mode = EnumSource.Mode.EXCLUDE)
+    void refund_blockedUnlessDone(PaymentStatus status) {
+        assertThatThrownBy(() -> paymentIn(status).requireRefund()).isInstanceOf(BusinessException.class);
+    }
+
     @ParameterizedTest
     @EnumSource(value = PaymentStatus.class, names = {"DONE", "FAILED", "CANCELED"})
     void cancel_blockedUnlessRequired(PaymentStatus status) {

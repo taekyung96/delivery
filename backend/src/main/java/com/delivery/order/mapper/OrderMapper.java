@@ -3,6 +3,7 @@ package com.delivery.order.mapper;
 import com.delivery.order.vo.OrderAdminCountsVo;
 import com.delivery.order.vo.OrderHistoryCountsVo;
 import com.delivery.order.vo.OrderListRowVo;
+import com.delivery.order.vo.OrderPaymentRowVo;
 import com.delivery.order.vo.OrderSalesVo;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -20,6 +21,9 @@ public interface OrderMapper {
     List<OrderListRowVo> findOrders(@Param("status") String status, @Param("keywordLike") String keywordLike,
             @Param("storeId") Long storeId, @Param("since") OffsetDateTime since, @Param("offset") long offset,
             @Param("limit") int limit);
+
+    /** 주문의 결제. 결제가 없으면 null. */
+    OrderPaymentRowVo findPayment(@Param("orderId") Long orderId);
 
     OrderAdminCountsVo countOrders(@Param("keywordLike") String keywordLike, @Param("since") OffsetDateTime since);
 

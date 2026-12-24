@@ -30,15 +30,23 @@ public record OrderCustomerDetailResponseVo(
         OffsetDateTime createdAt,
         OffsetDateTime paidAt,
         OffsetDateTime acceptedAt,
-        OffsetDateTime finishedAt) {
+        OffsetDateTime finishedAt,
+        RefundStatus refundStatus,
+        OffsetDateTime refundedAt,
+        String paymentMethod) {
 
-    public static OrderCustomerDetailResponseVo of(OrderEntity order, String storeName, String cancelReasonLabel) {
+    /** @param payment 결제가 없는 주문이면 null */
+    public static OrderCustomerDetailResponseVo of(OrderEntity order, String storeName, String cancelReasonLabel,
+            OrderPaymentRowVo payment) {
+        RefundStatus refundStatus = payment == null ? null : RefundStatus.of(payment.paymentStatus());
         return new OrderCustomerDetailResponseVo(order.getOrderNo(), order.getStoreId(), storeName,
                 order.getOrderStatus(), order.getStatusLabel(), order.getCanceledBy(), cancelReasonLabel,
                 order.getItems().stream().map(OrderItemResponseVo::from).toList(), order.getMenuAmount(),
                 order.getDeliveryFee(), order.getTotalAmount(), MaskingUtils.maskAddress(order.getDeliveryAddress()),
                 MaskingUtils.maskPhone(order.getReceiverPhone()), order.getRequestMemo(),
                 order.getExpectedCookMinutes(), order.getCreatedAt(), order.getPaidAt(), order.getAcceptedAt(),
-                order.getFinishedAt());
+                order.getFinishedAt(), refundStatus,
+                refundStatus == RefundStatus.DONE ? payment.canceledAt() : null,
+                payment == null ? null : payment.paymentMethod());
     }
 }

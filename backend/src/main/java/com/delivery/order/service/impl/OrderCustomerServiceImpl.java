@@ -1,26 +1,37 @@
 package com.delivery.order.service.impl;
 
+import com.delivery.code.service.CodeService;
+import com.delivery.file.service.FileService;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
+import com.delivery.global.util.FileUrls;
 import com.delivery.order.entity.OrderEntity;
+import com.delivery.order.event.OrderEventPublisher;
 import com.delivery.order.mapper.OrderMapper;
 import com.delivery.order.repository.OrderRepository;
 import com.delivery.order.service.OrderCustomerService;
 import com.delivery.order.vo.OrderCreateRequestVo;
 import com.delivery.order.vo.OrderCreateResponseVo;
 import com.delivery.order.vo.OrderCustomerDetailResponseVo;
+import com.delivery.order.vo.OrderCustomerListItemResponseVo;
 import com.delivery.order.vo.OrderItemResponseVo;
 import com.delivery.order.vo.OrderListItemResponseVo;
+import com.delivery.order.vo.OrderListRowVo;
 import com.delivery.order.vo.OrderMenuSummary;
 import com.delivery.order.vo.OrderQuoteRequestVo;
 import com.delivery.order.vo.OrderQuoteResponseVo;
+import com.delivery.order.vo.RefundStatus;
 import com.delivery.store.service.StoreService;
 import com.delivery.store.vo.StoreDetailResponseVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * 손님 주문 구현.
@@ -30,6 +41,8 @@ import java.util.List;
 public class OrderCustomerServiceImpl implements OrderCustomerService {
 
     private static final int MY_ORDER_LIMIT = 50;
+    /** 직접 적은 내용을 함께 받는 취소 사유 코드. */
+    private static final String ETC_REASON = "ETC";
 
     private final OrderRepository orderRepository;
     private final OrderMapper orderMapper;
@@ -37,6 +50,10 @@ public class OrderCustomerServiceImpl implements OrderCustomerService {
     private final OrderNoGenerator orderNoGenerator;
     private final StoreService storeService;
     private final CancelReasonLabels cancelReasonLabels;
+    private final CodeService codeService;
+    private final FileService fileService;
+    private final OrderEventPublisher eventPublisher;
+    private final Clock clock;
 
     @Override
     @Transactional(readOnly = true)
@@ -82,9 +99,19 @@ public class OrderCustomerServiceImpl implements OrderCustomerService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<OrderListItemResponseVo> findMyOrders(Long userId) {
-        return orderMapper.findCustomerOrders(userId, MY_ORDER_LIMIT).stream()
-                .map(OrderListItemResponseVo::from)
+    public List<OrderCustomerListItemResponseVo> findMyOrders(Long userId) {
+        List<OrderListRowVo> rows = orderMapper.findCustomerOrders(userId, MY_ORDER_LIMIT);
+        Map<Long, Long> imageFileIds = fileService.findActiveFileIds(rows.stream()
+                .map(OrderListRowVo::storeImageGroupId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList());
+        return rows.stream()
+                .map(row -> new OrderCustomerListItemResponseVo(OrderListItemResponseVo.from(row),
+                        RefundStatus.of(row.paymentStatus()),
+                        FileUrls.of(row.storeImageGroupId() == null
+                                ? null
+                                : imageFileIds.get(row.storeImageGroupId()))))
                 .toList();
     }
 
@@ -94,7 +121,20 @@ public class OrderCustomerServiceImpl implements OrderCustomerService {
         OrderEntity order = orderRepository.findByOrderNoAndUserId(orderNo, userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
         return OrderCustomerDetailResponseVo.of(order, storeService.findStoreName(order.getStoreId()),
-                cancelReasonLabels.find(order));
+                cancelReasonLabels.find(order), orderMapper.findPayment(order.getOrderId()));
+    }
+
+    @Override
+    @Transactional
+    public void cancel(Long userId, String orderNo, String reasonCode, String memo) {
+        OrderEntity order = orderRepository.findByOrderNoAndUserId(orderNo, userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+        if (!codeService.isActiveCode(CancelReasonLabels.CANCEL_REASON_GROUP, reasonCode)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "취소 사유를 다시 선택해 주세요");
+        }
+        order.cancelByCustomer(reasonCode, ETC_REASON.equals(reasonCode) ? blankToNull(memo) : null,
+                OffsetDateTime.now(clock));
+        eventPublisher.publishCanceled(order.getStoreId(), order.getOrderId());
     }
 
     private static long menuAmount(List<OrderPricer.Line> lines) {

@@ -72,6 +72,10 @@ public class OrderEntity extends BaseTimeEntity {
     @Column(name = "canceled_at")
     private OffsetDateTime canceledAt;
 
+    /** 로그에 남기지 않는다. */
+    @Column(name = "cancel_reason_memo", length = 100)
+    private String cancelReasonMemo;
+
     @Convert(converter = EncryptConverter.class)
     @Column(name = "receiver_phone_enc", nullable = false)
     private String receiverPhone;
@@ -184,9 +188,23 @@ public class OrderEntity extends BaseTimeEntity {
 
     /** 가게가 주문을 거절한다. PAID에서만 가능하다. */
     public void reject(String reasonCode, OffsetDateTime now) {
+        cancel(CanceledBy.OWNER, reasonCode, now);
+    }
+
+    /**
+     * 손님이 주문을 취소한다. 가게가 수락하기 전(PAID)에만 가능하다.
+     *
+     * @param memo 직접 적은 사유. 없으면 null
+     */
+    public void cancelByCustomer(String reasonCode, String memo, OffsetDateTime now) {
+        cancel(CanceledBy.CUSTOMER, reasonCode, now);
+        this.cancelReasonMemo = memo;
+    }
+
+    private void cancel(CanceledBy by, String reasonCode, OffsetDateTime now) {
         requireStatus(OrderStatus.PAID);
         this.orderStatus = OrderStatus.CANCELED;
-        this.canceledBy = CanceledBy.OWNER;
+        this.canceledBy = by;
         this.cancelReasonCode = reasonCode;
         this.canceledAt = now;
     }

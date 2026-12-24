@@ -4,10 +4,11 @@ import com.delivery.auth.jwt.AuthUser;
 import com.delivery.global.idempotency.Idempotent;
 import com.delivery.global.response.ApiResponse;
 import com.delivery.order.service.OrderCustomerService;
+import com.delivery.order.vo.OrderCancelRequestVo;
 import com.delivery.order.vo.OrderCreateRequestVo;
 import com.delivery.order.vo.OrderCreateResponseVo;
 import com.delivery.order.vo.OrderCustomerDetailResponseVo;
-import com.delivery.order.vo.OrderListItemResponseVo;
+import com.delivery.order.vo.OrderCustomerListItemResponseVo;
 import com.delivery.order.vo.OrderQuoteRequestVo;
 import com.delivery.order.vo.OrderQuoteResponseVo;
 import jakarta.validation.Valid;
@@ -45,7 +46,7 @@ public class OrderApiController {
     }
 
     @GetMapping
-    public ApiResponse<List<OrderListItemResponseVo>> getMyOrders(@AuthenticationPrincipal AuthUser customer) {
+    public ApiResponse<List<OrderCustomerListItemResponseVo>> getMyOrders(@AuthenticationPrincipal AuthUser customer) {
         return ApiResponse.success(orderCustomerService.findMyOrders(customer.userId()));
     }
 
@@ -53,5 +54,13 @@ public class OrderApiController {
     public ApiResponse<OrderCustomerDetailResponseVo> getMyOrder(@AuthenticationPrincipal AuthUser customer,
             @PathVariable String orderNo) {
         return ApiResponse.success(orderCustomerService.findMyOrder(customer.userId(), orderNo));
+    }
+
+    @Idempotent
+    @PostMapping("/{orderNo}/cancel")
+    public ApiResponse<Void> cancel(@AuthenticationPrincipal AuthUser customer, @PathVariable String orderNo,
+            @Valid @RequestBody OrderCancelRequestVo request) {
+        orderCustomerService.cancel(customer.userId(), orderNo, request.reasonCode(), request.memo());
+        return ApiResponse.success(null);
     }
 }

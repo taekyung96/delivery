@@ -95,6 +95,12 @@ public class PaymentEntity extends BaseTimeEntity {
         this.approvedAt = approvedAt;
     }
 
+    /** 승인된 결제의 주문이 취소돼 돌려줘야 한다. DONE에서만 가능하다. */
+    public void requireRefund() {
+        requireStatus(PaymentStatus.DONE);
+        this.paymentStatus = PaymentStatus.CANCEL_PENDING;
+    }
+
     /** 토스 취소가 끝났다. CONFIRMING·CANCEL_PENDING에서만 가능하다. */
     public void cancel(OffsetDateTime now) {
         if (paymentStatus != PaymentStatus.CONFIRMING) {

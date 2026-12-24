@@ -111,6 +111,18 @@ class OrderEntityTest {
     }
 
     @Test
+    void cancelByCustomer_fromPaid_cancelsByCustomer() {
+        OrderEntity order = paidOrder();
+
+        order.cancelByCustomer("ETC", "잘못 눌렀어요", NOW);
+
+        assertThat(order.getOrderStatus()).isEqualTo(OrderStatus.CANCELED);
+        assertThat(order.getCanceledBy()).isEqualTo(CanceledBy.CUSTOMER);
+        assertThat(order.getCancelReasonMemo()).isEqualTo("잘못 눌렀어요");
+        assertThat(order.getCanceledAt()).isEqualTo(NOW);
+    }
+
+    @Test
     void complete_fromCooking_completes() {
         OrderEntity order = orderIn(OrderStatus.COOKING);
 
@@ -128,6 +140,7 @@ class OrderEntityTest {
 
         assertBlocked(() -> order.accept(30, NOW));
         assertBlocked(() -> order.reject("TOO_BUSY", NOW));
+        assertBlocked(() -> order.cancelByCustomer("CHANGE_MIND", null, NOW));
         assertThat(order.getOrderStatus()).isEqualTo(status);
     }
 

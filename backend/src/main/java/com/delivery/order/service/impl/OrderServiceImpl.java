@@ -131,7 +131,7 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "거절 사유를 다시 선택해 주세요");
         }
         order.reject(reasonCode, now());
-        publish(order, OrderEventType.ORDER_CANCELED);
+        eventPublisher.publishCanceled(order.getStoreId(), order.getOrderId());
         return toDetail(order);
     }
 
