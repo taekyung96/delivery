@@ -1,5 +1,6 @@
 package com.delivery.retention.service.impl;
 
+import com.delivery.audit.service.OwnerDownloadLogService;
 import com.delivery.auth.service.AuthService;
 import com.delivery.auth.service.LoginHistoryService;
 import com.delivery.order.service.OrderCustomerService;
@@ -21,11 +22,13 @@ import java.util.List;
 @RequiredArgsConstructor
 public class RetentionServiceImpl implements RetentionService {
 
-    private static final int LOGIN_HISTORY_YEARS = 1;
+    /** 접속 IP가 든 이력의 보관 기간 */
+    private static final int ACCESS_RECORD_YEARS = 1;
     private static final int ORDER_YEARS = 5;
 
     private final AuthService authService;
     private final LoginHistoryService loginHistoryService;
+    private final OwnerDownloadLogService ownerDownloadLogService;
     private final OrderCustomerService orderCustomerService;
     private final PaymentService paymentService;
     private final ReviewService reviewService;
@@ -39,7 +42,9 @@ public class RetentionServiceImpl implements RetentionService {
     @Override
     @Transactional
     public void deleteOldLoginRecords() {
-        loginHistoryService.deleteBefore(OffsetDateTime.now(clock).minusYears(LOGIN_HISTORY_YEARS));
+        OffsetDateTime before = OffsetDateTime.now(clock).minusYears(ACCESS_RECORD_YEARS);
+        loginHistoryService.deleteBefore(before);
+        ownerDownloadLogService.deleteBefore(before);
         authService.deleteExpiredTokens();
     }
 

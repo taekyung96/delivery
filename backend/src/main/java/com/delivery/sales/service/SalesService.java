@@ -17,4 +17,10 @@ public interface SalesService {
     SalesReportResponseVo findReport(Long ownerUserId, LocalDate from, LocalDate to);
 
     SalesSettlementResponseVo findSettlements(Long ownerUserId);
+
+    /** findReport와 같은 조건의 날짜별(하루면 시간대별) 매출 엑셀. 받은 기록을 남긴다. */
+    byte[] downloadReport(Long ownerUserId, LocalDate from, LocalDate to);
+
+    /** 화면에 보이는 정산 내역 엑셀. 받은 기록을 남긴다. */
+    byte[] downloadSettlements(Long ownerUserId);
 }

@@ -3,6 +3,7 @@ package com.delivery.order.controller;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.global.idempotency.Idempotent;
 import com.delivery.global.response.ApiResponse;
+import com.delivery.global.response.FileDownload;
 import com.delivery.order.event.OrderStreamRegistry;
 import com.delivery.order.service.OrderService;
 import com.delivery.order.vo.OrderAcceptRequestVo;
@@ -53,6 +54,17 @@ public class OrderOwnerApiController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "0") int page) {
         return ApiResponse.success(orderService.findHistory(owner.userId(), status, q, from, to, page));
+    }
+
+    /** 지난 주문 엑셀. 조건은 /history와 같고 모든 쪽을 담는다. */
+    @GetMapping("/history/file")
+    public ResponseEntity<byte[]> downloadHistory(@AuthenticationPrincipal AuthUser owner,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return FileDownload.excel("지난주문.xlsx",
+                orderService.downloadHistory(owner.userId(), status, q, from, to));
     }
 
     /** 내 가게의 주문 알림 스트림(SSE). 이벤트를 받은 화면은 보드를 다시 조회한다. */

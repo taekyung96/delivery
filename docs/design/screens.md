@@ -32,6 +32,7 @@
 | 공통 상태 — 화면 불러오는 중 | `AdminLoading`·`AdminMobileLoading.dc.html` (메모 `aState`) | 공용 `PageLoading`: 본문 가운데 40px 파란 스피너 + 문구. 사장님·운영자 공용 |
 | 공통 상태 — 날짜·시간 선택 | `CommonDatePickerPc`·`CommonDatePickerEndPc`·`CommonDatePickerTablet`·`CommonDatePickerMobile`(공지 시작·끝), `CommonDateRangePc`·`CommonDateRangeTablet`·`CommonDateRangeMobile`(매출 기간) (`mock-date/`, 메모 `sDateRule`) | 공용 `DateTimeField`·`Calendar` (ADR 0038). 768px 이상은 칸 아래, 미만은 바텀시트. "확인"을 눌러야 바뀐다. 1024~1279px 공지 화면은 시작·끝을 위아래로 놓는다(시안 없음) |
 | 공통 상태 — 목록 기간 | `OwnerOrderHistoryDate`·`OwnerOrderHistoryPeriod` · 모바일 `OwnerMobileOrderHistoryDate`·`OwnerMobileOrderHistoryPeriod` | 공용 `PeriodField`·`PeriodDialog`. 지난 주문, 운영자 주문·로그인 이력·작업 기록·메일 발송 이력이 함께 쓴다. 빠른 버튼은 오늘·이번 달·지난달·전체, 직접 고르면 최대 1년. 768px 이상은 이름이 붙은 날짜 칸·찾기 칸·초기화 한 줄 아래에 상태 칩을 둔다(`AdminOrdersCompact`). 매출 현황은 칩과 31일 한도를 그대로 쓴다 |
+| 공통 상태 — 엑셀 다운로드 | `OwnerSalesExcel`·`OwnerSettlementExcel`·`OwnerOrderHistoryExcel`·`AdminOrdersExcel` · 모바일 `OwnerMobileOrderHistoryExcel` | 공용 `ExcelPageHeader`. 매출 현황·정산 내역·지난 주문·운영자 주문 조회 머리 줄 오른쪽, 모바일은 위쪽 바 아이콘. 받을 내용이 없으면 잠근다. 버튼 크기는 `AdminOrdersCompact`를 따른다 |
 | `/admin/login`, `/admin/password` | 사장님 로그인 보안 시안(`OwnerLogin`·`OwnerPasswordChange` 등) | 운영자도 같은 카드 배치 |
 | 운영자 공용 레이아웃 (`(main)`) | PC `AdminOwners.dc.html`의 `<nav>` · 태블릿 `AdminTabletOwners` · 모바일 `AdminMobileDrawer.dc.html`(서랍) | 사장님과 같은 공용 레이아웃(`AppSidebarContent`·`AppMobileDrawer`·`AppMobileTopBar`). 메뉴는 `lib/constants/adminMenu.ts` — 사장님 관리·가게 조회·주문 조회·메일 관리·공지·이벤트·로그인 이력·작업 기록·공통 코드·시스템 설정 |
 | `/admin/owners` (사장님 관리) | `AdminOwners`·`AdminOwnerRegister`·`AdminOwnerRegistered`·`AdminOwnerMailFailed.dc.html` · 태블릿 `AdminTabletOwners` · 모바일 `AdminMobileOwners`·`AdminMobileOwnerRegister` | `/admin`은 여기로 이동. 1280px 미만은 등록일 열 생략, 모바일은 카드. 날짜는 연도까지(`yyyy-MM-dd HH:mm`) 보여 준다. 등록은 `Dialog`(모바일 바텀시트) |
@@ -72,7 +73,7 @@
 | `/my` 내 정보 · 닉네임 변경 | `MyPageLegal`·`MyPage`·`MyNickname.dc.html` | 시안의 결제 카드 줄은 기능을 만들 때 넣는다. PC는 머리글 메뉴에서 들어온다 |
 | `/my/withdraw` 회원 탈퇴 | `Withdraw`·`WithdrawReady`·`WithdrawBlocked`·`WithdrawDone.dc.html` | 진행 중인 주문이나 환불이 있으면 `WithdrawBlocked` |
 | `/terms` 이용약관 · `/privacy` 개인정보 처리방침 | `Terms`·`Privacy.dc.html` · PC `TermsWeb.dc.html` | 로그인 없이 본다. 운영자 이름·이메일·시행일은 `lib/constants/service.ts` |
-| 손님 푸터 | PC `FooterStreet.dc.html` · 모바일 `FooterMobile.dc.html` | 1024px 미만은 가게 목록 맨 아래에만 둔다. `FooterColumns`·`FooterBlue`는 쓰지 않는다 |
+| 손님 푸터 | PC `FooterStreet.dc.html` · 모바일 `FooterMobile.dc.html` | 1024px 미만은 가게 목록 맨 아래에만 둔다. `FooterColumns`·`FooterBlue`는 쓰지 않는다. 시안 아래쪽의 테스트 서비스 안내 문구는 뺀다(2026-12-25 사용자 결정) |
 | `/my/addresses` 배송지 관리 · `/new` 추가 · `/{userAddressId}` 수정 | `MyAddresses`·`MyAddressEdit`·`MyAddressSearch.dc.html` | 주소 검색은 카카오가 그리는 화면을 `Dialog`에 넣는다. 빈 목록·삭제 확인은 공용 `EmptyState`·`ConfirmDialog` |
 | `/my/reviews` 쓴 리뷰 · `/writable` 쓸 수 있는 리뷰 · `/new/{orderNo}` 쓰기 · `/{reviewId}` 수정 | `MyReviews`·`ReviewWrite.dc.html` | 수정은 쓰기와 같은 화면이다. `/orders`의 쓸 수 있는 주문에도 "리뷰 쓰기"를 둔다 |
 | `/stores/{storeId}/reviews` 가게 리뷰 | `StoreReviews.dc.html` | 가게 상세의 별점을 누르면 온다. 리뷰가 없는 가게는 별점을 숨긴다 |

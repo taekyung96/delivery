@@ -55,7 +55,7 @@ class SchemaMigrationTest {
                 "tb_system_setting", "tb_admin_audit_log", "tb_notice", "tb_notice_read",
                 "tb_user_otp", "tb_user_otp_recovery_code",
                 "tb_admin_menu_group", "tb_admin_menu", "tb_admin_role", "tb_admin_role_menu",
-                "tb_admin_allowed_ip");
+                "tb_admin_allowed_ip", "tb_owner_download_log");
         // 라이브러리 소유 flyway_schema_history를 뺀 앱 테이블은 전부 tb_ 접두어를 쓴다 (N1)
         assertThat(tables).allMatch(name -> name.startsWith("tb_"));
     }

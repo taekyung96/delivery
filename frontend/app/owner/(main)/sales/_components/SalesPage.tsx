@@ -18,9 +18,9 @@ import {
     TH_CLASS,
 } from "@/components/common/tableClass";
 import { PageBody } from "@/components/layout/PageBody";
-import { PageHeader } from "@/components/layout/PageHeader";
+import { ExcelPageHeader } from "@/components/layout/ExcelPageHeader";
 import { useLoad } from "@/hooks/useLoad";
-import { fetchSalesReport } from "@/lib/api/sales";
+import { fetchSalesReport, salesFilePath } from "@/lib/api/sales";
 import {
     addDays,
     dayCount,
@@ -99,7 +99,15 @@ export function SalesPage() {
 
     return (
         <>
-            <PageHeader title="매출 현황" />
+            <ExcelPageHeader
+                title="매출 현황"
+                filePath={
+                    report && report.summary.count > 0
+                        ? salesFilePath(report.from, report.to)
+                        : null
+                }
+                fileName="매출 현황.xlsx"
+            />
             <PageBody>
                 <div className="flex flex-col gap-3 md:gap-4">
                     <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">

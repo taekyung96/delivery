@@ -17,11 +17,11 @@ import {
     TH_CLASS,
 } from "@/components/common/tableClass";
 import { PageBody } from "@/components/layout/PageBody";
-import { PageHeader } from "@/components/layout/PageHeader";
+import { ExcelPageHeader } from "@/components/layout/ExcelPageHeader";
 import { useLoad } from "@/hooks/useLoad";
 import { useNow } from "@/hooks/useNow";
 import { useOrderDetail } from "@/hooks/useOrderDetail";
-import { fetchOrderHistory } from "@/lib/api/order";
+import { fetchOrderHistory, orderHistoryFilePath } from "@/lib/api/order";
 import { formatFullDateTime } from "@/lib/utils/formatDateTime";
 import { formatPrice } from "@/lib/utils/formatPrice";
 import { recentPeriod } from "@/lib/utils/seoulTime";
@@ -54,15 +54,10 @@ export function OrderHistoryPage() {
     );
     const [q, setQ] = useState("");
     const [page, setPage] = useState(0);
+    const conditions = { status: status ?? undefined, ...period, q };
     const { data, loading, error } = useLoad(
         JSON.stringify([status, period, q, page]),
-        () =>
-            fetchOrderHistory({
-                status: status ?? undefined,
-                ...period,
-                q,
-                page,
-            }),
+        () => fetchOrderHistory({ ...conditions, page }),
         "지난 주문을 불러오지 못했어요",
     );
     const items = data?.items ?? [];
@@ -86,7 +81,15 @@ export function OrderHistoryPage() {
 
     return (
         <>
-            <PageHeader title="지난 주문" />
+            <ExcelPageHeader
+                title="지난 주문"
+                filePath={
+                    loading || error || items.length === 0
+                        ? null
+                        : orderHistoryFilePath(conditions)
+                }
+                fileName="지난 주문.xlsx"
+            />
             <PageBody>
                 <div className="flex flex-col gap-4">
                     <ListToolbar

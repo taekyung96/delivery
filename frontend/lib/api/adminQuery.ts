@@ -40,6 +40,14 @@ export function fetchAdminOrders(params: {
     return apiFetch(`/api/admin/orders?${queryString(params)}`);
 }
 
+/** fetchAdminOrders와 같은 조건의 엑셀 경로. 모든 쪽을 담는다. */
+export const adminOrdersFilePath = (params: {
+    status?: OrderAdminFilter;
+    q?: string;
+    from?: string;
+    to?: string;
+}) => `/api/admin/orders/file?${queryString(params)}`;
+
 export function fetchAdminOrder(orderId: number): Promise<OrderAdminDetail> {
     return apiFetch(`/api/admin/orders/${orderId}`);
 }

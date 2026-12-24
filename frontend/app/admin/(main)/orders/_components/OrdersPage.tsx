@@ -18,9 +18,9 @@ import {
     TH_CLASS,
 } from "@/components/common/tableClass";
 import { PageBody } from "@/components/layout/PageBody";
-import { PageHeader } from "@/components/layout/PageHeader";
+import { ExcelPageHeader } from "@/components/layout/ExcelPageHeader";
 import { useLoad } from "@/hooks/useLoad";
-import { fetchAdminOrders } from "@/lib/api/adminQuery";
+import { fetchAdminOrders, adminOrdersFilePath } from "@/lib/api/adminQuery";
 import { formatFullDateTime } from "@/lib/utils/formatDateTime";
 import { formatPrice } from "@/lib/utils/formatPrice";
 import { recentPeriod } from "@/lib/utils/seoulTime";
@@ -54,22 +54,25 @@ function OrdersPage({ initialQ }: { initialQ: string }) {
     const refundFailedOnly = status === "REFUND_FAILED";
     const [q, setQ] = useState(initialQ);
     const [page, setPage] = useState(0);
+    const conditions = { status: status ?? undefined, ...period, q };
     const { data, loading, error } = useLoad(
         JSON.stringify([status, period, q, page]),
-        () =>
-            fetchAdminOrders({
-                status: status ?? undefined,
-                ...period,
-                q,
-                page,
-            }),
+        () => fetchAdminOrders({ ...conditions, page }),
         "주문을 불러오지 못했어요",
     );
     const items = data?.items ?? [];
 
     return (
         <>
-            <PageHeader title={menuName} />
+            <ExcelPageHeader
+                title={menuName}
+                filePath={
+                    loading || error || items.length === 0
+                        ? null
+                        : adminOrdersFilePath(conditions)
+                }
+                fileName="주문 조회.xlsx"
+            />
             <PageBody>
                 <div className="flex flex-col gap-4">
                     <ListToolbar

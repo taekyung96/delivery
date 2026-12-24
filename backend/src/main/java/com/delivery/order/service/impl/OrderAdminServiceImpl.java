@@ -1,9 +1,12 @@
 package com.delivery.order.service.impl;
 
+import com.delivery.audit.entity.AuditAction;
+import com.delivery.audit.service.AdminAuditService;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.response.PageResponseVo;
 import com.delivery.global.util.DatePeriod;
+import com.delivery.global.util.ExcelUtils;
 import com.delivery.global.util.SqlUtils;
 import com.delivery.order.entity.OrderEntity;
 import com.delivery.order.mapper.OrderMapper;
@@ -37,16 +40,55 @@ public class OrderAdminServiceImpl implements OrderAdminService {
     private final StoreAdminService storeAdminService;
     private final UserService userService;
     private final CancelReasonLabels cancelReasonLabels;
+    private final AdminAuditService auditService;
     private final Clock clock;
 
     @Override
     public PageResponseVo<OrderAdminListItemResponseVo, OrderAdminCountsVo> listOrders(String status, String q,
             LocalDate from, LocalDate to, int page) {
-        String filter = status == null || status.isBlank() ? null : status;
+        String filter = statusFilter(status);
         DatePeriod period = DatePeriod.of(from, to);
-        String keywordLike = q == null || q.isBlank() ? null : SqlUtils.containsPattern(q.trim());
+        String keywordLike = keywordLike(q);
         OrderAdminCountsVo counts = orderMapper.countOrders(keywordLike, period);
-        long totalCount = filter == null ? counts.all() : switch (filter) {
+        long totalCount = countOf(counts, filter);
+        int safePage = Math.max(page, 0);
+        List<OrderAdminListItemResponseVo> items = orderMapper
+                .findOrders(filter, keywordLike, null, listPeriod(filter, period), (long) safePage * PageResponseVo.PAGE_SIZE,
+                        PageResponseVo.PAGE_SIZE)
+                .stream()
+                .map(row -> new OrderAdminListItemResponseVo(OrderListItemResponseVo.from(row), row.refundFailed()))
+                .toList();
+        return PageResponseVo.of(items, safePage, totalCount, counts);
+    }
+
+    @Override
+    @Transactional
+    public byte[] downloadOrders(String status, String q, LocalDate from, LocalDate to) {
+        String filter = statusFilter(status);
+        DatePeriod period = DatePeriod.of(from, to);
+        String keywordLike = keywordLike(q);
+        ExcelUtils.requireWithinLimit(countOf(orderMapper.countOrders(keywordLike, period), filter));
+        DatePeriod listPeriod = listPeriod(filter, period);
+        List<OrderListItemResponseVo> orders = orderMapper
+                .findOrders(filter, keywordLike, null, listPeriod, 0, ExcelUtils.MAX_ROWS).stream()
+                .map(OrderListItemResponseVo::from)
+                .toList();
+        String condition = OrderListWorkbook.condition(listPeriod.since() == null ? null : from, to,
+                filterLabel(filter), keywordLike != null);
+        auditService.record(AuditAction.ORDER_EXCEL_DOWNLOAD, "주문 조회", condition + " · " + orders.size() + "건");
+        return OrderListWorkbook.admin(orders);
+    }
+
+    private static String statusFilter(String status) {
+        return status == null || status.isBlank() ? null : status;
+    }
+
+    private static String keywordLike(String q) {
+        return q == null || q.isBlank() ? null : SqlUtils.containsPattern(q.trim());
+    }
+
+    private static long countOf(OrderAdminCountsVo counts, String filter) {
+        return filter == null ? counts.all() : switch (filter) {
             case "PAID" -> counts.paid();
             case "COOKING" -> counts.cooking();
             case "COMPLETED" -> counts.completed();
@@ -54,16 +96,22 @@ public class OrderAdminServiceImpl implements OrderAdminService {
             case "REFUND_FAILED" -> counts.refundFailed();
             default -> throw new BusinessException(ErrorCode.INVALID_INPUT, "상태 값이 올바르지 않아요");
         };
-        int safePage = Math.max(page, 0);
-        // 오래된 환불 실패도 놓치지 않게 기간을 걸지 않는다
-        DatePeriod listPeriod = "REFUND_FAILED".equals(filter) ? DatePeriod.ALL : period;
-        List<OrderAdminListItemResponseVo> items = orderMapper
-                .findOrders(filter, keywordLike, null, listPeriod, (long) safePage * PageResponseVo.PAGE_SIZE,
-                        PageResponseVo.PAGE_SIZE)
-                .stream()
-                .map(row -> new OrderAdminListItemResponseVo(OrderListItemResponseVo.from(row), row.refundFailed()))
-                .toList();
-        return PageResponseVo.of(items, safePage, totalCount, counts);
+    }
+
+    /** 화면 필터 이름. countOf가 거른 값만 받는다. */
+    private static String filterLabel(String filter) {
+        return filter == null ? "전체" : switch (filter) {
+            case "PAID" -> "새 주문";
+            case "COOKING" -> "조리 중";
+            case "COMPLETED" -> "조리 완료";
+            case "CLOSED" -> "취소·실패";
+            default -> "환불 실패";
+        };
+    }
+
+    /** 오래된 환불 실패도 놓치지 않게 환불 실패에는 기간을 걸지 않는다. */
+    private static DatePeriod listPeriod(String filter, DatePeriod period) {
+        return "REFUND_FAILED".equals(filter) ? DatePeriod.ALL : period;
     }
 
     @Override

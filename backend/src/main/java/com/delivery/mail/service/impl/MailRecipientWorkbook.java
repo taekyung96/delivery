@@ -1,15 +1,8 @@
 package com.delivery.mail.service.impl;
 
+import com.delivery.global.util.ExcelUtils;
 import com.delivery.mail.vo.MailVariableResponseVo;
-import org.apache.poi.ss.usermodel.CellStyle;
-import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.ss.usermodel.Sheet;
-import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -34,30 +27,6 @@ final class MailRecipientWorkbook {
     }
 
     static byte[] write(List<String> headers, List<List<String>> rows) {
-        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            Sheet sheet = workbook.createSheet("명단");
-            CellStyle text = workbook.createCellStyle();
-            text.setDataFormat(workbook.createDataFormat().getFormat("@"));
-            for (int column = 0; column < headers.size(); column++) {
-                sheet.setDefaultColumnStyle(column, text);
-                sheet.setColumnWidth(column, 24 * 256);
-            }
-            writeRow(sheet.createRow(0), headers, text);
-            for (int i = 0; i < rows.size(); i++) {
-                writeRow(sheet.createRow(i + 1), rows.get(i), text);
-            }
-            workbook.write(out);
-            return out.toByteArray();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    private static void writeRow(Row row, List<String> values, CellStyle style) {
-        for (int column = 0; column < values.size(); column++) {
-            var cell = row.createCell(column);
-            cell.setCellValue(values.get(column));
-            cell.setCellStyle(style);
-        }
+        return ExcelUtils.write("명단", headers, rows);
     }
 }

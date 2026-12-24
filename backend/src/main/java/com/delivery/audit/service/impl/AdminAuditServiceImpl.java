@@ -7,8 +7,6 @@ import java.util.List;
 import java.util.Arrays;
 import java.time.OffsetDateTime;
 import java.time.Clock;
-import org.springframework.web.context.request.ServletRequestAttributes;
-import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.Authentication;
 import com.delivery.user.entity.UserRole;
@@ -52,12 +50,10 @@ public class AdminAuditServiceImpl implements AdminAuditService {
     public void record(AuditAction action, String targetName, String detail, Long targetUserId) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof AuthUser admin)
-                || admin.userRole() != UserRole.ADMIN
-                || !(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) {
+                || admin.userRole() != UserRole.ADMIN) {
             throw new IllegalStateException("작업한 운영자를 알 수 없어요: " + action);
         }
-        save(admin.userId(), LoginClientInfo.from(attributes.getRequest()).clientIp(), action, targetName, detail,
-                targetUserId);
+        save(admin.userId(), LoginClientInfo.current().clientIp(), action, targetName, detail, targetUserId);
     }
 
     @Override

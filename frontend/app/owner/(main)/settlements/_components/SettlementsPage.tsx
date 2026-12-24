@@ -11,9 +11,9 @@ import {
     TH_CLASS,
 } from "@/components/common/tableClass";
 import { PageBody } from "@/components/layout/PageBody";
-import { PageHeader } from "@/components/layout/PageHeader";
+import { ExcelPageHeader } from "@/components/layout/ExcelPageHeader";
 import { useLoad } from "@/hooks/useLoad";
-import { fetchSettlements } from "@/lib/api/sales";
+import { fetchSettlements, SETTLEMENTS_FILE_PATH } from "@/lib/api/sales";
 import { weekdayLabel } from "@/lib/utils/formatDateTime";
 import { formatPrice } from "@/lib/utils/formatPrice";
 import type { SettlementWeek, Settlements } from "@/types/sales";
@@ -43,7 +43,15 @@ export function SettlementsPage() {
 
     return (
         <>
-            <PageHeader title="정산 내역" />
+            <ExcelPageHeader
+                title="정산 내역"
+                filePath={
+                    data && data.settlements.length > 0
+                        ? SETTLEMENTS_FILE_PATH
+                        : null
+                }
+                fileName="정산 내역.xlsx"
+            />
             <PageBody>
                 <div className="flex flex-col gap-3 md:gap-4">
                     <p className="rounded-md bg-warning-surface px-4 py-3 text-label text-warning-text">

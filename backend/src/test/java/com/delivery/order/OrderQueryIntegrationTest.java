@@ -1,18 +1,24 @@
 package com.delivery.order;
 
 import com.delivery.order.entity.OrderEntity;
+import com.delivery.order.service.OrderService;
 import com.delivery.support.AdminQueryIntegrationSupport;
+import com.delivery.support.ExcelReader;
 import com.delivery.support.TestTags;
 import com.delivery.user.entity.UserRole;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.context.request.RequestContextHolder;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -21,6 +27,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @Tag(TestTags.INTEGRATION)
 class OrderQueryIntegrationTest extends AdminQueryIntegrationSupport {
+
+    @Autowired
+    private OrderService orderService;
 
     private OrderEntity paidOrder(Long ownerId, Long storeId, long price, boolean testOrder, OffsetDateTime paidAt) {
         Long menuId = jdbcTemplate.queryForObject("""
@@ -148,5 +157,72 @@ class OrderQueryIntegrationTest extends AdminQueryIntegrationSupport {
         fetch(cookie(createOwner(marker), UserRole.OWNER), "/api/owner/orders/history")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalCount").value(0));
+    }
+
+    @Test
+    void historyFile_hasEveryFilteredOrderWithoutContact_andRecordsEachDownload() throws Exception {
+        Long ownerId = createOwner(marker);
+        Long storeId = createStore(ownerId, marker, "CHICKEN");
+        for (int i = 0; i < 21; i++) {
+            completed(paidOrder(ownerId, storeId, 20000, false, OffsetDateTime.now()));
+        }
+        paidOrder(ownerId, storeId, 70000, false, OffsetDateTime.now()).reject("SOLD_OUT", OffsetDateTime.now());
+        String url = "/api/owner/orders/history/file?status=COMPLETED&q={q}&from={from}&to={to}";
+
+        byte[] file = fetch(cookie(ownerId, UserRole.OWNER), url, "IT-", today, today)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        fetch(cookie(ownerId, UserRole.OWNER), url, "IT-", today, today).andExpect(status().isOk());
+
+        List<List<String>> rows = ExcelReader.read(file);
+        assertThat(rows).hasSize(22);
+        assertThat(rows.get(0)).containsExactly("접수", "주문번호", "메뉴", "금액", "상태", "구분");
+        assertThat(rows.get(1)).contains("치킨", "23,000", "조리 완료");
+        assertThat(rows.toString()).doesNotContain("010-", "테헤란로", "101동");
+
+        entityManager.flush();
+        List<Map<String, Object>> logs = jdbcTemplate.queryForList(
+                "SELECT * FROM tb_owner_download_log WHERE owner_user_id = ?", ownerId);
+        assertThat(logs).hasSize(2).allSatisfy(log -> {
+            assertThat(log).containsEntry("download_type", "ORDER_HISTORY").containsEntry("row_count", 21)
+                    .containsEntry("client_ip", "127.0.0.1");
+            assertThat(log.get("download_condition"))
+                    .isEqualTo("기간 " + today + " ~ " + today + " · 상태 조리 완료 · 검색어 있음");
+        });
+    }
+
+    @Test
+    void historyFile_isNotGivenWithoutRecord_orWithoutStore() throws Exception {
+        Long ownerId = createOwner(marker);
+        createStore(ownerId, marker, "CHICKEN");
+        // 요청 밖이라 IP를 알 수 없어 기록할 수 없다
+        RequestContextHolder.resetRequestAttributes();
+        assertThatThrownBy(() -> orderService.downloadHistory(ownerId, null, null, null, null))
+                .isInstanceOf(IllegalStateException.class);
+        fetch(cookie(createOwner(marker), UserRole.OWNER), "/api/owner/orders/history/file")
+                .andExpect(jsonPath("$.error.code").value("STORE_NOT_FOUND"));
+    }
+
+    @Test
+    void adminFile_hasFilteredOrders_andLeavesAudit() throws Exception {
+        Long ownerId = createOwner(marker);
+        Long storeId = createStore(ownerId, marker, "CHICKEN");
+        paidOrder(ownerId, storeId, 20000, true, OffsetDateTime.now());
+        paidOrder(ownerId, storeId, 20000, false, OffsetDateTime.now()).reject("SOLD_OUT", OffsetDateTime.now());
+
+        byte[] file = fetch(adminCookie(), "/api/admin/orders/file?q={q}", marker)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+
+        List<List<String>> rows = ExcelReader.read(file);
+        assertThat(rows).hasSize(3);
+        assertThat(rows.get(0)).containsExactly("주문번호", "가게", "메뉴", "금액", "상태", "구분", "접수");
+        assertThat(rows.toString()).contains(marker, "거절됨", "테스트").doesNotContain("010-", "테헤란로");
+        entityManager.flush();
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT audit_detail FROM tb_admin_audit_log
+                WHERE audit_action = 'ORDER_EXCEL_DOWNLOAD' ORDER BY admin_audit_log_id DESC LIMIT 1
+                """, String.class)).containsExactly("전체 기간 · 상태 전체 · 검색어 있음 · 2건");
+        fetch(cookie(ownerId, UserRole.OWNER), "/api/admin/orders/file").andExpect(status().isForbidden());
     }
 }

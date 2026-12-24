@@ -47,6 +47,14 @@ export function createTestOrder(): Promise<OrderDetail> {
     return apiFetch<OrderDetail>("/api/owner/orders/test", { method: "POST" });
 }
 
+/** fetchOrderHistory와 같은 조건의 엑셀 경로. 모든 쪽을 담는다. */
+export const orderHistoryFilePath = (params: {
+    status?: OrderHistoryFilter;
+    q?: string;
+    from?: string;
+    to?: string;
+}) => `/api/owner/orders/history/file?${queryString(params)}`;
+
 /** 끝난 주문 목록. 합계는 기간만 반영한다. */
 export function fetchOrderHistory(params: {
     status?: OrderHistoryFilter;

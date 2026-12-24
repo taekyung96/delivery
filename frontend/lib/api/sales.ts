@@ -16,6 +16,12 @@ export function fetchSalesReport(
     );
 }
 
+/** fetchSalesReport와 같은 조건의 엑셀 경로. */
+export const salesFilePath = (from: string, to: string) =>
+    `/api/owner/sales/file?${queryString({ from, to })}`;
+
+export const SETTLEMENTS_FILE_PATH = "/api/owner/settlements/file";
+
 export function fetchSettlements(): Promise<Settlements> {
     return apiFetch<Settlements>("/api/owner/settlements");
 }

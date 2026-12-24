@@ -102,6 +102,7 @@ class WithdrawalIntegrationTest {
             jdbcTemplate.update("DELETE FROM " + table + " WHERE store_id = ?", storeId);
         }
         List.of(ownerId, customerId).forEach(userId -> {
+            jdbcTemplate.update("DELETE FROM tb_owner_download_log WHERE owner_user_id = ?", userId);
             for (String table : List.of("tb_user_address", "tb_idempotency_key", "tb_social_account",
                     "tb_refresh_token", "tb_password_setup_token", "tb_user_login_history",
                     "tb_user_password_history", "tb_user")) {
@@ -251,6 +252,9 @@ class WithdrawalIntegrationTest {
         for (String age : List.of("366 days", "364 days")) {
             jdbcTemplate.update("INSERT INTO tb_user_login_history (user_id, login_type, success_yn, client_ip, created_at) "
                     + "VALUES (?, 'KAKAO', 'Y', '127.0.0.1', now() - interval '" + age + "')", customerId);
+            jdbcTemplate.update("INSERT INTO tb_owner_download_log (owner_user_id, download_type, download_condition, "
+                    + "row_count, client_ip, created_at) VALUES (?, 'SALES', '기간', 1, '127.0.0.1', "
+                    + "now() - interval '" + age + "')", ownerId);
         }
         addRefreshToken("now() - interval '1 minute'");
         addRefreshToken("now() + interval '1 day'");
@@ -262,6 +266,8 @@ class WithdrawalIntegrationTest {
         retentionService.deleteOldLoginRecords();
 
         assertThat(count("tb_user_login_history")).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tb_owner_download_log WHERE owner_user_id = ?",
+                Integer.class, ownerId)).isEqualTo(1);
         assertThat(count("tb_refresh_token")).isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tb_password_setup_token WHERE user_id = ?",
                 Integer.class, ownerId)).isEqualTo(1);

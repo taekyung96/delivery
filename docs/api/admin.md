@@ -133,6 +133,7 @@
 | --- | --- | --- |
 | `GET /api/admin/logins` | `?result=SUCCESS\|FAIL&q=&from=&to=&page=` | `historyId, loginAt, userName, maskedEmail, userRole, loginType, success, failureReason, maskedIp`. `counts`는 `all, success, fail` |
 | `GET /api/admin/orders` | `?status=PAID\|COOKING\|COMPLETED\|CLOSED\|REFUND_FAILED&q=&from=&to=&page=` | `orderId, orderNo, storeName, itemSummary, totalAmount, status, statusLabel, testOrder, orderedAt, refundFailed`. `counts`는 `all, paid, cooking, completed, closed`(취소·실패)`, refundFailed`. `REFUND_FAILED` 목록과 `refundFailed` 건수는 기간을 반영하지 않는다. `q`는 주문번호·가게 이름 |
+| `GET /api/admin/orders/file` | `?status=&q=&from=&to=` | 목록과 같은 조건의 모든 주문 xlsx(주문번호·가게·메뉴·금액·상태·구분·접수). 작업 기록에 남긴다(ADR 0048). 10,000건을 넘으면 400 |
 | `GET /api/admin/orders/{orderId}` | — | 메뉴·금액, 손님 이름, 연락처·배송지(**진행 중인 주문도 항상 가림**), 요청사항, 결제 `paymentStatusLabel`·`paymentMethod`·`refundedAt`(결제가 없는 주문은 `null`), 환불에 실패해 다시 시도하는 중이면 `refundFailure{code, reason, attemptedAt, nextAttemptAt}`(아니면 `null`), 진행 기록 `progress[{type, title, detail, at}]` |
 | `POST /api/admin/orders/{orderId}/refund/retry` | — | `{refunded}`. 환불을 바로 다시 요청하고 작업 기록에 남긴다(ADR 0041). 이미 환불됐으면 토스를 부르지 않고 `true`, 환불할 결제가 없으면 409 `REFUND_NOT_REQUIRED` |
 | `GET /api/admin/stores` | `?status=OPEN\|CLOSED&q=&page=` | `storeId, storeName, categoryCodes, ownerUserId, ownerName, open, menuCount, createdAt`. `q`는 가게·사장님 이름. `counts`는 `all, open, closed` |
@@ -201,7 +202,7 @@
 
 연결이 이미 있으면 `setup`·`confirm`은 `FORBIDDEN`이다. 코드가 틀리면 로그인과 같이 `OTP_MISMATCH`를 세고 잠근다.
 
-작업 기록에는 고치거나 지우는 API가 없다. 남기는 작업: 사장님 등록, 설정 링크 재발송, 계정 정지, 정지 해제, 템플릿 등록·수정·삭제, 메일 보내기, 실패 다시 보내기, 캠페인 삭제, 엑셀 다운로드(확인 필요한 명단, 받을 때마다 1건이고 기록에 실패하면 파일도 주지 않는다), 설정 변경, 접속 IP 추가·삭제, 인증 앱 연결, 복구 코드 로그인. 캠페인 초안 저장·미리보기·테스트 발송은 남기지 않는다. `detail`은 적을 것이 없으면 `null`이다.
+작업 기록에는 고치거나 지우는 API가 없다. 남기는 작업: 사장님 등록, 설정 링크 재발송, 계정 정지, 정지 해제, 템플릿 등록·수정·삭제, 메일 보내기, 실패 다시 보내기, 캠페인 삭제, 엑셀 다운로드(확인 필요한 명단·주문 조회, 받을 때마다 1건이고 기록에 실패하면 파일도 주지 않는다), 설정 변경, 접속 IP 추가·삭제, 인증 앱 연결, 복구 코드 로그인. 캠페인 초안 저장·미리보기·테스트 발송은 남기지 않는다. `detail`은 적을 것이 없으면 `null`이다.
 
 ## 공지·이벤트 (ADR [0032](../adr/0032-notice.md))
 
