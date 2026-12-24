@@ -63,6 +63,28 @@ class OrderQueryIntegrationTest extends AdminQueryIntegrationSupport {
     }
 
     @Test
+    void adminDetail_showsPaymentOnlyWhenItExists() throws Exception {
+        Long ownerId = createOwner(marker);
+        Long storeId = createStore(ownerId, marker, "CHICKEN");
+        OrderEntity order = paidOrder(ownerId, storeId, 20000, false, OffsetDateTime.now());
+
+        fetch(adminCookie(), "/api/admin/orders/{id}", order.getOrderId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.paymentStatusLabel").isEmpty())
+                .andExpect(jsonPath("$.data.refundedAt").isEmpty());
+
+        jdbcTemplate.update("""
+                INSERT INTO tb_payment (order_id, payment_key, payment_amount, payment_status, payment_method, canceled_at)
+                VALUES (?, ?, 23000, 'CANCELED', '계좌이체', now())
+                """, order.getOrderId(), marker);
+
+        fetch(adminCookie(), "/api/admin/orders/{id}", order.getOrderId())
+                .andExpect(jsonPath("$.data.paymentStatusLabel").value("결제 취소"))
+                .andExpect(jsonPath("$.data.paymentMethod").value("계좌이체"))
+                .andExpect(jsonPath("$.data.refundedAt").isNotEmpty());
+    }
+
+    @Test
     void adminList_filtersByStatusPeriodAndKeyword() throws Exception {
         Long ownerId = createOwner(marker);
         Long storeId = createStore(ownerId, marker, "CHICKEN");

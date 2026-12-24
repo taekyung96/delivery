@@ -1,5 +1,9 @@
 import type { Step } from "@/components/common/StatusSteps";
-import { formatHourMinute } from "@/lib/utils/formatDateTime";
+import {
+    formatFullDate,
+    formatFullDateTime,
+    formatHourMinute,
+} from "@/lib/utils/formatDateTime";
 import type { CustomerOrder } from "@/types/order";
 
 /** 주문 일시들로 진행 단계를 만든다. 결제되지 않은 주문은 빈 배열. */
@@ -28,6 +32,7 @@ export function stepsOf(order: CustomerOrder): Step[] {
                 state: "stopped",
                 note: at(order.finishedAt),
             },
+            ...refundStepsOf(order),
         ];
     }
     const completed = order.status === "COMPLETED";
@@ -44,6 +49,32 @@ export function stepsOf(order: CustomerOrder): Step[] {
             label: "조리 완료",
             state: completed ? "done" : "todo",
             note: completed ? at(order.finishedAt) : undefined,
+        },
+    ];
+}
+
+/** 환불 요청 → 환불 완료. 환불이 없는 주문은 빈 배열. */
+function refundStepsOf(order: CustomerOrder): Step[] {
+    const { refundStatus, refundedAt, finishedAt } = order;
+    if (!refundStatus || !finishedAt) {
+        return [];
+    }
+    // 취소한 날이 아닌 날에 환불이 끝났으면 날짜까지 보여준다
+    const refunded =
+        refundedAt &&
+        (formatFullDate(refundedAt) === formatFullDate(finishedAt)
+            ? formatHourMinute(refundedAt)
+            : formatFullDateTime(refundedAt));
+    return [
+        {
+            label: "환불 요청",
+            state: "done",
+            note: formatHourMinute(finishedAt),
+        },
+        {
+            label: "환불 완료",
+            state: refundStatus === "DONE" ? "done" : "current",
+            note: refundStatus === "DONE" ? (refunded ?? undefined) : "처리 중",
         },
     ];
 }

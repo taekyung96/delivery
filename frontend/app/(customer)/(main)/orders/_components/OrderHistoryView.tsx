@@ -68,10 +68,14 @@ export function OrderHistoryView() {
                                                 ? "주문 확인 중"
                                                 : order.statusLabel
                                         }
+                                        refundPending={
+                                            order.refundStatus === "PENDING"
+                                        }
                                     />
                                 </div>
                                 <div className="flex items-center gap-3">
                                     <PictureFrame
+                                        src={order.storeImageUrl}
                                         alt=""
                                         placeholderLabel=""
                                         shape="square"
@@ -94,9 +98,11 @@ export function OrderHistoryView() {
                                         "medium",
                                     )}
                                 >
-                                    {IN_PROGRESS.includes(order.status)
-                                        ? "주문 상태 보기"
-                                        : "주문 상세"}
+                                    {order.refundStatus
+                                        ? "환불 내역 보기"
+                                        : IN_PROGRESS.includes(order.status)
+                                          ? "주문 상태 보기"
+                                          : "주문 상세"}
                                 </Link>
                             </li>
                         ))}

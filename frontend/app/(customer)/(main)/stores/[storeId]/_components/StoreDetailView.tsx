@@ -27,7 +27,7 @@ const BACK = { href: "/", transitionTypes: ["nav-back"] };
 
 /** 가게 정보 + 메뉴판 + 장바구니. */
 export function StoreDetailView({ storeId }: { storeId: number }) {
-    const { data, error, reload } = useLoad(
+    const { data, error, notFound, reload } = useLoad(
         `store:${storeId}`,
         () => Promise.all([fetchStore(storeId), fetchStoreMenus(storeId)]),
         "가게를 불러오지 못했어요",
@@ -67,7 +67,19 @@ export function StoreDetailView({ storeId }: { storeId: number }) {
     }
 
     if (error) {
-        return <LoadError onRetry={reload} />;
+        return (
+            <LoadError
+                onRetry={reload}
+                notFound={
+                    notFound && {
+                        title: "가게를 찾을 수 없어요",
+                        description: "주소가 잘못됐거나 없어진 가게예요",
+                        href: "/",
+                        linkLabel: "다른 가게 둘러보기",
+                    }
+                }
+            />
+        );
     }
     if (!data) {
         return <PageLoading message="가게를 불러오는 중이에요" />;

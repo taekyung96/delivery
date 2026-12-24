@@ -66,7 +66,7 @@
 | `/stores/{storeId}` 가게 상세 · 메뉴 담기 | `StoreDetail`·`StoreDetailSticky`·`StoreDetailWeb` · 담기 `MenuAddSheet`·`CustomerMenuOptionSelect` | 대표 메뉴를 맨 위에 모은다. 카테고리 탭은 스크롤해도 위에 붙는다 |
 | `/cart` 장바구니 · `/checkout` 주문서 | `Cart`·`CartMinimum`(최소 금액 미달)·`CartOtherStore`(다른 가게 메뉴) · `LoginSheet` · `Checkout`·`CheckoutWeb` | 금액은 서버가 계산한 값만 보여 준다. 결제 수단·약관은 토스가 그린다 |
 | `/payments/success` 결제 결과 · `/payments/fail` 결제창 실패 | `Main`(승인 중)·`PayResultSuccess`·`PayResultFail`·`PayResultPending`(확인 지연) | "돈은 빠져나가지 않았다"는 승인되지 않은 것이 확실할 때만 쓴다 (ADR 0039) |
-| `/orders/{orderNo}` 주문 상태 · 거절 · `/orders` 내역 · 취소(미구현) | `OrderStatus`·`OrderRejected`·`OrderHistory`·`CancelSheet.dc.html`                                                                   |                                                                                                                                                                          |
+| `/orders/{orderNo}` 주문 상태 · 거절 · `/orders` 내역 · 취소 | `OrderStatus`·`OrderRejected`·`OrderHistory`·`CancelSheet.dc.html` | 환불이 있는 취소 주문은 주문·배달 정보 대신 환불 금액·수단을 보여 준다. "주문 취소" 버튼(`PAID`)은 시안 없음: 화면 아래 회색 `large` 버튼 |
 | 불러오기 실패                                       | `LoadError.dc.html`                                                                                                                  |                                                                                                                                                                          |
 
 ## 반응형 기준 (손님 화면)

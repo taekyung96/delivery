@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { messageOf } from "@/lib/api/client";
+import { ApiError, messageOf } from "@/lib/api/client";
 
 /**
  * 조회 조건(key)이 바뀔 때마다 다시 불러온다. 늦게 온 이전 응답은 버리고, 불러오는 동안 이전 data는 남긴다.
  *
- * @returns loadCount는 불러오기에 성공한 횟수 — 받은 값으로 입력 상태를 새로 만들 때 key로 쓴다
+ * @returns notFound는 서버가 대상이 없다고 답한 실패인지 여부. loadCount는 불러오기에 성공한 횟수 — 받은 값으로 입력 상태를 새로 만들 때 key로 쓴다
  */
 export function useLoad<T>(
     key: string,
@@ -18,7 +18,10 @@ export function useLoad<T>(
         loadCount: 0,
     });
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<{
+        message: string;
+        notFound: boolean;
+    } | null>(null);
     const [reloadToken, setReloadToken] = useState(0);
 
     // useEffect 안에서 setState를 동기 호출하지 않도록 렌더링 중에 "불러오는 중"으로 바꾼다
@@ -43,7 +46,12 @@ export function useLoad<T>(
             })
             .catch((err: unknown) => {
                 if (active) {
-                    setError(messageOf(err, errorMessage));
+                    setError({
+                        message: messageOf(err, errorMessage),
+                        notFound:
+                            err instanceof ApiError &&
+                            err.code.endsWith("NOT_FOUND"),
+                    });
                 }
             })
             .finally(() => {
@@ -61,7 +69,8 @@ export function useLoad<T>(
     return {
         ...state,
         loading,
-        error,
+        error: error?.message ?? null,
+        notFound: error?.notFound ?? false,
         reload: () => setReloadToken((token) => token + 1),
     };
 }

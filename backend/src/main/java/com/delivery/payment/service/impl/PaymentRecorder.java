@@ -2,6 +2,7 @@ package com.delivery.payment.service.impl;
 
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
+import com.delivery.order.entity.CanceledBy;
 import com.delivery.order.service.OrderPaymentService;
 import com.delivery.order.vo.OrderPaymentVo;
 import com.delivery.payment.entity.PaymentEntity;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.Optional;
 
 /**
  * 결제의 DB 작업. 토스 호출 앞뒤로 짧은 트랜잭션을 나눠 쓰려고 {@link PaymentServiceImpl}과 분리했다.
@@ -106,6 +108,26 @@ class PaymentRecorder {
             case TossResult.Unknown() -> { }
         }
         return payment;
+    }
+
+    /** 취소되는 주문의 결제를 환불 대상으로 남긴다. 주문 취소와 같은 트랜잭션에서 부른다. */
+    @Transactional
+    void requireRefund(Long orderId) {
+        paymentRepository.findByOrderId(orderId)
+                .filter(payment -> payment.getPaymentStatus() == PaymentStatus.DONE)
+                .ifPresent(PaymentEntity::requireRefund);
+    }
+
+    @Transactional(readOnly = true)
+    Optional<PaymentEntity> findCancelPending(Long orderId) {
+        return paymentRepository.findByOrderId(orderId)
+                .filter(payment -> payment.getPaymentStatus() == PaymentStatus.CANCEL_PENDING);
+    }
+
+    /** 주문을 취소한 주체. 결제를 진행하지 못해 취소하는 것이면 null. */
+    @Transactional
+    CanceledBy findCanceledBy(Long orderId) {
+        return orderPaymentService.lockOrder(orderId).canceledBy();
     }
 
     /** 승인 요청 없이 남은 결제 대기 주문을 실패로 바꾼다. */

@@ -7,6 +7,8 @@ import com.delivery.menu.vo.MenuSaveRequestVo;
 import com.delivery.store.service.StoreService;
 import com.delivery.store.vo.StoreSaveRequestVo;
 import com.delivery.support.TestTags;
+import static com.delivery.support.ConcurrentRequests.async;
+import static com.delivery.support.ConcurrentRequests.awaitBlockedOrderUpdates;
 import com.delivery.user.entity.SocialProvider;
 import com.delivery.user.entity.UserRole;
 import com.delivery.user.service.UserService;
@@ -349,7 +351,7 @@ class OrderOwnerApiIntegrationTest {
             jdbcTemplate.queryForList("SELECT 1 FROM tb_order WHERE order_id = ? FOR UPDATE", orderId);
             requests.add(async(() -> accept(access, orderId, 30).andReturn()));
             requests.add(async(() -> reject(access, orderId, "TOO_BUSY").andReturn()));
-            awaitBlockedUpdates(2);
+            awaitBlockedOrderUpdates(jdbcTemplate, 2);
         });
         MvcResult accepted = requests.get(0).get(10, TimeUnit.SECONDS);
         MvcResult rejected = requests.get(1).get(10, TimeUnit.SECONDS);
@@ -361,39 +363,6 @@ class OrderOwnerApiIntegrationTest {
                 .isEqualTo("ORDER_ALREADY_CHANGED");
         assertThat(jdbcTemplate.queryForObject("SELECT order_status FROM tb_order WHERE order_id = ?",
                 String.class, orderId)).isEqualTo(acceptStatus == 200 ? "COOKING" : "CANCELED");
-    }
-
-    private interface Request {
-        MvcResult perform() throws Exception;
-    }
-
-    private static CompletableFuture<MvcResult> async(Request request) {
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                return request.perform();
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
-            }
-        });
-    }
-
-    /** tb_order UPDATE가 잠금을 기다리는 세션이 count개가 될 때까지 기다린다. */
-    private void awaitBlockedUpdates(int count) {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (System.nanoTime() < deadline) {
-            // pg_stat_activity는 트랜잭션 안에서 처음 읽은 값을 유지하므로 매번 비운다
-            jdbcTemplate.execute("SELECT pg_stat_clear_snapshot()");
-            Integer blocked = jdbcTemplate.queryForObject("""
-                    SELECT count(*) FROM pg_stat_activity
-                    WHERE datname = current_database() AND wait_event_type = 'Lock'
-                      AND query ILIKE 'update tb_order %'
-                    """, Integer.class);
-            if (blocked != null && blocked >= count) {
-                return;
-            }
-            Thread.onSpinWait();
-        }
-        throw new AssertionError("두 요청이 저장 대기 상태가 되지 않았어요");
     }
 
     @Test

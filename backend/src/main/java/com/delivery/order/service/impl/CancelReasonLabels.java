@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 public class CancelReasonLabels {
 
     static final String REJECT_REASON_GROUP = "REJECT_REASON";
-    private static final String CANCEL_REASON_GROUP = "CANCEL_REASON";
+    static final String CANCEL_REASON_GROUP = "CANCEL_REASON";
 
     private final CodeService codeService;
 

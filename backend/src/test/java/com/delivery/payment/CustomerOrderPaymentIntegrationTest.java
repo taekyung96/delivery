@@ -4,6 +4,7 @@ import com.delivery.auth.jwt.JwtProvider;
 import com.delivery.menu.service.MenuService;
 import com.delivery.menu.vo.MenuItemResponseVo;
 import com.delivery.menu.vo.MenuSaveRequestVo;
+import com.delivery.payment.repository.PaymentRepository;
 import com.delivery.payment.service.PaymentService;
 import com.delivery.payment.toss.TossClient;
 import com.delivery.payment.toss.TossResult;
@@ -26,10 +27,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -37,7 +42,12 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
+import static com.delivery.support.ConcurrentRequests.async;
+import static com.delivery.support.ConcurrentRequests.awaitBlockedOrderUpdates;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -77,8 +87,12 @@ class CustomerOrderPaymentIntegrationTest {
     private JwtProvider jwtProvider;
     @Autowired
     private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private TransactionTemplate transactionTemplate;
     @MockitoBean
     private TossClient tossClient;
+    @MockitoSpyBean
+    private PaymentRepository paymentRepository;
 
     private Long ownerId;
     private Long customerId;
@@ -169,6 +183,203 @@ class CustomerOrderPaymentIntegrationTest {
         assertThat(jdbcTemplate.queryForList("SELECT p.payment_status FROM tb_payment p JOIN tb_order o "
                 + "ON o.order_id = p.order_id WHERE o.order_no = ?", String.class, orderNo))
                 .isEqualTo(paymentStatus == null ? List.of() : List.of(paymentStatus));
+    }
+
+    /** 결제까지 끝난 주문을 만든다. */
+    private String paidOrder() throws Exception {
+        String orderNo = createOrder();
+        tossConfirms(approved(orderNo, TOTAL));
+        confirm(customer, orderNo, TOTAL).andExpect(jsonPath("$.data.status").value("DONE"));
+        return orderNo;
+    }
+
+    private long orderId(String orderNo) {
+        return jdbcTemplate.queryForObject("SELECT order_id FROM tb_order WHERE order_no = ?", Long.class, orderNo);
+    }
+
+    private ResultActions cancel(Cookie access, String orderNo, String reasonCode, String memo) throws Exception {
+        return mockMvc.perform(post("/api/orders/{no}/cancel", orderNo).with(csrf()).cookie(access)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reasonCode\":\"" + reasonCode + "\",\"memo\":\"" + memo + "\"}"));
+    }
+
+    private ResultActions ownerSends(String orderNo, String action, String body) throws Exception {
+        return mockMvc.perform(post("/api/owner/orders/{id}/" + action, orderId(orderNo)).with(csrf())
+                .cookie(cookie(ownerId, UserRole.OWNER))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private ResultActions reject(String orderNo) throws Exception {
+        return ownerSends(orderNo, "reject", "{\"reasonCode\":\"OUT_OF_STOCK\"}");
+    }
+
+    private void tossCancels(TossResult result) {
+        when(tossClient.cancel(eq(paymentKey), anyString())).thenReturn(result);
+    }
+
+    /** 환불은 다른 스레드에서 하므로 결과가 저장될 때까지 기다린다. */
+    private void awaitPaymentStatus(String orderNo, String expected) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        String sql = "SELECT payment_status FROM tb_payment WHERE order_id = ?";
+        long orderId = orderId(orderNo);
+        while (System.nanoTime() < deadline
+                && !expected.equals(jdbcTemplate.queryForObject(sql, String.class, orderId))) {
+            Thread.sleep(50);
+        }
+        assertThat(jdbcTemplate.queryForObject(sql, String.class, orderId)).isEqualTo(expected);
+    }
+
+    @Test
+    void rejectedOrder_isRefunded() throws Exception {
+        String orderNo = paidOrder();
+        tossCancels(new TossResult.Canceled());
+
+        reject(orderNo).andExpect(status().isOk());
+
+        awaitPaymentStatus(orderNo, "CANCELED");
+        assertStatuses(orderNo, "CANCELED", "CANCELED");
+        verify(tossClient).cancel(paymentKey, "가게가 주문을 받지 못해 취소해요");
+        mockMvc.perform(get("/api/orders/{no}", orderNo).cookie(customer))
+                .andExpect(jsonPath("$.data.refundStatus").value("DONE"))
+                .andExpect(jsonPath("$.data.refundedAt").isNotEmpty())
+                .andExpect(jsonPath("$.data.paymentMethod").value("카드"));
+        mockMvc.perform(get("/api/orders").cookie(customer))
+                .andExpect(jsonPath("$.data[0].refundStatus").value("DONE"))
+                .andExpect(jsonPath("$.data[0].orderNo").value(orderNo));
+    }
+
+    @Test
+    void customerCancel_refunds_andKeepsMemoOnlyForEtc() throws Exception {
+        String orderNo = paidOrder();
+        tossCancels(new TossResult.Canceled());
+
+        cancel(customer, orderNo, "ETC", " 잘못 눌렀어요 ").andExpect(status().isOk());
+
+        awaitPaymentStatus(orderNo, "CANCELED");
+        assertStatuses(orderNo, "CANCELED", "CANCELED");
+        verify(tossClient).cancel(paymentKey, "손님이 주문을 취소했어요");
+        assertThat(jdbcTemplate.queryForMap("SELECT canceled_by, cancel_reason_code, cancel_reason_memo "
+                + "FROM tb_order WHERE order_no = ?", orderNo))
+                .containsEntry("canceled_by", "CUSTOMER")
+                .containsEntry("cancel_reason_code", "ETC")
+                .containsEntry("cancel_reason_memo", "잘못 눌렀어요");
+
+        cancel(customer, orderNo, "ETC", "").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("ORDER_ALREADY_CHANGED"));
+    }
+
+    @Test
+    void customerCancel_rejectsBadInput_othersOrder_andAcceptedOrder() throws Exception {
+        String orderNo = paidOrder();
+        cancel(customer, orderNo, "OUT_OF_STOCK", "").andExpect(status().isBadRequest());
+        cancel(customer, orderNo, "ETC", "가".repeat(101)).andExpect(status().isBadRequest());
+        Long otherId = createCustomer();
+        try {
+            cancel(cookie(otherId, UserRole.CUSTOMER), orderNo, "CHANGE_MIND", "").andExpect(status().isNotFound());
+        } finally {
+            jdbcTemplate.update("DELETE FROM tb_idempotency_key WHERE user_id = ?", otherId);
+            jdbcTemplate.update("DELETE FROM tb_social_account WHERE user_id = ?", otherId);
+            jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", otherId);
+        }
+        ownerSends(orderNo, "accept", "{\"cookMinutes\":20}").andExpect(status().isOk());
+
+        cancel(customer, orderNo, "CHANGE_MIND", "").andExpect(status().isConflict());
+
+        assertStatuses(orderNo, "COOKING", "DONE");
+        verify(tossClient, never()).cancel(any(), any());
+    }
+
+    @Test
+    void orderWithoutPayment_isCanceledWithoutRefund() throws Exception {
+        String orderNo = createOrder();
+        jdbcTemplate.update("UPDATE tb_order SET order_status = 'PAID', paid_at = now() WHERE order_no = ?", orderNo);
+
+        cancel(customer, orderNo, "CHANGE_MIND", "버려지는 메모").andExpect(status().isOk());
+
+        assertStatuses(orderNo, "CANCELED", null);
+        mockMvc.perform(get("/api/orders/{no}", orderNo).cookie(customer))
+                .andExpect(jsonPath("$.data.refundStatus").value(nullValue()))
+                .andExpect(jsonPath("$.data.paymentMethod").value(nullValue()));
+        assertThat(jdbcTemplate.queryForObject("SELECT cancel_reason_memo FROM tb_order WHERE order_no = ?",
+                String.class, orderNo)).isNull();
+        verify(tossClient, never()).cancel(any(), any());
+    }
+
+    @Test
+    void refundSaveFailure_rollsBackOrderCancel() throws Exception {
+        String orderNo = paidOrder();
+        doThrow(new IllegalStateException("저장 실패")).when(paymentRepository).findByOrderId(orderId(orderNo));
+
+        reject(orderNo).andExpect(status().isInternalServerError());
+        cancel(customer, orderNo, "CHANGE_MIND", "").andExpect(status().isInternalServerError());
+
+        assertStatuses(orderNo, "PAID", "DONE");
+        verify(tossClient, never()).cancel(any(), any());
+    }
+
+    @Test
+    void failedRefund_isRetriedByScheduler_withSameReason() throws Exception {
+        String orderNo = paidOrder();
+        tossCancels(new TossResult.Unknown());
+        cancel(customer, orderNo, "CHANGE_MIND", "").andExpect(status().isOk());
+        verify(tossClient, timeout(10_000)).cancel(eq(paymentKey), anyString());
+        assertStatuses(orderNo, "CANCELED", "CANCEL_PENDING");
+        mockMvc.perform(get("/api/orders/{no}", orderNo).cookie(customer))
+                .andExpect(jsonPath("$.data.refundStatus").value("PENDING"));
+
+        when(tossClient.find(paymentKey)).thenReturn(approved(orderNo, TOTAL));
+        tossCancels(new TossResult.Canceled());
+        agePayment(orderNo, 2);
+        paymentService.settleUnfinished();
+
+        assertStatuses(orderNo, "CANCELED", "CANCELED");
+        verify(tossClient, times(2)).cancel(paymentKey, "손님이 주문을 취소했어요");
+    }
+
+    @Test
+    void repeatedRefund_hasOneResult() throws Exception {
+        String orderNo = paidOrder();
+        tossCancels(new TossResult.Canceled());
+        reject(orderNo).andExpect(status().isOk());
+        reject(orderNo).andExpect(status().isConflict());
+        awaitPaymentStatus(orderNo, "CANCELED");
+        String canceledAt = "SELECT canceled_at::text FROM tb_payment WHERE order_id = ?";
+        String first = jdbcTemplate.queryForObject(canceledAt, String.class, orderId(orderNo));
+
+        paymentService.refund(orderId(orderNo));
+
+        assertThat(jdbcTemplate.queryForObject(canceledAt, String.class, orderId(orderNo))).isEqualTo(first);
+        verify(tossClient, times(1)).cancel(any(), any());
+    }
+
+    @Test
+    void cancelAndAccept_concurrently_onlyOneWins() throws Exception {
+        String orderNo = paidOrder();
+        long orderId = orderId(orderNo);
+        tossCancels(new TossResult.Canceled());
+
+        // 행을 잠가 두 요청이 모두 PAID를 읽고 저장에서 대기하게 만든 뒤 풀어, 버전 충돌을 확실히 일으킨다
+        List<CompletableFuture<MvcResult>> requests = new ArrayList<>();
+        transactionTemplate.executeWithoutResult(tx -> {
+            jdbcTemplate.queryForList("SELECT 1 FROM tb_order WHERE order_id = ? FOR UPDATE", orderId);
+            requests.add(async(() -> cancel(customer, orderNo, "CHANGE_MIND", "").andReturn()));
+            requests.add(async(() -> ownerSends(orderNo, "accept", "{\"cookMinutes\":20}").andReturn()));
+            awaitBlockedOrderUpdates(jdbcTemplate, 2);
+        });
+        int canceled = requests.get(0).get(10, TimeUnit.SECONDS).getResponse().getStatus();
+        int accepted = requests.get(1).get(10, TimeUnit.SECONDS).getResponse().getStatus();
+
+        assertThat(List.of(canceled, accepted)).containsExactlyInAnyOrder(200, 409);
+        if (accepted == 200) {
+            assertStatuses(orderNo, "COOKING", "DONE");
+            verify(tossClient, never()).cancel(any(), any());
+        } else {
+            awaitPaymentStatus(orderNo, "CANCELED");
+            assertStatuses(orderNo, "CANCELED", "CANCELED");
+        }
     }
 
     /** 결제를 만든 지 지난 시간을 흉내 낸다. */

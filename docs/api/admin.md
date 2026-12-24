@@ -133,7 +133,7 @@
 | --- | --- | --- |
 | `GET /api/admin/logins` | `?result=SUCCESS\|FAIL&q=&days=&page=` | `historyId, loginAt, userName, maskedEmail, userRole, loginType, success, failureReason, maskedIp`. `counts`는 `all, success, fail` |
 | `GET /api/admin/orders` | `?status=PAID\|COOKING\|COMPLETED\|CLOSED&q=&days=&page=` | `orderId, orderNo, storeName, itemSummary, totalAmount, status, statusLabel, testOrder, orderedAt`. `counts`는 `all, paid, cooking, completed, closed`(취소·실패). `q`는 주문번호·가게 이름 |
-| `GET /api/admin/orders/{orderId}` | — | 메뉴·금액, 손님 이름, 연락처·배송지(**진행 중인 주문도 항상 가림**), 요청사항, 진행 기록 `progress[{type, title, detail, at}]` |
+| `GET /api/admin/orders/{orderId}` | — | 메뉴·금액, 손님 이름, 연락처·배송지(**진행 중인 주문도 항상 가림**), 요청사항, 결제 `paymentStatusLabel`·`paymentMethod`·`refundedAt`(결제가 없는 주문은 `null`), 진행 기록 `progress[{type, title, detail, at}]` |
 | `GET /api/admin/stores` | `?status=OPEN\|CLOSED&q=&page=` | `storeId, storeName, categoryCodes, ownerUserId, ownerName, open, menuCount, createdAt`. `q`는 가게·사장님 이름. `counts`는 `all, open, closed` |
 | `GET /api/admin/stores/{storeId}` | — | 가게 정보, `menus[]`, `recentOrders[]`(최근 5건) |
 

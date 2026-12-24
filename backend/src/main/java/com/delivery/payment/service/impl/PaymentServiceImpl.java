@@ -1,5 +1,6 @@
 package com.delivery.payment.service.impl;
 
+import com.delivery.order.entity.CanceledBy;
 import com.delivery.order.vo.OrderPaymentVo;
 import com.delivery.payment.entity.PaymentEntity;
 import com.delivery.payment.entity.PaymentStatus;
@@ -31,6 +32,8 @@ public class PaymentServiceImpl implements PaymentService {
     private static final Duration ABANDONED_AFTER = Duration.ofMinutes(30);
     private static final int BATCH_SIZE = 50;
     private static final String CANCEL_REASON = "주문을 접수하지 못해 자동으로 취소해요";
+    private static final String REJECT_CANCEL_REASON = "가게가 주문을 받지 못해 취소해요";
+    private static final String CUSTOMER_CANCEL_REASON = "손님이 주문을 취소했어요";
 
     private final PaymentRecorder recorder;
     private final PaymentMapper paymentMapper;
@@ -54,6 +57,11 @@ public class PaymentServiceImpl implements PaymentService {
             payment = settle(payment);
         }
         return toResponse(order, payment.getPaymentStatus(), payment.getPaymentMethod(), failureMessage(payment));
+    }
+
+    @Override
+    public void refund(Long orderId) {
+        recorder.findCancelPending(orderId).ifPresent(this::cancel);
     }
 
     @Override
@@ -84,11 +92,20 @@ public class PaymentServiceImpl implements PaymentService {
             if (applied.getPaymentStatus() != PaymentStatus.CANCEL_PENDING) {
                 return applied;
             }
-            return recorder.apply(orderId, tossClient.cancel(applied.getPaymentKey(), CANCEL_REASON));
+            return cancel(applied);
         } catch (RuntimeException e) {
             log.error("결제 결과를 저장하지 못했어요. 예약 작업이 다시 확인해요: orderId={}", orderId, e);
             return payment;
         }
+    }
+
+    /** 토스에 전액 취소를 요청하고 결과를 저장한다. 실패하면 CANCEL_PENDING으로 남는다. */
+    private PaymentEntity cancel(PaymentEntity pending) {
+        Long orderId = pending.getOrderId();
+        CanceledBy canceledBy = recorder.findCanceledBy(orderId);
+        String reason = canceledBy == CanceledBy.OWNER ? REJECT_CANCEL_REASON
+                : canceledBy == CanceledBy.CUSTOMER ? CUSTOMER_CANCEL_REASON : CANCEL_REASON;
+        return recorder.apply(orderId, tossClient.cancel(pending.getPaymentKey(), reason));
     }
 
     /** 한 건이 실패해도 나머지를 계속 처리한다. */

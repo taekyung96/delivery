@@ -14,6 +14,9 @@ public interface PaymentService {
      */
     PaymentResultResponseVo confirm(Long userId, PaymentConfirmRequestVo request);
 
+    /** 취소해야 하는 결제면 토스에 전액 취소를 요청한다. 그 밖의 결제나 결제가 없는 주문은 아무것도 하지 않는다. */
+    void refund(Long orderId);
+
     /** 결과를 모르는 결제를 다시 확인하고, 취소해야 하는 결제를 취소한다. */
     void settleUnfinished();
 

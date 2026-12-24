@@ -1,8 +1,9 @@
 import { apiFetch } from "@/lib/api/client";
-import type { OrderListItem } from "@/types/adminQuery";
 import type {
     Cart,
     CustomerOrder,
+    CustomerOrderListItem,
+    OrderCancelRequest,
     OrderCreated,
     OrderCreateRequest,
     OrderQuote,
@@ -26,12 +27,23 @@ export function createOrder(
     });
 }
 
-export function fetchMyOrders(): Promise<OrderListItem[]> {
-    return apiFetch<OrderListItem[]>("/api/orders");
+export function fetchMyOrders(): Promise<CustomerOrderListItem[]> {
+    return apiFetch<CustomerOrderListItem[]>("/api/orders");
 }
 
 export function fetchMyOrder(orderNo: string): Promise<CustomerOrder> {
     return apiFetch<CustomerOrder>(
         `/api/orders/${encodeURIComponent(orderNo)}`,
     );
+}
+
+/** 가게가 수락하기 전의 내 주문을 취소한다. */
+export function cancelOrder(
+    orderNo: string,
+    request: OrderCancelRequest,
+): Promise<void> {
+    return apiFetch<void>(`/api/orders/${encodeURIComponent(orderNo)}/cancel`, {
+        method: "POST",
+        body: JSON.stringify(request),
+    });
 }

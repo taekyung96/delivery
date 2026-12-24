@@ -68,7 +68,7 @@ public class OrderAdminServiceImpl implements OrderAdminService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
         return OrderAdminDetailResponseVo.of(order, storeAdminService.getStore(order.getStoreId()).store().storeName(),
                 userService.findSummary(order.getUserId()).map(UserSummaryVo::userName).orElse(null),
-                cancelReasonLabels.find(order));
+                cancelReasonLabels.find(order), orderMapper.findPayment(orderId));
     }
 
     @Override

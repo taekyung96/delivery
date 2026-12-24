@@ -1,3 +1,4 @@
+import type { OrderListItem } from "@/types/adminQuery";
 import type { StoreDetail } from "@/types/store";
 
 /** backend OrderStatus와 짝을 이룬다. */
@@ -47,6 +48,7 @@ export interface OrderDetail extends OrderSummary {
     deliveryFee: number;
     phone: string;
     cancelReasonLabel: string | null;
+    canceledBy: CanceledBy | null;
 }
 
 /** 주문 접수 보드. backend OrderBoardResponseVo와 짝을 이룬다. */
@@ -113,6 +115,24 @@ export interface OrderCreated {
     totalAmount: number;
 }
 
+/** backend CanceledBy와 짝을 이룬다. */
+export type CanceledBy = "OWNER" | "CUSTOMER" | "SYSTEM";
+
+/** 환불 상태. 환불이 없으면 null로 온다. */
+export type RefundStatus = "PENDING" | "DONE";
+
+/** 손님 주문 목록의 1건. backend OrderCustomerListItemResponseVo와 짝을 이룬다. */
+export interface CustomerOrderListItem extends OrderListItem {
+    refundStatus: RefundStatus | null;
+    storeImageUrl: string | null;
+}
+
+/** 주문 취소 요청. backend OrderCancelRequestVo와 짝을 이룬다. */
+export interface OrderCancelRequest {
+    reasonCode: string;
+    memo: string | null;
+}
+
 /** 손님 주문 상세. 주소와 연락처는 가려서 온다. backend OrderCustomerDetailResponseVo와 짝을 이룬다. */
 export interface CustomerOrder {
     orderNo: string;
@@ -120,7 +140,7 @@ export interface CustomerOrder {
     storeName: string;
     status: OrderStatus;
     statusLabel: string;
-    canceledBy: "OWNER" | "CUSTOMER" | "ADMIN" | "SYSTEM" | null;
+    canceledBy: CanceledBy | null;
     cancelReasonLabel: string | null;
     items: OrderItem[];
     menuAmount: number;
@@ -134,4 +154,7 @@ export interface CustomerOrder {
     paidAt: string | null;
     acceptedAt: string | null;
     finishedAt: string | null;
+    refundStatus: RefundStatus | null;
+    refundedAt: string | null;
+    paymentMethod: string | null;
 }
