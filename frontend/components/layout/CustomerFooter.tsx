@@ -38,11 +38,6 @@ export function CustomerFooter({ className }: { className: string }) {
                             </Link>
                         </nav>
                     </div>
-                    <p className="text-caption">
-                        공부용으로 만든 테스트 서비스예요.{" "}
-                        <br className="md:hidden" />
-                        실제 결제와 배달은 이루어지지 않아요.
-                    </p>
                 </div>
             </div>
         </footer>
