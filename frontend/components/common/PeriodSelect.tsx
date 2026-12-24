@@ -16,15 +16,18 @@ export function PeriodSelect({
     options,
     value,
     onChange,
+    disabled = false,
 }: {
     options: PeriodDays[];
     value: PeriodDays;
     onChange: (days: PeriodDays) => void;
+    disabled?: boolean;
 }) {
     return (
         <SelectField
             aria-label="기간"
             value={value}
+            disabled={disabled}
             onChange={(event) =>
                 onChange(Number(event.target.value) as PeriodDays)
             }

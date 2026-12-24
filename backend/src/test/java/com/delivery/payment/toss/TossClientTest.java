@@ -142,4 +142,20 @@ class TossClientTest {
 
         assertThat(client.cancel("pay-key", "사유")).isInstanceOf(TossResult.Canceled.class);
     }
+
+    @ParameterizedTest
+    @CsvSource({"403,NOT_AVAILABLE_BANK", "500,FAILED_REFUND_PROCESS"})
+    void cancel_error_keepsCode(int status, String code) {
+        replies.put("/v1/payments/pay-key/cancel", new Reply(status, error(code)));
+        replies.put("/v1/payments/pay-key", new Reply(200, DONE));
+
+        assertThat(client.cancel("pay-key", "사유")).isEqualTo(new TossResult.CancelFailed(code));
+    }
+
+    @Test
+    void cancel_serverDown_isNoResponse() {
+        server.stop(0);
+
+        assertThat(client.cancel("pay-key", "사유")).isEqualTo(new TossResult.CancelFailed("NO_RESPONSE"));
+    }
 }

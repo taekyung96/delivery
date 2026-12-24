@@ -2,12 +2,35 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.delivery.payment.mapper.PaymentMapper">
 
-    <select id="findUnsettledOrderIds" resultType="long">
+    <!-- 다음 취소 시도 일시. 1~3번 실패하면 1분, 4~6번 10분, 7번부터 1시간 뒤. 실패한 적이 없으면 NULL -->
+    <sql id="nextCancelAt">
+        (${alias}.cancel_attempted_at + CASE
+            WHEN ${alias}.cancel_failure_count &lt;= 3 THEN interval '1 minute'
+            WHEN ${alias}.cancel_failure_count &lt;= 6 THEN interval '10 minutes'
+            ELSE interval '1 hour'
+        END)
+    </sql>
+
+    <select id="findUnconfirmedOrderIds" resultType="long">
         SELECT p.order_id
         FROM tb_payment p
-        WHERE p.payment_status IN ('CONFIRMING', 'CANCEL_PENDING')
+        WHERE p.payment_status = 'CONFIRMING'
           AND p.created_at &lt; #{before}
         ORDER BY p.created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findDueCancelOrderIds" resultType="long">
+        SELECT due.order_id
+        FROM (
+            SELECT p.order_id, p.created_at,
+                <include refid="nextCancelAt"><property name="alias" value="p"/></include> AS next_cancel_at
+            FROM tb_payment p
+            WHERE p.payment_status = 'CANCEL_PENDING'
+        ) due
+        WHERE due.next_cancel_at &lt;= #{now}
+           OR (due.next_cancel_at IS NULL AND due.created_at &lt; #{before})
+        ORDER BY COALESCE(due.next_cancel_at, due.created_at)
         LIMIT #{limit}
     </select>
 

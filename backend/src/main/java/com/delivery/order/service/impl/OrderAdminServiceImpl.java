@@ -11,6 +11,7 @@ import com.delivery.order.repository.OrderRepository;
 import com.delivery.order.service.OrderAdminService;
 import com.delivery.order.vo.OrderAdminCountsVo;
 import com.delivery.order.vo.OrderAdminDetailResponseVo;
+import com.delivery.order.vo.OrderAdminListItemResponseVo;
 import com.delivery.order.vo.OrderListItemResponseVo;
 import com.delivery.store.service.StoreAdminService;
 import com.delivery.user.service.UserService;
@@ -39,7 +40,7 @@ public class OrderAdminServiceImpl implements OrderAdminService {
     private final Clock clock;
 
     @Override
-    public PageResponseVo<OrderListItemResponseVo, OrderAdminCountsVo> listOrders(String status, String q,
+    public PageResponseVo<OrderAdminListItemResponseVo, OrderAdminCountsVo> listOrders(String status, String q,
             Integer days, int page) {
         String filter = status == null || status.isBlank() ? null : status;
         OffsetDateTime since = PeriodUtils.since(days, clock);
@@ -50,14 +51,17 @@ public class OrderAdminServiceImpl implements OrderAdminService {
             case "COOKING" -> counts.cooking();
             case "COMPLETED" -> counts.completed();
             case "CLOSED" -> counts.closed();
+            case "REFUND_FAILED" -> counts.refundFailed();
             default -> throw new BusinessException(ErrorCode.INVALID_INPUT, "상태 값이 올바르지 않아요");
         };
         int safePage = Math.max(page, 0);
-        List<OrderListItemResponseVo> items = orderMapper
-                .findOrders(filter, keywordLike, null, since, (long) safePage * PageResponseVo.PAGE_SIZE,
+        // 오래된 환불 실패도 놓치지 않게 기간을 걸지 않는다
+        OffsetDateTime listSince = "REFUND_FAILED".equals(filter) ? null : since;
+        List<OrderAdminListItemResponseVo> items = orderMapper
+                .findOrders(filter, keywordLike, null, listSince, (long) safePage * PageResponseVo.PAGE_SIZE,
                         PageResponseVo.PAGE_SIZE)
                 .stream()
-                .map(OrderListItemResponseVo::from)
+                .map(row -> new OrderAdminListItemResponseVo(OrderListItemResponseVo.from(row), row.refundFailed()))
                 .toList();
         return PageResponseVo.of(items, safePage, totalCount, counts);
     }

@@ -46,7 +46,14 @@ export interface OrderListItem {
     orderedAt: string;
 }
 
-export type OrderAdminFilter = "PAID" | "COOKING" | "COMPLETED" | "CLOSED";
+/** 운영자 주문 목록의 1건. */
+export interface OrderAdminListItem extends OrderListItem {
+    /** 환불에 실패해 다시 시도하는 중 */
+    refundFailed: boolean;
+}
+
+export type OrderAdminFilter =
+    "PAID" | "COOKING" | "COMPLETED" | "CLOSED" | "REFUND_FAILED";
 
 export interface OrderAdminCounts {
     all: number;
@@ -54,6 +61,8 @@ export interface OrderAdminCounts {
     cooking: number;
     completed: number;
     closed: number;
+    /** 기간과 상관없이 센 건수 */
+    refundFailed: number;
 }
 
 export type OrderHistoryFilter = "COMPLETED" | "CLOSED";
@@ -71,6 +80,14 @@ export interface OrderProgress {
     title: string;
     detail: string | null;
     at: string;
+}
+
+/** 끝나지 않은 환불의 마지막 실패. code는 토스 에러 코드다. */
+export interface RefundFailure {
+    code: string;
+    reason: string;
+    attemptedAt: string;
+    nextAttemptAt: string;
 }
 
 /** 운영자 주문 상세. 연락처·주소는 가려서 받는다. */
@@ -93,6 +110,8 @@ export interface OrderAdminDetail {
     paymentStatusLabel: string | null;
     paymentMethod: string | null;
     refundedAt: string | null;
+    /** 환불에 실패해 다시 시도하는 중일 때만 있다 */
+    refundFailure: RefundFailure | null;
     progress: OrderProgress[];
 }
 
@@ -130,7 +149,7 @@ export interface StoreAdminDetail {
     recentOrders: OrderListItem[];
 }
 
-export type AuditType = "ACCOUNT" | "MAIL" | "NOTICE" | "SETTING";
+export type AuditType = "ACCOUNT" | "MAIL" | "NOTICE" | "ORDER" | "SETTING";
 
 /** 작업 기록 1건. 적을 내용이 없으면 detail은 null이다. */
 export interface AuditItem {
@@ -149,6 +168,7 @@ export interface AuditCounts {
     account: number;
     mail: number;
     notice: number;
+    order: number;
     setting: number;
 }
 

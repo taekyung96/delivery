@@ -33,6 +33,7 @@ const TYPE_FILTERS: { value: AuditType | null; label: string }[] = [
     { value: "ACCOUNT", label: "계정" },
     { value: "MAIL", label: "메일" },
     { value: "NOTICE", label: "공지" },
+    { value: "ORDER", label: "주문" },
     { value: "SETTING", label: "설정" },
 ];
 

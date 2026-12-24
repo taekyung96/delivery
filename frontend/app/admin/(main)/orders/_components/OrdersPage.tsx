@@ -30,6 +30,7 @@ import type { OrderAdminFilter } from "@/types/adminQuery";
 
 const STATUS_FILTERS = [
     { value: null, label: "전체", countKey: "all" },
+    { value: "REFUND_FAILED", label: "환불 실패", countKey: "refundFailed" },
     { value: "PAID", label: "새 주문", countKey: "paid" },
     { value: "COOKING", label: "조리 중", countKey: "cooking" },
     { value: "COMPLETED", label: "조리 완료", countKey: "completed" },
@@ -48,6 +49,8 @@ function OrdersPage({ initialQ }: { initialQ: string }) {
     const [status, setStatus] = useState<OrderAdminFilter | null>(null);
     // 검색어를 받고 들어오면 전체 기간에서 찾는다
     const [days, setDays] = useState<PeriodDays>(initialQ ? 0 : 1);
+    // 환불 실패는 기간과 상관없이 모두 보여 준다
+    const refundFailedOnly = status === "REFUND_FAILED";
     const [q, setQ] = useState(initialQ);
     const [page, setPage] = useState(0);
     const { data, loading, error } = useLoad(
@@ -87,7 +90,8 @@ function OrdersPage({ initialQ }: { initialQ: string }) {
                         period={
                             <PeriodSelect
                                 options={[1, 7, 30, 90, 0]}
-                                value={days}
+                                value={refundFailedOnly ? 0 : days}
+                                disabled={refundFailedOnly}
                                 onChange={(next) => {
                                     setDays(next);
                                     setPage(0);
@@ -209,8 +213,9 @@ function OrdersPage({ initialQ }: { initialQ: string }) {
                         />
                     )}
                     <p className="text-caption text-text-tertiary">
-                        테스트 주문은 사장님이 연습으로 보낸 주문이라 결제가
-                        없어요.
+                        {refundFailedOnly
+                            ? "환불은 끝날 때까지 자동으로 다시 시도해요. 주문을 누르면 실패한 이유를 볼 수 있어요."
+                            : "테스트 주문은 사장님이 연습으로 보낸 주문이라 결제가 없어요."}
                     </p>
                 </div>
             </PageBody>

@@ -7,7 +7,7 @@ import com.delivery.global.response.PageResponseVo;
 import com.delivery.order.service.OrderAdminService;
 import com.delivery.order.vo.OrderAdminCountsVo;
 import com.delivery.order.vo.OrderAdminDetailResponseVo;
-import com.delivery.order.vo.OrderListItemResponseVo;
+import com.delivery.order.vo.OrderAdminListItemResponseVo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,7 +27,7 @@ public class OrderAdminApiController {
     private final OrderAdminService orderAdminService;
 
     @GetMapping
-    public ApiResponse<PageResponseVo<OrderListItemResponseVo, OrderAdminCountsVo>> list(
+    public ApiResponse<PageResponseVo<OrderAdminListItemResponseVo, OrderAdminCountsVo>> list(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) Integer days,

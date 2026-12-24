@@ -10,6 +10,7 @@ import com.delivery.payment.toss.TossClient;
 import com.delivery.payment.toss.TossResult;
 import com.delivery.payment.vo.PaymentConfirmRequestVo;
 import com.delivery.payment.vo.PaymentResultResponseVo;
+import com.delivery.payment.vo.RefundRetryResponseVo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -65,8 +66,21 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
+    public RefundRetryResponseVo retryRefund(Long orderId) {
+        PaymentEntity payment = recorder.startRefundRetry(orderId);
+        if (payment.getPaymentStatus() == PaymentStatus.CANCEL_PENDING) {
+            payment = cancel(payment);
+        }
+        return new RefundRetryResponseVo(payment.getPaymentStatus() == PaymentStatus.CANCELED);
+    }
+
+    @Override
     public void settleUnfinished() {
-        forEach(paymentMapper.findUnsettledOrderIds(OffsetDateTime.now(clock).minus(SETTLE_AFTER), BATCH_SIZE),
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        // 따로 조회해 한쪽이 많이 밀려도 다른 쪽이 처리되게 한다
+        forEach(paymentMapper.findUnconfirmedOrderIds(now.minus(SETTLE_AFTER), BATCH_SIZE),
+                orderId -> settle(recorder.find(orderId)));
+        forEach(paymentMapper.findDueCancelOrderIds(now, now.minus(SETTLE_AFTER), BATCH_SIZE),
                 orderId -> settle(recorder.find(orderId)));
     }
 
