@@ -125,8 +125,27 @@ export function OrderAdminDetailView({ orderId }: { orderId: number }) {
                                             "결제 상태",
                                             order.testOrder
                                                 ? "테스트 주문이라 결제가 없어요"
-                                                : "아직 결제를 연결하지 않았어요",
+                                                : (order.paymentStatusLabel ??
+                                                  "결제 기록이 없어요"),
                                         ],
+                                        ...(order.paymentMethod
+                                            ? [
+                                                  [
+                                                      "결제 수단",
+                                                      order.paymentMethod,
+                                                  ] as [string, string],
+                                              ]
+                                            : []),
+                                        ...(order.refundedAt
+                                            ? [
+                                                  [
+                                                      "환불 일시",
+                                                      formatFullDateTime(
+                                                          order.refundedAt,
+                                                      ),
+                                                  ] as [string, string],
+                                              ]
+                                            : []),
                                     ]}
                                 />
                             </SectionCard>

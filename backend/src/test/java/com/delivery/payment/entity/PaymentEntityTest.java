@@ -1,6 +1,7 @@
 package com.delivery.payment.entity;
 
 import com.delivery.global.exception.BusinessException;
+import com.delivery.order.vo.OrderPaymentRowVo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -17,6 +18,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class PaymentEntityTest {
 
     private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-12-23T01:00:00Z");
+
+    @ParameterizedTest
+    @EnumSource(PaymentStatus.class)
+    void orderSideLabel_matchesPaymentStatus(PaymentStatus status) {
+        assertThat(new OrderPaymentRowVo(status.name(), null, null).statusLabel()).isEqualTo(status.getLabel());
+    }
 
     private static PaymentEntity paymentIn(PaymentStatus status) {
         PaymentEntity payment = PaymentEntity.confirming(1L, "key", 18000);

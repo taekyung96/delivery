@@ -11,6 +11,7 @@ import { StatusSteps } from "@/components/common/StatusSteps";
 import { useToast } from "@/components/common/Toast";
 import { CustomerPageHeader } from "@/components/layout/CustomerPageHeader";
 import { useLoad } from "@/hooks/useLoad";
+import { useNow } from "@/hooks/useNow";
 import { ApiError, messageOf } from "@/lib/api/client";
 import { fetchMyOrder } from "@/lib/api/customerOrder";
 import { formatFullDateTime } from "@/lib/utils/formatDateTime";
@@ -27,6 +28,7 @@ export function OrderStatusView({ orderNo }: { orderNo: string }) {
     const {
         data: order,
         error,
+        notFound,
         reload,
     } = useLoad(
         `my-order:${orderNo}`,
@@ -39,6 +41,7 @@ export function OrderStatusView({ orderNo }: { orderNo: string }) {
             order.refundStatus === "PENDING");
     const [canceling, setCanceling] = useState(false);
     const { showToast } = useToast();
+    const now = useNow();
 
     function handleCanceled() {
         setCanceling(false);
@@ -77,7 +80,7 @@ export function OrderStatusView({ orderNo }: { orderNo: string }) {
     }, [polling]);
 
     const steps = order ? stepsOf(order) : [];
-    const [title, description] = order ? headingOf(order) : ["", ""];
+    const [title, description] = order ? headingOf(order, now) : ["", ""];
     // 환불이 있는 취소 주문은 주문·배달 정보 대신 환불 정보를 보여준다
     const refunding = order?.status === "CANCELED" && !!order.refundStatus;
 
@@ -86,7 +89,18 @@ export function OrderStatusView({ orderNo }: { orderNo: string }) {
             <CustomerPageHeader title="주문 상태" backHref="/orders" />
             {!order ? (
                 error ? (
-                    <LoadError onRetry={reload} />
+                    <LoadError
+                        onRetry={reload}
+                        notFound={
+                            notFound && {
+                                title: "주문을 찾을 수 없어요",
+                                description:
+                                    "내 주문 내역에서 다시 확인해 주세요",
+                                href: "/orders",
+                                linkLabel: "주문 내역 보기",
+                            }
+                        }
+                    />
                 ) : (
                     <PageLoading message="불러오는 중이에요" />
                 )
@@ -131,8 +145,10 @@ export function OrderStatusView({ orderNo }: { orderNo: string }) {
                                 value={order.paymentMethod ?? "-"}
                             />
                             <p className="border-t border-border-default pt-3 text-caption text-text-tertiary">
-                                카드사에 따라 실제 환불까지 며칠이 걸릴 수
-                                있어요
+                                {order.paymentMethod === "카드"
+                                    ? "카드사"
+                                    : "결제 수단"}
+                                에 따라 실제 환불까지 며칠이 걸릴 수 있어요
                             </p>
                         </InfoCard>
                     ) : (

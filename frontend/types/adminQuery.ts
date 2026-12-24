@@ -89,6 +89,10 @@ export interface OrderAdminDetail {
     items: OrderItem[];
     deliveryFee: number;
     totalAmount: number;
+    /** 결제가 없는 주문은 null */
+    paymentStatusLabel: string | null;
+    paymentMethod: string | null;
+    refundedAt: string | null;
     progress: OrderProgress[];
 }
 

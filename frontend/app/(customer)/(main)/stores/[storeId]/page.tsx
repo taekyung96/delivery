@@ -18,5 +18,12 @@ export default function StoreDetailPage({
 
 async function Route({ params }: { params: Promise<{ storeId: string }> }) {
     const { storeId } = await params;
-    return <StoreDetailView key={storeId} storeId={Number(storeId)} />;
+    const id = Number(storeId);
+    // 숫자가 아닌 주소는 없는 가게(0)로 조회한다
+    return (
+        <StoreDetailView
+            key={storeId}
+            storeId={Number.isSafeInteger(id) ? id : 0}
+        />
+    );
 }

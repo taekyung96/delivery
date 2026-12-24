@@ -4,10 +4,12 @@ import com.delivery.global.util.MaskingUtils;
 import com.delivery.order.entity.OrderEntity;
 import com.delivery.order.entity.OrderStatus;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
  * 운영자 주문 상세. 연락처와 주소(상세 주소 포함)는 주문 상태와 상관없이 항상 가린다.
+ * 결제가 없는 주문은 paymentStatusLabel·paymentMethod·refundedAt이 null이다.
  */
 public record OrderAdminDetailResponseVo(
         Long orderId,
@@ -24,10 +26,13 @@ public record OrderAdminDetailResponseVo(
         List<OrderItemResponseVo> items,
         long deliveryFee,
         long totalAmount,
+        String paymentStatusLabel,
+        String paymentMethod,
+        OffsetDateTime refundedAt,
         List<OrderProgressResponseVo> progress) {
 
     public static OrderAdminDetailResponseVo of(OrderEntity order, String storeName, String customerName,
-            String cancelReasonLabel) {
+            String cancelReasonLabel, OrderPaymentRowVo payment) {
         String address = order.getDeliveryAddressDetail() == null
                 ? order.getDeliveryAddress()
                 : order.getDeliveryAddress() + " · " + order.getDeliveryAddressDetail();
@@ -36,6 +41,8 @@ public record OrderAdminDetailResponseVo(
                 MaskingUtils.maskPhone(order.getReceiverPhone()), MaskingUtils.maskAddress(address),
                 order.getRequestMemo(), order.getItems().stream().map(OrderItemResponseVo::from).toList(),
                 order.getDeliveryFee(), order.getTotalAmount(),
+                payment == null ? null : payment.statusLabel(), payment == null ? null : payment.paymentMethod(),
+                payment == null ? null : payment.canceledAt(),
                 OrderProgressResponseVo.listOf(order, cancelReasonLabel));
     }
 }
