@@ -14,31 +14,43 @@ import {
     dayCount,
     lastDayOfMonth,
 } from "@/lib/utils/formatDateTime";
+import type { DatePeriod } from "@/types/period";
 
-const MAX_DAYS = 31;
-
-/** 조회 기간 직접 선택(시안 S5-3). 달력에서 시작일과 종료일을 차례로 누르고 "조회하기"를 눌러야 적용된다. */
+/** 조회 기간 선택(시안 S5-3). 달력에서 시작일과 종료일을 차례로 누르고 "조회하기"를 눌러야 적용된다. */
 export function PeriodDialog({
-    initialFrom,
-    initialTo,
+    title,
+    maxDays,
+    maxLabel,
+    listPresets = false,
+    initial,
     today,
     onClose,
     onApply,
 }: {
-    initialFrom: string;
-    initialTo: string;
+    title: string;
+    maxDays: number;
+    /** 안내 문구에 쓰는 최대 기간. 예) "1년" */
+    maxLabel: string;
+    /** 빠른 버튼에 "오늘"과 "전체"를 더한다. */
+    listPresets?: boolean;
+    /** null이면 전체 기간 */
+    initial: DatePeriod | null;
     today: string;
     onClose: () => void;
-    onApply: (from: string, to: string) => void;
+    onApply: (period: DatePeriod | null) => void;
 }) {
-    const [from, setFrom] = useState(initialFrom);
-    const [to, setTo] = useState(initialTo);
-    const [month, setMonth] = useState(() => toCalendarDate(initialFrom));
+    // 둘 다 빈 문자열이면 전체 기간이다
+    const [from, setFrom] = useState(initial?.from ?? "");
+    const [to, setTo] = useState(initial?.to ?? "");
+    const [month, setMonth] = useState(() =>
+        toCalendarDate(initial?.from ?? today),
+    );
     const lastDate = toCalendarDate(today);
     const days = to ? dayCount(from, to) : null;
-    const tooLong = days !== null && days > MAX_DAYS;
+    const tooLong = days !== null && days > maxDays;
     const lastMonth = addMonths(today.slice(0, 7), -1);
     const presets = [
+        ...(listPresets ? [{ label: "오늘", from: today, to: today }] : []),
         {
             label: "이번 달",
             from: addDays(today, 1 - Number(today.slice(8))),
@@ -49,10 +61,11 @@ export function PeriodDialog({
             from: `${lastMonth}-01`,
             to: lastDayOfMonth(lastMonth),
         },
+        ...(listPresets ? [{ label: "전체", from: "", to: "" }] : []),
     ];
     /** 기간을 다 골랐거나 시작일보다 앞을 누르면 시작일부터 다시 고른다. */
     function pick(date: string) {
-        if (to || date < from) {
+        if (!from || to || date < from) {
             setFrom(date);
             setTo("");
         } else {
@@ -61,17 +74,18 @@ export function PeriodDialog({
     }
 
     return (
-        <Dialog open title="기간 직접 선택" onClose={onClose}>
-            <div className="grid grid-cols-2 gap-2">
+        <Dialog open title={title} onClose={onClose}>
+            <div className="flex gap-2">
                 {presets.map((preset) => (
                     <Button
                         key={preset.label}
                         variant="secondary"
                         size="medium"
+                        className="flex-1 px-1!"
                         onClick={() => {
                             setFrom(preset.from);
                             setTo(preset.to);
-                            setMonth(toCalendarDate(preset.from));
+                            setMonth(toCalendarDate(preset.from || today));
                         }}
                     >
                         {preset.label}
@@ -79,8 +93,8 @@ export function PeriodDialog({
                 ))}
             </div>
             <dl className="flex items-center gap-3 rounded-md bg-bg-subtle px-4 py-3">
-                <PeriodDate label="시작일" date={from} />
-                <PeriodDate label="종료일" date={to} />
+                <PeriodDate label="시작일" date={from || "전체"} />
+                <PeriodDate label="종료일" date={to || (from ? "—" : "전체")} />
                 <dd className="text-label text-text-secondary">
                     {days !== null && `${days}일`}
                 </dd>
@@ -88,10 +102,14 @@ export function PeriodDialog({
             <Calendar
                 mode="range"
                 today={lastDate}
-                selected={{
-                    from: toCalendarDate(from),
-                    to: to ? toCalendarDate(to) : undefined,
-                }}
+                selected={
+                    from
+                        ? {
+                              from: toCalendarDate(from),
+                              to: to ? toCalendarDate(to) : undefined,
+                          }
+                        : undefined
+                }
                 onSelect={(_, date) => pick(fromCalendarDate(date))}
                 month={month}
                 onMonthChange={setMonth}
@@ -103,9 +121,9 @@ export function PeriodDialog({
                 className={`text-label ${tooLong ? "text-danger-text" : "text-text-tertiary"}`}
             >
                 {tooLong
-                    ? "한 번에 31일까지 볼 수 있어요. 날짜를 다시 골라 주세요"
-                    : to
-                      ? "시작일과 종료일을 차례로 누르세요. 31일까지 볼 수 있어요."
+                    ? `한 번에 ${maxLabel}까지 볼 수 있어요. 날짜를 다시 골라 주세요`
+                    : to || !from
+                      ? `시작일과 종료일을 차례로 누르세요. ${maxLabel}까지 볼 수 있어요.`
                       : "종료일을 누르세요. 하루만 보려면 같은 날을 다시 누르세요."}
             </p>
             <div className="grid grid-cols-2 gap-2 md:flex md:justify-end">
@@ -114,8 +132,8 @@ export function PeriodDialog({
                 </Button>
                 <Button
                     size="medium"
-                    disabled={!to || tooLong}
-                    onClick={() => onApply(from, to)}
+                    disabled={(from !== "" && !to) || tooLong}
+                    onClick={() => onApply(from ? { from, to } : null)}
                 >
                     조회하기
                 </Button>
@@ -129,7 +147,7 @@ function PeriodDate({ label, date }: { label: string; date: string }) {
         <div className="flex-1">
             <dt className="text-caption text-text-tertiary">{label}</dt>
             <dd className="text-body font-bold text-text-primary tabular-nums">
-                {date || "—"}
+                {date}
             </dd>
         </div>
     );

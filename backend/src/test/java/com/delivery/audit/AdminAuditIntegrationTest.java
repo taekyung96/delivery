@@ -1,6 +1,7 @@
 package com.delivery.audit;
 
 import com.delivery.auth.jwt.JwtProvider;
+import com.delivery.global.config.ClockConfig;
 import com.delivery.mail.service.MailAdminService;
 import com.delivery.mail.service.MailCampaignDispatcher;
 import com.delivery.mail.service.MailCampaignService;
@@ -35,6 +36,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -324,8 +326,9 @@ class AdminAuditIntegrationTest {
         list("q={q}&page=1", marker + "운영").andExpect(jsonPath("$.data.items.length()").value(3));
         list("q={q}", "%할인").andExpect(jsonPath("$.data.counts.all").value(1));
         list("q={q}", marker + " a_b").andExpect(jsonPath("$.data.counts.all").value(1));
+        LocalDate today = LocalDate.now(ClockConfig.SERVICE_ZONE);
         // 묶음 필터는 건수에 걸리지 않고, 기간은 걸린다
-        list("q={q}&type=MAIL&days=30", marker)
+        list("q={q}&type=MAIL&from={from}&to={to}", marker, today.minusDays(29), today)
                 .andExpect(jsonPath("$.data.counts.all").value(22))
                 .andExpect(jsonPath("$.data.totalCount").value(1))
                 .andExpect(jsonPath("$.data.items[0].actionLabel").value("템플릿 등록"))

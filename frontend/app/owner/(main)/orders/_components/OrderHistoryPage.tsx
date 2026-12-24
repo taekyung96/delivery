@@ -9,10 +9,7 @@ import { ListToolbar } from "@/components/common/ListToolbar";
 import { OrderDetailPanel } from "@/components/common/OrderDetailPanel";
 import { OrderStatusBadge } from "@/components/common/OrderStatusBadge";
 import { Pagination } from "@/components/common/Pagination";
-import {
-    PeriodSelect,
-    type PeriodDays,
-} from "@/components/common/PeriodSelect";
+import { PeriodField } from "@/components/common/PeriodField";
 import { SearchField } from "@/components/common/SearchField";
 import {
     TABLE_WRAP_CLASS,
@@ -27,7 +24,9 @@ import { useOrderDetail } from "@/hooks/useOrderDetail";
 import { fetchOrderHistory } from "@/lib/api/order";
 import { formatFullDateTime } from "@/lib/utils/formatDateTime";
 import { formatPrice } from "@/lib/utils/formatPrice";
+import { recentPeriod } from "@/lib/utils/seoulTime";
 import type { OrderHistoryFilter } from "@/types/adminQuery";
+import type { DatePeriod } from "@/types/period";
 
 const STATUS_FILTERS = [
     { value: null, label: "전체", countKey: "all" },
@@ -50,15 +49,17 @@ export function OrderHistoryPage() {
     const detail = useOrderDetail(orderId, null);
 
     const [status, setStatus] = useState<OrderHistoryFilter | null>(null);
-    const [days, setDays] = useState<PeriodDays>(7);
+    const [period, setPeriod] = useState<DatePeriod | null>(() =>
+        recentPeriod(7),
+    );
     const [q, setQ] = useState("");
     const [page, setPage] = useState(0);
     const { data, loading, error } = useLoad(
-        JSON.stringify([status, days, q, page]),
+        JSON.stringify([status, period, q, page]),
         () =>
             fetchOrderHistory({
                 status: status ?? undefined,
-                days: days || undefined,
+                ...period,
                 q,
                 page,
             }),
@@ -105,11 +106,10 @@ export function OrderHistoryPage() {
                             />
                         }
                         period={
-                            <PeriodSelect
-                                options={[1, 7, 30, 90, 0]}
-                                value={days}
+                            <PeriodField
+                                value={period}
                                 onChange={(next) => {
-                                    setDays(next);
+                                    setPeriod(next);
                                     setPage(0);
                                 }}
                             />
@@ -118,6 +118,7 @@ export function OrderHistoryPage() {
                             <SearchField
                                 label="주문번호로 찾기"
                                 placeholder="주문번호로 찾기"
+                                widthClass="md:w-40 xl:w-70"
                                 onSearch={(keyword) => {
                                     setQ(keyword);
                                     setPage(0);

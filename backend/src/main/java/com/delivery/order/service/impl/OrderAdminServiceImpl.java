@@ -3,7 +3,7 @@ package com.delivery.order.service.impl;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.response.PageResponseVo;
-import com.delivery.global.util.PeriodUtils;
+import com.delivery.global.util.DatePeriod;
 import com.delivery.global.util.SqlUtils;
 import com.delivery.order.entity.OrderEntity;
 import com.delivery.order.mapper.OrderMapper;
@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
-import java.time.OffsetDateTime;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -41,11 +41,11 @@ public class OrderAdminServiceImpl implements OrderAdminService {
 
     @Override
     public PageResponseVo<OrderAdminListItemResponseVo, OrderAdminCountsVo> listOrders(String status, String q,
-            Integer days, int page) {
+            LocalDate from, LocalDate to, int page) {
         String filter = status == null || status.isBlank() ? null : status;
-        OffsetDateTime since = PeriodUtils.since(days, clock);
+        DatePeriod period = DatePeriod.of(from, to);
         String keywordLike = q == null || q.isBlank() ? null : SqlUtils.containsPattern(q.trim());
-        OrderAdminCountsVo counts = orderMapper.countOrders(keywordLike, since);
+        OrderAdminCountsVo counts = orderMapper.countOrders(keywordLike, period);
         long totalCount = filter == null ? counts.all() : switch (filter) {
             case "PAID" -> counts.paid();
             case "COOKING" -> counts.cooking();
@@ -56,9 +56,9 @@ public class OrderAdminServiceImpl implements OrderAdminService {
         };
         int safePage = Math.max(page, 0);
         // 오래된 환불 실패도 놓치지 않게 기간을 걸지 않는다
-        OffsetDateTime listSince = "REFUND_FAILED".equals(filter) ? null : since;
+        DatePeriod listPeriod = "REFUND_FAILED".equals(filter) ? DatePeriod.ALL : period;
         List<OrderAdminListItemResponseVo> items = orderMapper
-                .findOrders(filter, keywordLike, null, listSince, (long) safePage * PageResponseVo.PAGE_SIZE,
+                .findOrders(filter, keywordLike, null, listPeriod, (long) safePage * PageResponseVo.PAGE_SIZE,
                         PageResponseVo.PAGE_SIZE)
                 .stream()
                 .map(row -> new OrderAdminListItemResponseVo(OrderListItemResponseVo.from(row), row.refundFailed()))
@@ -77,7 +77,7 @@ public class OrderAdminServiceImpl implements OrderAdminService {
 
     @Override
     public List<OrderListItemResponseVo> findRecentOrders(Long storeId, int limit) {
-        return orderMapper.findOrders(null, null, storeId, null, 0, limit).stream()
+        return orderMapper.findOrders(null, null, storeId, DatePeriod.ALL, 0, limit).stream()
                 .map(OrderListItemResponseVo::from)
                 .toList();
     }

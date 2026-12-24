@@ -147,7 +147,7 @@ class MailCampaignIntegrationTest {
         assertThat(done.resendableCount()).isEqualTo(1);
         assertThat(historyCount()).isEqualTo(2);
         assertThat(campaignService.list(null, "12월 점검", 0).items()).isNotEmpty();
-        assertThat(mailAdminService.listHistories(new AdminScope(0L, 1, true), null, "b@example.com", null, 0).items())
+        assertThat(mailAdminService.listHistories(new AdminScope(0L, 1, true), null, "b@example.com", null, null, 0).items())
                 .anySatisfy(item -> assertThat(item.campaignName()).isEqualTo("12월 점검"));
 
         willDoNothing().given(mailSender).send(any(MimeMessage.class));
@@ -231,7 +231,7 @@ class MailCampaignIntegrationTest {
     void newTemplate_testSend_recordsHistoryWithoutTemplate_andSystemTemplateCannotBeDeleted() {
         assertThat(mailAdminService.testSend(null, new MailPreviewRequestVo("{v1} 안내", "<p>{userName}</p>", null,
                 List.of(new MailVariableRequestVo("v1", "담당자", "박", true, null))), adminId).sent()).isTrue();
-        assertThat(mailAdminService.listHistories(new AdminScope(0L, 1, true), null, "캠페인테스트", null, 0).items())
+        assertThat(mailAdminService.listHistories(new AdminScope(0L, 1, true), null, "캠페인테스트", null, null, 0).items())
                 .anySatisfy(item -> assertThat(item.templateName()).isEqualTo("저장 전 템플릿"));
         assertThatThrownBy(() -> mailAdminService.deleteTemplate("OWNER_PASSWORD_SETUP"))
                 .isInstanceOf(BusinessException.class);

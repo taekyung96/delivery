@@ -6,6 +6,8 @@ import com.delivery.audit.vo.AdminAuditCountsVo;
 import com.delivery.audit.vo.AdminAuditItemResponseVo;
 import com.delivery.global.response.PageResponseVo;
 
+import java.time.LocalDate;
+
 /**
  * 운영자 작업 기록. 기록은 바꾸는 작업의 트랜잭션에 함께 들어간다 — 기록이 실패하면 작업도 취소된다.
  */
@@ -21,5 +23,5 @@ public interface AdminAuditService {
     void record(Long adminUserId, String clientIp, AuditAction action, String targetName, String detail);
 
     PageResponseVo<AdminAuditItemResponseVo, AdminAuditCountsVo> list(AdminScope scope, String type, String q,
-            Integer days, int page);
+            LocalDate from, LocalDate to, int page);
 }

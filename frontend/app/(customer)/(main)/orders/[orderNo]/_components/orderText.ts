@@ -7,7 +7,10 @@ export function headingOf(order: CustomerOrder, now: number): [string, string] {
         case "PAYMENT_PENDING":
             return ["결제를 확인하고 있어요", "잠시만 기다려 주세요"];
         case "PAID":
-            return ["주문을 확인하고 있어요", "가게가 수락하면 알려드릴게요"];
+            return [
+                "주문을 확인하고 있어요",
+                "가게가 수락하면 이 화면이 바뀌어요",
+            ];
         case "COOKING":
             return ["음식을 만들고 있어요", cookingText(order, now)];
         case "COMPLETED":
@@ -24,7 +27,7 @@ function cookingText(
     { acceptedAt, expectedCookMinutes }: CustomerOrder,
     now: number,
 ): string {
-    const notice = "조리가 끝나면 바로 알려드릴게요";
+    const notice = "조리가 끝나면 이 화면이 바뀌어요";
     if (!acceptedAt || !expectedCookMinutes) {
         return notice;
     }

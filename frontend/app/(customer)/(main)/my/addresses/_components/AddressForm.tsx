@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { AddressSearchField } from "@/components/common/AddressSearchField";
 import { Button } from "@/components/common/Button";
 import { CheckboxField } from "@/components/common/CheckboxField";
 import { Chip } from "@/components/common/Chip";
-import { TextAreaField } from "@/components/common/TextAreaField";
 import { TextField } from "@/components/common/TextField";
 import { useToast } from "@/components/common/Toast";
 import { BottomBar } from "@/components/layout/BottomBar";
@@ -13,7 +13,6 @@ import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { messageOf } from "@/lib/api/client";
 import { isPhone } from "@/lib/utils/phone";
 import type { UserAddress, UserAddressInput } from "@/types/my";
-import { AddressSearchDialog } from "./AddressSearchDialog";
 
 const PRESET_NAMES = ["집", "회사"];
 
@@ -44,7 +43,6 @@ export function AddressForm({
         !PRESET_NAMES.includes(form.addressName),
     );
     const [errors, setErrors] = useState<Errors>({});
-    const [searching, setSearching] = useState(false);
     const { run, pending } = useAsyncAction();
     const { showToast } = useToast();
 
@@ -145,27 +143,12 @@ export function AddressForm({
                             />
                         )}
                     </div>
-                    <div className="flex items-start gap-2">
-                        <div className="min-w-0 flex-1">
-                            <TextAreaField
-                                id="address"
-                                label="주소"
-                                readOnly
-                                className="w-full read-only:bg-bg-subtle"
-                                value={form.address}
-                                error={errors.address}
-                                onClick={() => setSearching(true)}
-                            />
-                        </div>
-                        <Button
-                            variant="secondary"
-                            size="medium"
-                            className="mt-7 h-13 shrink-0"
-                            onClick={() => setSearching(true)}
-                        >
-                            주소 검색
-                        </Button>
-                    </div>
+                    <AddressSearchField
+                        id="address"
+                        value={form.address}
+                        error={errors.address}
+                        onChange={(address) => change({ address })}
+                    />
                     <TextField
                         label="상세주소"
                         placeholder="예) 4층 401호"
@@ -204,15 +187,6 @@ export function AddressForm({
                     </Button>
                 </BottomBar>
             </form>
-            {searching && (
-                <AddressSearchDialog
-                    onClose={() => setSearching(false)}
-                    onSelect={(address) => {
-                        change({ address });
-                        setSearching(false);
-                    }}
-                />
-            )}
         </main>
     );
 }

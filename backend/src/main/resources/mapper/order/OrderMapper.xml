@@ -44,8 +44,9 @@
 
     <sql id="adminFilter">
         <include refid="adminKeyword"/>
-        <if test="since != null">
-            AND o.created_at &gt;= #{since}
+        <if test="period.since != null">
+            AND o.created_at &gt;= #{period.since}
+            AND o.created_at &lt; #{period.until}
         </if>
     </sql>
 
@@ -124,8 +125,9 @@
         o.store_id = #{storeId}
         AND o.paid_at IS NOT NULL
         AND (o.order_status = 'COMPLETED' OR (o.order_status = 'CANCELED' AND o.canceled_by &lt;&gt; 'SYSTEM'))
-        <if test="since != null">
-            AND o.paid_at &gt;= #{since}
+        <if test="period.since != null">
+            AND o.paid_at &gt;= #{period.since}
+            AND o.paid_at &lt; #{period.until}
         </if>
     </sql>
 

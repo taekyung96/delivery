@@ -5,7 +5,7 @@ import com.delivery.global.config.ClockConfig;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.response.PageResponseVo;
-import com.delivery.global.util.PeriodUtils;
+import com.delivery.global.util.DatePeriod;
 import com.delivery.global.util.SqlUtils;
 import com.delivery.menu.service.MenuService;
 import com.delivery.menu.vo.MenuItemResponseVo;
@@ -71,15 +71,16 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public OrderHistoryResponseVo findHistory(Long ownerUserId, String status, String q, Integer days, int page) {
+    public OrderHistoryResponseVo findHistory(Long ownerUserId, String status, String q, LocalDate from,
+            LocalDate to, int page) {
         String filter = status == null || status.isBlank() ? null : status;
-        OffsetDateTime since = PeriodUtils.since(days, clock);
+        DatePeriod period = DatePeriod.of(from, to);
         String keywordLike = q == null || q.isBlank() ? null : SqlUtils.containsPattern(q.trim());
         int safePage = Math.max(page, 0);
         Long storeId = storeService.findMyStore(ownerUserId).map(StoreDetailResponseVo::storeId).orElse(null);
         OrderHistoryCountsVo counts = storeId == null
                 ? new OrderHistoryCountsVo(0, 0, 0)
-                : orderMapper.countHistories(storeId, keywordLike, since);
+                : orderMapper.countHistories(storeId, keywordLike, period);
         long totalCount = filter == null ? counts.all() : switch (filter) {
             case "COMPLETED" -> counts.completed();
             case "CLOSED" -> counts.closed();
@@ -90,13 +91,13 @@ public class OrderServiceImpl implements OrderService {
                     new OrderSalesVo(0, 0));
         }
         List<OrderListItemResponseVo> items = orderMapper
-                .findHistories(storeId, filter, keywordLike, since, (long) safePage * PageResponseVo.PAGE_SIZE,
+                .findHistories(storeId, filter, keywordLike, period, (long) safePage * PageResponseVo.PAGE_SIZE,
                         PageResponseVo.PAGE_SIZE)
                 .stream()
                 .map(OrderListItemResponseVo::from)
                 .toList();
         return new OrderHistoryResponseVo(PageResponseVo.of(items, safePage, totalCount, counts),
-                orderMapper.sumSales(storeId, since));
+                orderMapper.sumSales(storeId, period));
     }
 
     @Override

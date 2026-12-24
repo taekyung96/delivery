@@ -1,5 +1,6 @@
 package com.delivery.mail.service.impl;
 
+import java.time.LocalDate;
 import java.util.Objects;
 import java.util.ArrayList;
 import com.delivery.auth.service.PasswordSetupMailer;
@@ -14,7 +15,7 @@ import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.util.CryptoUtils;
 import com.delivery.global.response.PageResponseVo;
 import com.delivery.global.util.MaskingUtils;
-import com.delivery.global.util.PeriodUtils;
+import com.delivery.global.util.DatePeriod;
 import com.delivery.global.util.SqlUtils;
 import com.delivery.mail.entity.MailTemplateEntity;
 import com.delivery.mail.entity.MailTemplateVariable;
@@ -186,10 +187,10 @@ public class MailAdminServiceImpl implements MailAdminService {
 
     @Override
     @Transactional(readOnly = true)
-    public MailHistoryListResponseVo listHistories(AdminScope scope, String result, String q, Integer days,
-            int page) {
+    public MailHistoryListResponseVo listHistories(AdminScope scope, String result, String q, LocalDate from,
+            LocalDate to, int page) {
         Boolean success = parseResult(result);
-        OffsetDateTime since = PeriodUtils.since(days, clock);
+        DatePeriod period = DatePeriod.of(from, to);
         String emailHash = null;
         String nameLike = null;
         String keyword = q == null ? "" : q.trim();
@@ -198,11 +199,11 @@ public class MailAdminServiceImpl implements MailAdminService {
         } else if (!keyword.isEmpty()) {
             nameLike = SqlUtils.containsPattern(keyword);
         }
-        MailHistoryCountsVo counts = mailAdminMapper.countHistories(scope, emailHash, nameLike, since);
+        MailHistoryCountsVo counts = mailAdminMapper.countHistories(scope, emailHash, nameLike, period);
         long totalCount = success == null ? counts.all() : success ? counts.success() : counts.fail();
         int safePage = Math.max(page, 0);
         List<MailHistoryItemResponseVo> items = mailAdminMapper
-                .findHistories(scope, success, emailHash, nameLike, since, (long) safePage * HISTORY_PAGE_SIZE,
+                .findHistories(scope, success, emailHash, nameLike, period, (long) safePage * HISTORY_PAGE_SIZE,
                         HISTORY_PAGE_SIZE)
                 .stream()
                 .map(this::toHistoryItem)

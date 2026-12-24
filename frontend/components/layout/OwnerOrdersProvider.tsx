@@ -21,6 +21,8 @@ import type { OrderBoard, OrderDetail } from "@/types/order";
 
 /** 주문 조회에 실패했을 때 다시 조회하기까지의 시간. */
 const RETRY_MS = 5000;
+/** 처리하지 않은 새 주문이 있는 동안 알림음을 다시 울리는 간격. */
+const REPEAT_SOUND_MS = 30_000;
 const BOARD_PATH = "/owner";
 
 interface OwnerOrdersContextValue {
@@ -63,8 +65,8 @@ function applyOrder(board: OrderBoard, order: OrderDetail): OrderBoard {
 }
 
 /**
- * 오늘의 주문과 새 주문 알림을 사장님 화면 전체에 공급한다. 어느 화면에 있든 알림음이 나고,
- * 주문 접수 화면이 아니면 토스트로도 알린다. `OwnerStoreProvider` 안에서 쓴다.
+ * 오늘의 주문과 새 주문 알림을 사장님 화면 전체에 공급한다. 어느 화면에 있든 알림음이
+ * 수락·거절할 때까지 되풀이되고, 주문 접수 화면이 아니면 토스트로도 알린다. `OwnerStoreProvider` 안에서 쓴다.
  */
 export function OwnerOrdersProvider({ children }: { children: ReactNode }) {
     const router = useRouter();
@@ -148,6 +150,15 @@ export function OwnerOrdersProvider({ children }: { children: ReactNode }) {
         const timer = setTimeout(reload, RETRY_MS);
         return () => clearTimeout(timer);
     }, [failure, reload]);
+
+    const waiting = (board?.newOrders.length ?? 0) > 0;
+    useEffect(() => {
+        if (!waiting) {
+            return;
+        }
+        const timer = setInterval(playSound, REPEAT_SOUND_MS);
+        return () => clearInterval(timer);
+    }, [waiting, playSound]);
 
     const { disconnected } = useOrderStream(store != null, reload);
 

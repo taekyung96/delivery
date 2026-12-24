@@ -1,6 +1,7 @@
 package com.delivery.mail;
 
 import com.delivery.adminrole.vo.AdminScope;
+import com.delivery.global.config.ClockConfig;
 import com.delivery.support.AdminContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +24,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.Properties;
 import java.util.UUID;
 
@@ -107,15 +109,16 @@ class MailAdminIntegrationTest {
                 + "success_yn, failure_reason, sent_at) SELECT template_code, user_id, recipient_email_enc, 'N', "
                 + "'MailSendException', now() - interval '40 days' FROM tb_mail_send_history WHERE user_id = ?", userId);
 
-        MailHistoryListResponseVo all = mailAdminService.listHistories(new AdminScope(0L, 1, true), null, tag, null, 0);
+        LocalDate today = LocalDate.now(ClockConfig.SERVICE_ZONE);
+        MailHistoryListResponseVo all = mailAdminService.listHistories(new AdminScope(0L, 1, true), null, tag, null, null, 0);
         assertThat(all.counts().all()).isEqualTo(2);
         assertThat(all.counts().success()).isEqualTo(1);
         assertThat(all.counts().fail()).isEqualTo(1);
         assertThat(all.items().get(0).test()).isTrue();
         assertThat(all.items().get(0).maskedEmail()).contains("****").isNotEqualTo(email);
         assertThat(all.items().get(1).test()).isFalse();
-        assertThat(mailAdminService.listHistories(new AdminScope(0L, 1, true), "FAIL", tag, 30, 0).items()).isEmpty();
-        assertThat(mailAdminService.listHistories(new AdminScope(0L, 1, true), "FAIL", tag, 90, 0).totalCount()).isEqualTo(1);
-        assertThat(mailAdminService.listHistories(new AdminScope(0L, 1, true), null, email, 7, 0).totalCount()).isEqualTo(1);
+        assertThat(mailAdminService.listHistories(new AdminScope(0L, 1, true), "FAIL", tag, today.minusDays(29), today, 0).items()).isEmpty();
+        assertThat(mailAdminService.listHistories(new AdminScope(0L, 1, true), "FAIL", tag, today.minusDays(89), today, 0).totalCount()).isEqualTo(1);
+        assertThat(mailAdminService.listHistories(new AdminScope(0L, 1, true), null, email, today.minusDays(6), today, 0).totalCount()).isEqualTo(1);
     }
 }

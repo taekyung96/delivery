@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AddressSearchField } from "@/components/common/AddressSearchField";
 import { AddressSummary } from "@/components/common/AddressSummary";
 import { AmountSummary } from "@/components/common/AmountSummary";
 import { Button } from "@/components/common/Button";
@@ -80,16 +81,19 @@ export function CheckoutForm({
     const { showToast } = useToast();
     const { widgets, failed } = useTossWidgets(quote.totalAmount);
 
+    function change(name: keyof DeliveryInfo, value: string) {
+        const next = { ...form, [name]: value };
+        setForm(next);
+        writeCheckoutForm(next);
+        setErrors({ ...errors, [name]: undefined });
+    }
+
     function field(name: keyof DeliveryInfo) {
         return {
             value: form[name],
             error: errors[name],
-            onChange: (event: { target: { value: string } }) => {
-                const next = { ...form, [name]: event.target.value };
-                setForm(next);
-                writeCheckoutForm(next);
-                setErrors({ ...errors, [name]: undefined });
-            },
+            onChange: (event: { target: { value: string } }) =>
+                change(name, event.target.value),
         };
     }
 
@@ -212,20 +216,21 @@ export function CheckoutForm({
                                         role="alert"
                                         className="text-caption text-danger-text"
                                     >
-                                        {addressError}. 주소를 직접 적어 주세요
+                                        {addressError}. 주소를 검색해 주세요
                                     </p>
                                 )}
-                                <TextField
-                                    id="deliveryAddress"
-                                    label="주소"
-                                    autoComplete="street-address"
-                                    maxLength={200}
+                                <AddressSearchField
                                     {...field("deliveryAddress")}
+                                    id="deliveryAddress"
+                                    onChange={(address) =>
+                                        change("deliveryAddress", address)
+                                    }
                                 />
                                 <div className="grid gap-3 md:grid-cols-2">
                                     <TextField
                                         id="deliveryAddressDetail"
                                         label="상세주소"
+                                        placeholder="예) 4층 401호"
                                         maxLength={100}
                                         {...field("deliveryAddressDetail")}
                                     />

@@ -9,6 +9,7 @@ import { FilterChips } from "@/components/common/FilterChips";
 import { ListCard } from "@/components/common/ListCard";
 import { MenuRanking } from "@/components/common/MenuRanking";
 import { PageLoading } from "@/components/common/PageLoading";
+import { PeriodDialog } from "@/components/common/PeriodDialog";
 import { SectionCard } from "@/components/common/SectionCard";
 import { StatCard } from "@/components/common/StatCard";
 import {
@@ -28,7 +29,6 @@ import {
 } from "@/lib/utils/formatDateTime";
 import { formatPrice } from "@/lib/utils/formatPrice";
 import type { SalesReport } from "@/types/sales";
-import { PeriodDialog } from "./PeriodDialog";
 
 /** 칩 값. 숫자는 오늘까지의 날 수, 0은 직접 선택. */
 const PERIODS = [
@@ -139,13 +139,20 @@ export function SalesPage() {
             </PageBody>
             {dialogOpen && today && (
                 <PeriodDialog
-                    initialFrom={range?.from ?? today}
-                    initialTo={range && range.to <= today ? range.to : today}
+                    title="기간 직접 선택"
+                    maxDays={MAX_DAYS}
+                    maxLabel="31일"
+                    initial={{
+                        from: range?.from ?? today,
+                        to: range && range.to <= today ? range.to : today,
+                    }}
                     today={today}
                     onClose={() => setDialogOpen(false)}
-                    onApply={(start, end) => {
+                    onApply={(period) => {
                         setDialogOpen(false);
-                        show(start, end);
+                        if (period) {
+                            show(period.from, period.to);
+                        }
                     }}
                 />
             )}

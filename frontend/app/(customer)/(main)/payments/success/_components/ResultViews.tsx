@@ -81,7 +81,7 @@ export function SuccessScreen({ result }: { result: PaymentResult }) {
                     />
                 }
                 title="주문이 접수됐어요"
-                description="가게에서 주문을 확인하면 알려드릴게요"
+                description="가게가 수락했는지 주문 상태에서 볼 수 있어요"
                 actions={
                     <>
                         <Link

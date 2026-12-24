@@ -1,6 +1,7 @@
 package com.delivery.support;
 
 import com.delivery.auth.jwt.JwtProvider;
+import com.delivery.global.config.ClockConfig;
 import com.delivery.user.entity.UserRole;
 import com.delivery.user.service.UserService;
 import jakarta.persistence.EntityManager;
@@ -13,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -39,6 +41,8 @@ public abstract class AdminQueryIntegrationSupport {
 
     @Autowired
     protected EntityManager entityManager;
+
+    protected final LocalDate today = LocalDate.now(ClockConfig.SERVICE_ZONE);
 
     /** 다른 로컬 데이터와 겹치지 않는 검색어. */
     protected final String marker = "it" + UUID.randomUUID().toString().substring(0, 8);

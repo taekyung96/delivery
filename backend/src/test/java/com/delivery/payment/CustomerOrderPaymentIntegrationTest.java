@@ -1,6 +1,7 @@
 package com.delivery.payment;
 
 import com.delivery.auth.jwt.JwtProvider;
+import com.delivery.global.config.ClockConfig;
 import com.delivery.menu.service.MenuService;
 import com.delivery.menu.vo.MenuItemResponseVo;
 import com.delivery.menu.vo.MenuSaveRequestVo;
@@ -35,6 +36,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -365,10 +367,12 @@ class CustomerOrderPaymentIntegrationTest {
         try {
             Cookie admin = cookie(adminId, UserRole.ADMIN);
             long orderId = orderId(orderNo);
+            LocalDate today = LocalDate.now(ClockConfig.SERVICE_ZONE);
             // 기간을 좁혀도 환불 실패는 전체 기간에서 찾는다
             jdbcTemplate.update("UPDATE tb_order SET created_at = now() - interval '40 days' WHERE order_no = ?",
                     orderNo);
-            mockMvc.perform(get("/api/admin/orders?status=REFUND_FAILED&days=1&q={no}", orderNo).cookie(admin))
+            mockMvc.perform(get("/api/admin/orders?status=REFUND_FAILED&from={today}&to={today}&q={no}",
+                            today, today, orderNo).cookie(admin))
                     .andExpect(jsonPath("$.data.counts.all").value(0))
                     .andExpect(jsonPath("$.data.counts.refundFailed").value(1))
                     .andExpect(jsonPath("$.data.totalCount").value(1))

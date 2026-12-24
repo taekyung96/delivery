@@ -96,7 +96,7 @@ class OrderQueryIntegrationTest extends AdminQueryIntegrationSupport {
         jdbcTemplate.update("UPDATE tb_order SET created_at = now() - interval '2 days' WHERE order_id = ?",
                 old.getOrderId());
 
-        fetch(adminCookie(), "/api/admin/orders?q={q}&days=1&status=CLOSED", marker)
+        fetch(adminCookie(), "/api/admin/orders?q={q}&from={today}&to={today}&status=CLOSED", marker, today, today)
                 .andExpect(jsonPath("$.data.counts.all").value(2))
                 .andExpect(jsonPath("$.data.counts.paid").value(1))
                 .andExpect(jsonPath("$.data.counts.completed").value(0))
@@ -125,7 +125,8 @@ class OrderQueryIntegrationTest extends AdminQueryIntegrationSupport {
         completed(paidOrder(otherId, createStore(otherId, marker + "b", "CHICKEN"), 99000, false,
                 OffsetDateTime.now()));
 
-        fetch(cookie(ownerId, UserRole.OWNER), "/api/owner/orders/history?days=7&status=CLOSED")
+        fetch(cookie(ownerId, UserRole.OWNER), "/api/owner/orders/history?from={from}&to={to}&status=CLOSED",
+                today.minusDays(6), today)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.counts.all").value(3))
                 .andExpect(jsonPath("$.data.counts.completed").value(2))
@@ -136,6 +137,13 @@ class OrderQueryIntegrationTest extends AdminQueryIntegrationSupport {
         fetch(cookie(ownerId, UserRole.OWNER), "/api/owner/orders/history")
                 .andExpect(jsonPath("$.data.counts.all").value(4))
                 .andExpect(jsonPath("$.data.sales.amount").value(37000));
+        // 종료일 다음 날부터의 주문은 넣지 않는다
+        fetch(cookie(ownerId, UserRole.OWNER), "/api/owner/orders/history?from={from}&to={to}",
+                today.minusDays(60), today.minusDays(7))
+                .andExpect(jsonPath("$.data.counts.all").value(1))
+                .andExpect(jsonPath("$.data.sales.amount").value(14000));
+        fetch(cookie(ownerId, UserRole.OWNER), "/api/owner/orders/history?from={from}", today)
+                .andExpect(status().isBadRequest());
         // 가게가 없는 사장님은 빈 목록
         fetch(cookie(createOwner(marker), UserRole.OWNER), "/api/owner/orders/history")
                 .andExpect(status().isOk())

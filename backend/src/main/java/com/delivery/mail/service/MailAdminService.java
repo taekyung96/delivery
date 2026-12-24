@@ -10,6 +10,7 @@ import com.delivery.mail.vo.MailTemplateSummaryResponseVo;
 import com.delivery.mail.vo.MailTemplateUpdateRequestVo;
 import com.delivery.mail.vo.MailTestSendResponseVo;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -43,7 +44,9 @@ public interface MailAdminService {
      *
      * @param result SUCCESS·FAIL, 없으면 전체
      * @param q      '@'가 있으면 이메일 정확 검색, 아니면 이름 부분 검색
-     * @param days   7·30·90, 없으면 전체 기간
+     * @param from   한국 날짜. to와 함께 없으면 전체 기간
+     * @param to     이 날짜까지(포함)
      */
-    MailHistoryListResponseVo listHistories(AdminScope scope, String result, String q, Integer days, int page);
+    MailHistoryListResponseVo listHistories(AdminScope scope, String result, String q, LocalDate from,
+            LocalDate to, int page);
 }

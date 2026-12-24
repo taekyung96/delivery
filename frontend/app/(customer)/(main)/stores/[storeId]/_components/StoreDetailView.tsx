@@ -9,11 +9,8 @@ import { StoreRating } from "@/components/common/StoreRating";
 import { StoreOpenStatus } from "@/components/common/StoreOpenStatus";
 import { useToast } from "@/components/common/Toast";
 import { BottomBar } from "@/components/layout/BottomBar";
-import {
-    BackIcon,
-    CartIcon,
-    NextIcon,
-} from "@/components/layout/CustomerIcons";
+import { CartLink } from "@/components/layout/CartLink";
+import { BackIcon, NextIcon } from "@/components/layout/CustomerIcons";
 import { PageSlide } from "@/components/layout/PageSlide";
 import { useCart } from "@/hooks/useCart";
 import { useCartQuote } from "@/hooks/useCartQuote";
@@ -113,13 +110,7 @@ export function StoreDetailView({ storeId }: { storeId: number }) {
                             {formatPrice(store.minOrderAmount)}
                         </span>
                     </div>
-                    <Link
-                        href="/cart"
-                        aria-label="장바구니"
-                        className="flex size-11 items-center justify-center"
-                    >
-                        <CartIcon />
-                    </Link>
+                    <CartLink />
                 </header>
             )}
             <main className="mx-auto flex w-full max-w-300 flex-1 flex-col lg:gap-8 lg:px-6 lg:pt-8 lg:pb-16">
