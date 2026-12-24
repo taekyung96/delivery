@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { LINK_BUTTON_CLASS } from "@/components/common/Button";
 import { ChangeText } from "@/components/common/ChangeText";
 import { EmptyState } from "@/components/common/EmptyState";
 import { OwnerOnboarding } from "@/components/common/OwnerOnboarding";
@@ -194,7 +195,7 @@ function CurrentOrders() {
             <Link
                 href="/owner"
                 aria-label="주문 접수로 이동"
-                className="flex h-12 shrink-0 items-center rounded-md bg-primary px-5 text-body-sm font-bold text-text-on-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className={`${LINK_BUTTON_CLASS} shrink-0 gap-0!`}
             >
                 <span className="hidden md:inline">주문 접수로&nbsp;</span>
                 이동

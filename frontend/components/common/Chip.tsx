@@ -13,12 +13,12 @@ interface ChipProps {
 
 const SHAPE_CLASS = {
     pill: {
-        base: "h-10 rounded-full border px-4 text-label",
+        base: "h-10 rounded-full border px-4 text-label compact:h-9 compact:px-3",
         selected: "border-primary bg-primary text-text-on-primary",
         idle: "border-border-default bg-white text-text-secondary",
     },
     block: {
-        base: "h-12 rounded-md border-2 px-2 text-body tabular-nums",
+        base: "h-12 rounded-md border-2 px-2 text-body tabular-nums compact:h-10 compact:text-body-sm",
         selected: "border-primary bg-primary-subtle text-primary",
         idle: "border-border-strong bg-white text-text-button-secondary",
     },

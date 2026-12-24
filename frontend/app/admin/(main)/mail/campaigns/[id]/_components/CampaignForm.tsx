@@ -314,7 +314,7 @@ export function CampaignForm({
                                 onClick={() =>
                                     choose({ recipientSource: source.value })
                                 }
-                                className={`h-10 flex-1 rounded-sm text-label ${recipientSource === source.value ? "bg-white font-bold" : "text-text-secondary"}`}
+                                className={`h-10 compact:h-8 flex-1 rounded-sm text-label ${recipientSource === source.value ? "bg-white font-bold" : "text-text-secondary"}`}
                             >
                                 {source.label}
                             </button>

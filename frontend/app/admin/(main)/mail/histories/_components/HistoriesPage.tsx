@@ -64,6 +64,12 @@ export function HistoriesPage() {
     return (
         <MailSection>
             <ListToolbar
+                onReset={() => {
+                    setResult(null);
+                    setPeriod(recentPeriod(30));
+                    setQ("");
+                    setPage(0);
+                }}
                 filters={
                     <FilterChips<MailSendResult | null>
                         label="결과"
@@ -81,6 +87,7 @@ export function HistoriesPage() {
                 }
                 period={
                     <PeriodField
+                        label="보낸 날짜"
                         value={period}
                         onChange={(next) => {
                             setPeriod(next);
@@ -90,7 +97,8 @@ export function HistoriesPage() {
                 }
                 search={
                     <SearchField
-                        label="받는 사람 이름 또는 이메일 검색"
+                        heading="찾기"
+                        label="받는 사람 이름 또는 이메일로 찾기"
                         placeholder="받는 사람 이름 또는 이메일로 찾기"
                         onSearch={(keyword) => {
                             setQ(keyword);

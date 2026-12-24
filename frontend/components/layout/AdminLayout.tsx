@@ -105,7 +105,10 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     return (
         <AdminMenuContext value={{ menu, reload: reloadMenu }}>
             <MobileTopBarProvider>
-                <div className="flex min-h-screen flex-1 flex-col md:flex-row">
+                <div
+                    data-compact
+                    className="flex min-h-screen flex-1 flex-col md:flex-row"
+                >
                     <AppMobileTopBar
                         title={
                             forbidden

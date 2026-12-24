@@ -102,7 +102,7 @@ export function MailPreviewDialog({
                                 role="radio"
                                 aria-checked={device === value}
                                 onClick={() => setDevice(value)}
-                                className={`h-10 flex-1 rounded-sm text-label ${device === value ? "bg-white font-bold" : "text-text-secondary"}`}
+                                className={`h-10 compact:h-8 flex-1 rounded-sm text-label ${device === value ? "bg-white font-bold" : "text-text-secondary"}`}
                             >
                                 {value === "pc" ? "PC" : "모바일"}
                             </button>

@@ -64,6 +64,12 @@ export function AuditsPage() {
             <PageBody>
                 <div className="flex flex-col gap-3 md:gap-4">
                     <ListToolbar
+                        onReset={() => {
+                            setType(null);
+                            setPeriod(recentPeriod(30));
+                            setQ("");
+                            setPage(0);
+                        }}
                         filtersFirst
                         filters={
                             <FilterChips<AuditType | null>
@@ -78,6 +84,7 @@ export function AuditsPage() {
                         }
                         period={
                             <PeriodField
+                                label="작업일"
                                 value={period}
                                 onChange={(next) => {
                                     setPeriod(next);
@@ -87,6 +94,7 @@ export function AuditsPage() {
                         }
                         search={
                             <SearchField
+                                heading="찾기"
                                 label="운영자 또는 대상으로 찾기"
                                 placeholder="운영자 또는 대상으로 찾기"
                                 onSearch={(keyword) => {

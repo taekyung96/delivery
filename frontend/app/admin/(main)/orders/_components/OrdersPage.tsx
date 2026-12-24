@@ -73,6 +73,12 @@ function OrdersPage({ initialQ }: { initialQ: string }) {
             <PageBody>
                 <div className="flex flex-col gap-4">
                     <ListToolbar
+                        onReset={() => {
+                            setStatus(null);
+                            setPeriod(recentPeriod(1));
+                            setQ("");
+                            setPage(0);
+                        }}
                         filters={
                             <FilterChips<OrderAdminFilter | null>
                                 label="상태"
@@ -90,6 +96,7 @@ function OrdersPage({ initialQ }: { initialQ: string }) {
                         }
                         period={
                             <PeriodField
+                                label="접수일"
                                 value={refundFailedOnly ? null : period}
                                 disabled={refundFailedOnly}
                                 onChange={(next) => {
@@ -100,9 +107,10 @@ function OrdersPage({ initialQ }: { initialQ: string }) {
                         }
                         search={
                             <SearchField
+                                heading="찾기"
                                 label="주문번호 또는 가게로 찾기"
                                 placeholder="주문번호 또는 가게로 찾기"
-                                defaultValue={initialQ}
+                                defaultValue={q}
                                 onSearch={(keyword) => {
                                     setQ(keyword);
                                     setPage(0);

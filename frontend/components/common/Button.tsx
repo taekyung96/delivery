@@ -22,10 +22,10 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
     warning: "bg-warning-text text-text-on-primary",
 };
 
-/** large 56px(화면 아래 주요 버튼), medium 48px(사장님 화면·카드 안). */
+/** large 56px(화면 아래 주요 버튼), medium 48px(사장님·운영자 PC 화면은 40px). */
 const SIZE_CLASS: Record<ButtonSize, string> = {
     large: "h-14 rounded-lg text-subheading",
-    medium: "h-12 rounded-md text-body-sm",
+    medium: "h-12 rounded-md text-body-sm compact:h-10 compact:px-4 compact:text-label",
 };
 
 /** 스피너 크기 — large 버튼은 md, medium 버튼은 sm (ADR 0021). */

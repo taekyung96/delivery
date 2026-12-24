@@ -168,7 +168,7 @@ export function OptionGroupDialog({
                     <span className="text-label font-medium text-text-secondary">
                         최대 몇 개까지 고를 수 있나요?
                     </span>
-                    <div className="flex h-12 items-center justify-between rounded-md border border-border-default">
+                    <div className="flex h-12 compact:h-10 items-center justify-between rounded-md border border-border-default">
                         <button
                             type="button"
                             aria-label="줄이기"

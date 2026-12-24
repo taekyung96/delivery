@@ -36,7 +36,7 @@ export function AddressSearchField({
                 <Button
                     variant="secondary"
                     size="medium"
-                    className="mt-7 h-13 shrink-0"
+                    className="mt-7 h-13 shrink-0 compact:h-10"
                     onClick={() => setSearching(true)}
                 >
                     주소 검색

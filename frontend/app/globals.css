@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* 사장님·운영자 화면(data-compact)을 마우스를 쓰는 PC에서 볼 때만 적용한다. 터치 기기와 손님 화면은 원래 크기다. */
+@custom-variant compact {
+    @media (pointer: fine) and (width >= 48rem) {
+        &:where([data-compact] *) {
+            @slot;
+        }
+    }
+}
+
 @theme {
     --color-*: initial;
     --color-white: #ffffff;

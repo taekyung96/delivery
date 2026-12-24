@@ -80,6 +80,12 @@ export function LoginsPage() {
             <PageBody>
                 <div className="flex flex-col gap-4">
                     <ListToolbar
+                        onReset={() => {
+                            setResult(null);
+                            setPeriod(recentPeriod(7));
+                            setQ("");
+                            setPage(0);
+                        }}
                         filters={
                             <FilterChips<LoginResult | null>
                                 label="결과"
@@ -97,6 +103,7 @@ export function LoginsPage() {
                         }
                         period={
                             <PeriodField
+                                label="로그인 날짜"
                                 value={period}
                                 onChange={(next) => {
                                     setPeriod(next);
@@ -106,6 +113,7 @@ export function LoginsPage() {
                         }
                         search={
                             <SearchField
+                                heading="찾기"
                                 label="이름 또는 이메일로 찾기"
                                 placeholder="이름 또는 이메일로 찾기"
                                 onSearch={(keyword) => {
