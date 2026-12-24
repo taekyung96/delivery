@@ -137,6 +137,7 @@
 | `UNAUTHORIZED`          | 401       | 로그인이 필요함 (토큰 없음·만료)                                                |
 | `LOGIN_FAILED`          | 401       | 이메일 또는 비밀번호가 틀림 (3번째부터 `details.failureCount`)                  |
 | `LOGIN_LOCKED`          | 423       | 5번 실패로 30분 잠김 (`details.lockedUntil`)                                    |
+| `LOGIN_TOO_MANY_ATTEMPTS` | 429    | 같은 IP에서 10분 동안 30번 실패함. 비밀번호를 확인하지 않고 거절한다 (ADR 0046) |
 | `ACCOUNT_SUSPENDED`     | 403       | 정지된 계정 (비밀번호가 맞을 때만)                                              |
 | `IP_NOT_ALLOWED`        | 403       | 허용하지 않은 IP의 운영자 (비밀번호가 맞을 때만, ADR 0045). `details.clientIp`  |
 | `PASSWORD_CHANGE_REQUIRED` | 403    | 비밀번호를 바꾸기 전에는 쓸 수 없는 API                                         |

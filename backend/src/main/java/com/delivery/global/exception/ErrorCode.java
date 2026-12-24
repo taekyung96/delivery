@@ -12,6 +12,7 @@ public enum ErrorCode {
     FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없어요"),
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 맞지 않아요"),
     LOGIN_LOCKED(HttpStatus.LOCKED, "로그인을 잠시 할 수 없어요"),
+    LOGIN_TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "로그인을 너무 많이 시도했어요. 10분 뒤에 다시 시도해 주세요"),
     PASSWORD_POLICY_VIOLATION(HttpStatus.BAD_REQUEST,
             "비밀번호 조합 규칙에 맞지 않아요 (영문 대문자·소문자·숫자·특수문자 중 3종 이상이면 8자 이상, 2종 이상이면 10자 이상)"),
     PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN, "비밀번호를 먼저 바꿔 주세요"),

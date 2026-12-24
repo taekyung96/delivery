@@ -1,5 +1,8 @@
 # 테스트 공통 설정 — 예약 발송은 끄고, 작업 메서드는 테스트가 직접 부른다
 app:
+    auth:
+        # 모든 테스트가 같은 IP(127.0.0.1)로 로그인에 실패하므로 제한에 걸리지 않게 한다
+        login-ip-failure-limit: 100000
     mail:
         campaign:
             scheduler-enabled: false

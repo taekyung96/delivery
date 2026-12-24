@@ -6,6 +6,7 @@
 # Claude Code 개인 설정
 .claude/settings.local.json
 CLAUDE.local.md
+.mcp.json
 
 # 백엔드 빌드
 backend/build/

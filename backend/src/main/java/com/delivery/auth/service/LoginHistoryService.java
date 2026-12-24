@@ -33,6 +33,9 @@ public interface LoginHistoryService {
      */
     long countFailuresSince(Long userId, String failureReason, OffsetDateTime since);
 
+    /** 이 IP(IPv6는 같은 /64)에서 비밀번호·2차 인증 코드를 틀린 수. 잠긴 계정에 시도한 것도 센다. */
+    long countIpFailuresSince(String clientIp, OffsetDateTime since);
+
     /** 로그인 성공 이력을 남긴다. */
     void recordSuccess(Long userId, String userEmailHash, LoginType loginType, LoginClientInfo clientInfo,
                         OffsetDateTime at);

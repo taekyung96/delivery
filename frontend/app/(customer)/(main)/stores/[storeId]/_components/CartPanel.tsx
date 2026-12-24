@@ -6,7 +6,7 @@ import { MinOrderNotice } from "@/components/common/MinOrderNotice";
 import type { useCartQuote } from "@/hooks/useCartQuote";
 import type { Cart } from "@/types/order";
 
-/** PC 가게 상세 오른쪽의 장바구니. */
+/** PC 가게 상세 오른쪽의 장바구니. 여기서 여는 창이 메뉴 분류 줄(z-10)에 가리지 않게 z-20으로 둔다. */
 export function CartPanel({
     cart,
     quoteState,
@@ -18,7 +18,7 @@ export function CartPanel({
     return (
         <aside
             aria-label="장바구니"
-            className="sticky top-6 hidden w-85 shrink-0 flex-col gap-4 self-start rounded-2xl border border-border-default p-6 lg:flex"
+            className="sticky top-6 z-20 hidden w-85 shrink-0 flex-col gap-4 self-start rounded-2xl border border-border-default p-6 lg:flex"
         >
             <div>
                 <h2 className="text-heading font-bold">장바구니</h2>

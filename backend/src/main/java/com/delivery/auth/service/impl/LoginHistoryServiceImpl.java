@@ -16,6 +16,7 @@ import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.response.PageResponseVo;
 import com.delivery.global.util.CryptoUtils;
+import com.delivery.global.util.IpUtils;
 import com.delivery.global.util.MaskingUtils;
 import com.delivery.global.util.PeriodUtils;
 import com.delivery.global.util.SqlUtils;
@@ -43,6 +44,12 @@ public class LoginHistoryServiceImpl implements LoginHistoryService {
     private static final List<String> COUNTED_REASONS = List.of(
             UserLoginHistoryEntity.FAILURE_REASON_BAD_CREDENTIALS,
             UserLoginHistoryEntity.FAILURE_REASON_OTP_MISMATCH);
+    /** IP별 제한에 세는 실패 사유. */
+    private static final List<String> IP_COUNTED_REASONS = List.of(
+            UserLoginHistoryEntity.FAILURE_REASON_BAD_CREDENTIALS,
+            UserLoginHistoryEntity.FAILURE_REASON_OTP_MISMATCH,
+            UserLoginHistoryEntity.FAILURE_REASON_LOCK_STARTED,
+            UserLoginHistoryEntity.FAILURE_REASON_LOCKED);
 
     private final UserLoginHistoryRepository userLoginHistoryRepository;
     private final LoginHistoryMapper loginHistoryMapper;
@@ -76,6 +83,20 @@ public class LoginHistoryServiceImpl implements LoginHistoryService {
     @Transactional(readOnly = true)
     public long countFailuresSince(Long userId, String failureReason, OffsetDateTime since) {
         return userLoginHistoryRepository.countByUserIdAndFailureReasonSince(userId, failureReason, since);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countIpFailuresSince(String clientIp, OffsetDateTime since) {
+        if (!clientIp.contains(":")) {
+            return userLoginHistoryRepository.countByClientIpAndFailureReasonInAndCreatedAtAfter(
+                    clientIp, IP_COUNTED_REASONS, since);
+        }
+        // IPv6는 한 사람이 /64 안의 주소를 마음대로 바꿔 쓸 수 있어 합쳐 센다
+        String network = IpUtils.normalizeRange(clientIp + "/64").orElse(clientIp);
+        return userLoginHistoryRepository.findIpv6FailuresAfter(IP_COUNTED_REASONS, since).stream()
+                .filter(ip -> IpUtils.contains(network, ip))
+                .count();
     }
 
     @Override
