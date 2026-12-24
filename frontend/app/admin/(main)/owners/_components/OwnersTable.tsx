@@ -9,7 +9,8 @@ import {
     OWNER_STATUS_BADGE_VARIANT,
     OWNER_STATUS_LABEL,
 } from "@/lib/constants/ownerStatus";
-import { formatFullDate, formatFullDateTime } from "@/lib/utils/formatDateTime";
+import { formatFullDate } from "@/lib/utils/formatDateTime";
+import { lastLoginText } from "@/lib/utils/lastLoginText";
 import type { OwnerListItem } from "@/types/adminOwner";
 
 /**
@@ -46,7 +47,7 @@ export function OwnersTable({ items }: { items: OwnerListItem[] }) {
                                 {item.maskedEmail}
                             </td>
                             <td className={TD_CLASS}>
-                                {item.storeName ?? "—"}
+                                {item.storeName ?? "가게 없음"}
                             </td>
                             <td className={TD_CLASS}>
                                 <Badge
@@ -60,9 +61,7 @@ export function OwnersTable({ items }: { items: OwnerListItem[] }) {
                                 </Badge>
                             </td>
                             <td className={`${TD_CLASS} text-text-secondary`}>
-                                {item.lastLoginAt
-                                    ? formatFullDateTime(item.lastLoginAt)
-                                    : "—"}
+                                {lastLoginText(item.lastLoginAt)}
                             </td>
                             <td
                                 className={`${TD_CLASS} hidden text-text-secondary xl:table-cell`}

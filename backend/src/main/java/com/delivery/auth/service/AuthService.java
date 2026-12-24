@@ -75,4 +75,7 @@ public interface AuthService {
      * 폐기·만료됐거나 기준 시간이 지난 세션이면 INVALID_REFRESH_TOKEN.
      */
     AuthActivityResult recordActivity(Long userId, String refreshToken);
+
+    /** 만료된 Refresh 토큰과 비밀번호 설정 토큰을 지운다. */
+    void deleteExpiredTokens();
 }

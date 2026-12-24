@@ -181,13 +181,13 @@ function CurrentOrders() {
                     <strong
                         className={`text-title-3 ${waiting ? "text-primary" : ""}`}
                     >
-                        {board?.newOrders.length ?? "–"}
+                        {board?.newOrders.length ?? "—"}
                     </strong>
                 </span>
                 <span className="flex items-center gap-2">
                     조리 중
                     <strong className="text-title-3">
-                        {board?.cookingOrders.length ?? "–"}
+                        {board?.cookingOrders.length ?? "—"}
                     </strong>
                 </span>
             </div>

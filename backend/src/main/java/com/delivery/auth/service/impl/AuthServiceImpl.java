@@ -464,4 +464,12 @@ public class AuthServiceImpl implements AuthService {
         SECURE_RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
+
+    @Override
+    @Transactional
+    public void deleteExpiredTokens() {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        refreshTokenRepository.deleteExpired(now);
+        passwordSetupTokenRepository.deleteExpired(now);
+    }
 }

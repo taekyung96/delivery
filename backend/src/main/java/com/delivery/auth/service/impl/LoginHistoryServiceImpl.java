@@ -164,4 +164,10 @@ public class LoginHistoryServiceImpl implements LoginHistoryService {
                 MaskingUtils.maskEmail(email), row.userRole(), row.loginType(), row.success(), row.failureReason(),
                 MaskingUtils.maskIp(row.clientIp()));
     }
+
+    @Override
+    @Transactional
+    public void deleteBefore(OffsetDateTime before) {
+        userLoginHistoryRepository.deleteBefore(before);
+    }
 }

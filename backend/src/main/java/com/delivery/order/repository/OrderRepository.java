@@ -7,6 +7,7 @@ import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -67,4 +68,42 @@ public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
 
     /** 가게에 결제까지 끝난 주문이 한 건이라도 있는지 확인한다. */
     boolean existsByStoreIdAndPaidAtIsNotNull(Long storeId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<OrderEntity> findWithLockByUserId(Long userId);
+
+    /** 탈퇴한 회원의 주문 가운데 배송지가 남은 것. */
+    @Query("""
+            select o from OrderEntity o
+            where o.receiverPhone is not null
+              and exists (select 1 from UserEntity u
+                          where u.userId = o.userId
+                            and u.userStatus = com.delivery.user.entity.UserStatus.WITHDRAWN)
+            """)
+    List<OrderEntity> findWithdrawnWithDeliveryInfo();
+
+    /** 탈퇴한 회원이 기준 일시보다 먼저 만든 주문 ID. */
+    @Query("""
+            select o.orderId from OrderEntity o
+            where o.createdAt < :before
+              and exists (select 1 from UserEntity u
+                          where u.userId = o.userId
+                            and u.userStatus = com.delivery.user.entity.UserStatus.WITHDRAWN)
+            """)
+    List<Long> findWithdrawnIdsBefore(@Param("before") OffsetDateTime before, Limit limit);
+
+    @Modifying
+    @Query("""
+            delete from OrderItemOptionEntity x where x.orderItem.orderItemId in
+                (select i.orderItemId from OrderItemEntity i where i.order.orderId in :orderIds)
+            """)
+    void deleteItemOptions(@Param("orderIds") List<Long> orderIds);
+
+    @Modifying
+    @Query("delete from OrderItemEntity i where i.order.orderId in :orderIds")
+    void deleteItems(@Param("orderIds") List<Long> orderIds);
+
+    @Modifying
+    @Query("delete from OrderEntity o where o.orderId in :orderIds")
+    void deleteOrders(@Param("orderIds") List<Long> orderIds);
 }

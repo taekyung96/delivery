@@ -160,4 +160,9 @@ public class PaymentServiceImpl implements PaymentService {
             default -> "결제를 승인하지 못했어요. 다시 결제해 주세요";
         };
     }
+
+    @Override
+    public void deleteByOrderIds(List<Long> orderIds) {
+        recorder.deleteByOrderIds(orderIds);
+    }
 }

@@ -4,6 +4,7 @@ import com.delivery.auth.entity.LoginType;
 import com.delivery.auth.entity.UserLoginHistoryEntity;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -76,4 +77,8 @@ public interface UserLoginHistoryRepository extends JpaRepository<UserLoginHisto
 
     /** userId의 로그인 시도를 최신순으로. 운영자 상세 화면(D4)이 {@code Pageable}로 건수를 제한해 부른다. */
     List<UserLoginHistoryEntity> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
+
+    @Modifying
+    @Query("delete from UserLoginHistoryEntity h where h.createdAt < :before")
+    int deleteBefore(@Param("before") OffsetDateTime before);
 }

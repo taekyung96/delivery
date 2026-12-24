@@ -6,6 +6,7 @@ import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.util.FileUrls;
 import com.delivery.order.entity.OrderEntity;
+import com.delivery.order.entity.OrderStatus;
 import com.delivery.order.event.OrderEventPublisher;
 import com.delivery.order.mapper.OrderMapper;
 import com.delivery.order.repository.OrderRepository;
@@ -24,6 +25,7 @@ import com.delivery.order.vo.RefundStatus;
 import com.delivery.store.service.StoreService;
 import com.delivery.store.vo.StoreDetailResponseVo;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +45,7 @@ import static com.delivery.global.util.TextUtils.blankToNull;
 public class OrderCustomerServiceImpl implements OrderCustomerService {
 
     private static final int MY_ORDER_LIMIT = 50;
+    private static final int DELETE_LIMIT = 500;
     /** 직접 적은 내용을 함께 받는 취소 사유 코드. */
     private static final String ETC_REASON = "ETC";
 
@@ -102,7 +105,16 @@ public class OrderCustomerServiceImpl implements OrderCustomerService {
     @Override
     @Transactional(readOnly = true)
     public List<OrderCustomerListItemResponseVo> findMyOrders(Long userId) {
-        List<OrderListRowVo> rows = orderMapper.findCustomerOrders(userId, MY_ORDER_LIMIT);
+        return toListItems(orderMapper.findCustomerOrders(userId, false, MY_ORDER_LIMIT));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OrderCustomerListItemResponseVo> findUnfinishedOrders(Long userId) {
+        return toListItems(orderMapper.findCustomerOrders(userId, true, MY_ORDER_LIMIT));
+    }
+
+    private List<OrderCustomerListItemResponseVo> toListItems(List<OrderListRowVo> rows) {
         Map<Long, Long> imageFileIds = fileService.findActiveFileIds(rows.stream()
                 .map(OrderListRowVo::storeImageGroupId)
                 .filter(Objects::nonNull)
@@ -137,6 +149,39 @@ public class OrderCustomerServiceImpl implements OrderCustomerService {
         order.cancelByCustomer(reasonCode, ETC_REASON.equals(reasonCode) ? blankToNull(memo) : null,
                 OffsetDateTime.now(clock));
         eventPublisher.publishCanceled(order.getStoreId(), order.getOrderId());
+    }
+
+    @Override
+    @Transactional
+    public void closeForWithdrawal(Long userId) {
+        // 결제 승인도 주문 행을 먼저 잠근다 — 잠근 뒤에 확인해야 그 사이 시작된 결제를 놓치지 않는다
+        List<OrderEntity> orders = orderRepository.findWithLockByUserId(userId);
+        if (!orderMapper.findCustomerOrders(userId, true, 1).isEmpty()) {
+            throw new BusinessException(ErrorCode.WITHDRAW_BLOCKED);
+        }
+        orders.stream().filter(order -> order.getOrderStatus() == OrderStatus.PAYMENT_PENDING)
+                .forEach(OrderEntity::failPayment);
+        orders.forEach(OrderEntity::eraseCustomerInput);
+    }
+
+    @Override
+    @Transactional
+    public void eraseWithdrawnDeliveryInfo() {
+        orderRepository.findWithdrawnWithDeliveryInfo().forEach(OrderEntity::eraseCustomerInput);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> findWithdrawnOrderIdsBefore(OffsetDateTime before) {
+        return orderRepository.findWithdrawnIdsBefore(before, Limit.of(DELETE_LIMIT));
+    }
+
+    @Override
+    @Transactional
+    public void deleteOrders(List<Long> orderIds) {
+        orderRepository.deleteItemOptions(orderIds);
+        orderRepository.deleteItems(orderIds);
+        orderRepository.deleteOrders(orderIds);
     }
 
     private static long menuAmount(List<OrderPricer.Line> lines) {

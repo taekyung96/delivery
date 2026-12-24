@@ -53,6 +53,7 @@ public enum ErrorCode {
     MIN_ORDER_AMOUNT(HttpStatus.CONFLICT, "최소 주문 금액을 채워 주세요"),
     ORDER_AMOUNT_CHANGED(HttpStatus.CONFLICT, "금액이 바뀌었어요. 다시 확인해 주세요"),
     PAYMENT_AMOUNT_MISMATCH(HttpStatus.BAD_REQUEST, "결제 금액이 주문 금액과 달라요"),
+    WITHDRAW_BLOCKED(HttpStatus.CONFLICT, "진행 중인 주문이나 환불이 끝나면 탈퇴할 수 있어요"),
     REFUND_NOT_REQUIRED(HttpStatus.CONFLICT, "환불할 결제가 없는 주문이에요"),
     CODE_DUPLICATED(HttpStatus.CONFLICT, "이미 있는 코드 값이에요"),
     CODE_LAST_ACTIVE(HttpStatus.CONFLICT, "사용 중인 항목이 하나는 있어야 해요"),

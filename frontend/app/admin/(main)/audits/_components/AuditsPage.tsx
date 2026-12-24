@@ -139,7 +139,7 @@ export function AuditsPage() {
                                                 {item.targetName}
                                             </td>
                                             <td className={TD_CLASS}>
-                                                {item.detail ?? "–"}
+                                                {item.detail ?? "—"}
                                             </td>
                                             <td
                                                 className={`${TD_CLASS} tabular-nums`}

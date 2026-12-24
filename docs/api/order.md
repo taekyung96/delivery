@@ -51,3 +51,5 @@
 - 결제 완료(`PAID`)인 내 주문만 취소한다. 남의 주문은 `ORDER_NOT_FOUND`, 수락·거절된 주문은 `ORDER_ALREADY_CHANGED`.
 - `GET /api/orders/{orderNo}`에 `refundStatus`(`PENDING`·`DONE`·null), `refundedAt`, `paymentMethod`를 담는다. 결제가 없는 주문은 모두 null.
 - `GET /api/orders`의 항목에 `refundStatus`, `storeImageUrl`을 담는다.
+- `GET /api/orders?unfinished=true`는 탈퇴를 막는 주문만 준다: 결제 완료·조리 중이거나 결제 승인·취소가 끝나지 않은 주문.
+- 손님이 탈퇴한 주문은 사장님·운영자 응답의 `address`·`phone`·`requestMemo`가 null이다(ADR 0047).

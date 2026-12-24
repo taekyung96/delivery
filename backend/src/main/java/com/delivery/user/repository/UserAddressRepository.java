@@ -21,4 +21,6 @@ public interface UserAddressRepository extends JpaRepository<UserAddressEntity, 
     Optional<UserAddressEntity> findFirstByUserIdOrderByUserAddressIdDesc(Long userId);
 
     int countByUserId(Long userId);
+
+    void deleteByUserId(Long userId);
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/common/Logo";
 import { SocialLoginButtons } from "@/components/layout/SocialLoginButtons";
@@ -38,13 +39,19 @@ export default function CustomerLoginPage({
                 <SocialLoginButtons />
                 <p className="px-6 pt-4 pb-8 text-center text-caption text-text-tertiary md:pt-1 md:pb-0">
                     시작하면{" "}
-                    <span className="text-text-secondary underline">
+                    <Link
+                        href="/terms"
+                        className="text-text-secondary underline"
+                    >
                         이용약관
-                    </span>
+                    </Link>
                     과{" "}
-                    <span className="text-text-secondary underline">
+                    <Link
+                        href="/privacy"
+                        className="text-text-secondary underline"
+                    >
                         개인정보 처리방침
-                    </span>
+                    </Link>
                     에 동의하게 돼요
                 </p>
             </div>

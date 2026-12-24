@@ -15,4 +15,6 @@ public interface SocialAccountRepository extends JpaRepository<SocialAccountEnti
 
     /** 회원이 가입한 간편 로그인. */
     Optional<SocialAccountEntity> findFirstByUserIdOrderBySocialAccountId(Long userId);
+
+    void deleteByUserId(Long userId);
 }

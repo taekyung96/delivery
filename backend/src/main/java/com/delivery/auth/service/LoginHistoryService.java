@@ -48,6 +48,9 @@ public interface LoginHistoryService {
     void recordFailure(Long userId, String userEmailHash, LoginType loginType, String failureReason,
                         LoginClientInfo clientInfo, OffsetDateTime at);
 
+    /** 기준 일시보다 오래된 이력을 지운다. */
+    void deleteBefore(OffsetDateTime before);
+
     /** userId의 최근 로그인 시도 limit건(최신순) — 운영자 상세 화면(D4). IP는 원문 그대로 준다. */
     List<LoginAttemptVo> findRecent(Long userId, int limit);
 

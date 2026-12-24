@@ -40,4 +40,7 @@ public interface ReviewService {
 
     /** 가게 ID → 평균 별점. 리뷰가 없는 가게는 들어 있지 않다. */
     Map<Long, StoreRatingVo> findRatings(Collection<Long> storeIds);
+
+    /** 보관 기간이 지난 주문의 리뷰를 지운다. */
+    void deleteByOrderIds(List<Long> orderIds);
 }

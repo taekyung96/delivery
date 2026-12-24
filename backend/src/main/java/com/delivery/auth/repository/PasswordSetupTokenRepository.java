@@ -21,4 +21,8 @@ public interface PasswordSetupTokenRepository extends JpaRepository<PasswordSetu
     @Query("update PasswordSetupTokenEntity t set t.used = true, t.updatedAt = :now "
             + "where t.userId = :userId and t.used = false")
     int invalidateActiveTokensForUser(@Param("userId") Long userId, @Param("now") OffsetDateTime now);
+
+    @Modifying
+    @Query("delete from PasswordSetupTokenEntity t where t.expiresAt < :now")
+    int deleteExpired(@Param("now") OffsetDateTime now);
 }

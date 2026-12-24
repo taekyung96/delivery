@@ -31,4 +31,10 @@ public interface MyService {
 
     /** 기본 배송지를 지우면 가장 최근에 등록한 배송지가 기본이 된다. */
     void deleteAddress(Long userId, Long userAddressId);
+
+    /**
+     * 탈퇴한다. 개인정보를 지우고 모든 기기에서 로그아웃시킨다 (ADR 0047).
+     * 진행 중인 주문이나 환불이 있으면 WITHDRAW_BLOCKED.
+     */
+    void withdraw(Long userId);
 }

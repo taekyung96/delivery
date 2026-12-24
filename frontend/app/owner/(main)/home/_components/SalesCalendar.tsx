@@ -80,7 +80,7 @@ export function SalesCalendar({
                         매출
                     </span>
                     <strong className="whitespace-nowrap text-text-primary">
-                        {data ? formatPrice(data.summary.amount) : "–"}
+                        {data ? formatPrice(data.summary.amount) : "—"}
                     </strong>
                 </p>
             </div>
@@ -182,7 +182,7 @@ function DayCell({
         .filter(Boolean)
         .join(", ");
     const short =
-        amount === null ? "" : amount === 0 ? "–" : formatCompactAmount(amount);
+        amount === null ? "" : amount === 0 ? "—" : formatCompactAmount(amount);
     const full =
         amount !== null && amount > 0 && amount < FULL_AMOUNT_LIMIT
             ? amount.toLocaleString("ko-KR")

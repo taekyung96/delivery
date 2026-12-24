@@ -6,6 +6,8 @@ import { Button } from "@/components/common/Button";
 import { LoadError } from "@/components/common/LoadError";
 import { PageLoading } from "@/components/common/PageLoading";
 import {
+    DocumentIcon,
+    LockIcon,
     NextIcon,
     PinIcon,
     StarOutlineIcon,
@@ -19,7 +21,7 @@ import { SOCIAL_PROVIDERS } from "@/lib/constants/socialLogin";
 import { clearCheckoutForm } from "@/lib/utils/checkoutForm";
 import { NicknameDialog } from "./NicknameDialog";
 
-/** 닉네임, 배송지 관리, 내 리뷰, 로그아웃. */
+/** 닉네임, 배송지 관리, 내 리뷰, 약관, 로그아웃, 회원 탈퇴. */
 export function MyPageView() {
     const { data, error, reload } = useLoad(
         "my-info",
@@ -83,11 +85,28 @@ export function MyPageView() {
                                 value={`${data.reviewCount}개`}
                             />
                             <div className="my-2 h-px bg-bg-muted" />
+                            <MenuLink
+                                href="/terms"
+                                icon={<DocumentIcon />}
+                                label="이용약관"
+                            />
+                            <MenuLink
+                                href="/privacy"
+                                icon={<LockIcon />}
+                                label="개인정보 처리방침"
+                            />
+                            <div className="my-2 h-px bg-bg-muted" />
                             <LogoutButton
                                 variant="row"
                                 loginPath={LOGIN_PATH.CUSTOMER}
                                 onLogout={clearCheckoutForm}
                             />
+                            <Link
+                                href="/my/withdraw"
+                                className="flex min-h-11 items-center self-start text-label text-text-tertiary underline"
+                            >
+                                회원 탈퇴
+                            </Link>
                         </div>
                     </>
                 )}
@@ -114,7 +133,7 @@ function MenuLink({
     href: string;
     icon: ReactNode;
     label: string;
-    value: string;
+    value?: string;
 }) {
     return (
         <Link

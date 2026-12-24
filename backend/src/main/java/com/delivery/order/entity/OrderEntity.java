@@ -77,11 +77,11 @@ public class OrderEntity extends BaseTimeEntity {
     private String cancelReasonMemo;
 
     @Convert(converter = EncryptConverter.class)
-    @Column(name = "receiver_phone_enc", nullable = false)
+    @Column(name = "receiver_phone_enc")
     private String receiverPhone;
 
     @Convert(converter = EncryptConverter.class)
-    @Column(name = "delivery_address_enc", nullable = false)
+    @Column(name = "delivery_address_enc")
     private String deliveryAddress;
 
     @Convert(converter = EncryptConverter.class)
@@ -214,6 +214,15 @@ public class OrderEntity extends BaseTimeEntity {
         requireStatus(OrderStatus.COOKING);
         this.orderStatus = OrderStatus.COMPLETED;
         this.completedAt = now;
+    }
+
+    /** 탈퇴한 손님의 주소·연락처와 직접 적은 내용을 지운다. */
+    public void eraseCustomerInput() {
+        this.receiverPhone = null;
+        this.deliveryAddress = null;
+        this.deliveryAddressDetail = null;
+        this.requestMemo = null;
+        this.cancelReasonMemo = null;
     }
 
     /** 사장님에게 보이는 주문인지 확인한다. 결제되지 않았거나 시스템이 취소한 주문은 보이지 않는다. */

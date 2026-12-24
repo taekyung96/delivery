@@ -1,5 +1,6 @@
 package com.delivery.user.controller;
 
+import com.delivery.auth.cookie.AuthCookieManager;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.global.idempotency.Idempotent;
 import com.delivery.global.response.ApiResponse;
@@ -9,6 +10,7 @@ import com.delivery.user.vo.MyNameChangeRequestVo;
 import com.delivery.user.vo.UserAddressResponseVo;
 import com.delivery.user.vo.UserAddressSaveRequestVo;
 import com.delivery.user.vo.UserAddressSaveResponseVo;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -32,10 +34,18 @@ import java.util.List;
 public class MyApiController {
 
     private final MyService myService;
+    private final AuthCookieManager authCookieManager;
 
     @GetMapping
     public ApiResponse<MyInfoResponseVo> getMyInfo(@AuthenticationPrincipal AuthUser customer) {
         return ApiResponse.success(myService.findMyInfo(customer.userId()));
+    }
+
+    @DeleteMapping
+    public ApiResponse<Void> withdraw(@AuthenticationPrincipal AuthUser customer, HttpServletResponse response) {
+        myService.withdraw(customer.userId());
+        authCookieManager.clear(response);
+        return ApiResponse.success(null);
     }
 
     @PutMapping("/name")

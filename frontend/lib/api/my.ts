@@ -7,6 +7,11 @@ export function fetchMyInfo(): Promise<MyInfo> {
     return apiFetch<MyInfo>("/api/my");
 }
 
+/** 탈퇴한다. 되돌릴 수 없다. 끝나지 않은 주문이 있으면 WITHDRAW_BLOCKED. */
+export function withdraw(): Promise<void> {
+    return apiFetch<void>("/api/my", { method: "DELETE" });
+}
+
 export function changeMyName(userName: string): Promise<void> {
     return apiFetch<void>("/api/my/name", {
         method: "PUT",

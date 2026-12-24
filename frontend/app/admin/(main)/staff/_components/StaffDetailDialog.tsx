@@ -14,8 +14,9 @@ import {
     setAdminStaffSuspended,
 } from "@/lib/api/adminStaff";
 import { messageOf } from "@/lib/api/client";
+import { lastLoginText } from "@/lib/utils/lastLoginText";
 import type { AdminRole, AdminStaff } from "@/types/adminStaff";
-import { lastLoginText, otpText, STAFF_STATUS_LABEL } from "./staffText";
+import { otpText, STAFF_STATUS_LABEL } from "./staffText";
 
 /** 운영자 상세. 바꿀 수 없는 대상(나·같은 권한)은 정보와 닫기만 보인다. */
 export function StaffDetailDialog({
@@ -150,7 +151,7 @@ export function StaffDetailDialog({
                         : [["권한", staff.roleName] as [string, string]]),
                     ["상태", STAFF_STATUS_LABEL[staff.status]],
                     ["인증 앱", otpText(staff)],
-                    ["마지막 로그인", lastLoginText(staff)],
+                    ["마지막 로그인", lastLoginText(staff.lastLoginAt)],
                 ]}
             />
             {staff.editable && (

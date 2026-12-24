@@ -9,6 +9,7 @@ import { LoadError } from "@/components/common/LoadError";
 import { Logo } from "@/components/common/Logo";
 import { Skeleton, SkeletonGroup } from "@/components/common/Skeleton";
 import { CartIcon } from "@/components/layout/CustomerIcons";
+import { CustomerFooter } from "@/components/layout/CustomerFooter";
 import { CustomerTabs } from "@/components/layout/CustomerTabs";
 import { PageSlide } from "@/components/layout/PageSlide";
 import { useCodes } from "@/hooks/useCodes";
@@ -133,6 +134,7 @@ export function StoreListView() {
                     </section>
                 )}
             </main>
+            <CustomerFooter className="lg:hidden" />
             <CustomerTabs active="home" />
         </PageSlide>
     );
