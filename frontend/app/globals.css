@@ -150,3 +150,52 @@ body {
         opacity: 0.25;
     }
 }
+
+/* 손님 화면의 목록 ↔ 상세 전환(PageSlide). 모바일에서만, 움직임 줄이기 설정이면 끈다. */
+@keyframes slide-from-right {
+    from {
+        translate: 100% 0;
+    }
+}
+
+@keyframes slide-to-right {
+    to {
+        translate: 100% 0;
+    }
+}
+
+::view-transition-group(.nav-forward),
+::view-transition-group(.nav-back),
+::view-transition-old(.nav-forward),
+::view-transition-old(.nav-back),
+::view-transition-new(.nav-forward),
+::view-transition-new(.nav-back) {
+    animation: none;
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+    ::view-transition-new(.nav-forward) {
+        animation: slide-from-right 200ms ease-out;
+    }
+
+    ::view-transition-old(.nav-back) {
+        animation: slide-to-right 200ms ease-out;
+        z-index: 1;
+    }
+}
+
+/* 결제 완료 컨페티. 한 번 떨어지고 투명해진다. */
+@keyframes confetti-fall {
+    0% {
+        translate: 0 -60px;
+        opacity: 0;
+    }
+    12%,
+    70% {
+        opacity: 1;
+    }
+    100% {
+        translate: 0 160px;
+        opacity: 0;
+    }
+}

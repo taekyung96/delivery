@@ -34,9 +34,16 @@ const SPINNER_SIZE: Record<ButtonSize, "sm" | "md"> = {
     medium: "sm",
 };
 
+/** 버튼 모양 클래스. 화면을 옮기는 링크를 버튼처럼 그릴 때 쓴다. */
+export function buttonClass(
+    variant: ButtonVariant = "primary",
+    size: ButtonSize = "large",
+): string {
+    return `inline-flex items-center justify-center gap-2 px-5 font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:border-transparent disabled:bg-border-default disabled:text-text-placeholder ${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]}`;
+}
+
 /** 주 버튼(medium) 모양의 링크. 화면을 옮기는 "만들기"류에 쓴다. */
-export const LINK_BUTTON_CLASS =
-    "inline-flex h-12 items-center justify-center gap-2 rounded-md bg-primary px-5 text-body-sm font-bold text-text-on-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+export const LINK_BUTTON_CLASS = buttonClass("primary", "medium");
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     variant?: ButtonVariant;
@@ -64,7 +71,7 @@ export function Button({
             type={type}
             disabled={disabled || loading}
             aria-busy={loading || undefined}
-            className={`inline-flex items-center justify-center gap-2 px-5 font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:border-transparent disabled:bg-border-default disabled:text-text-placeholder ${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]} ${className}`}
+            className={`${buttonClass(variant, size)} ${className}`}
             {...props}
         >
             {loading && <Spinner size={SPINNER_SIZE[size]} />}
