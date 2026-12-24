@@ -114,7 +114,7 @@
 | `POST /campaigns/{id}/preview` | `{ subject?, bodyHtml?, commonValues? }` | 첫 번째 받는 사람 값, 없으면 예시 값 |
 | `POST /campaigns/{id}/recipients` | multipart `file` (xlsx·CSV, 2MB, 1,000명) | 명단 전체 교체 |
 | `GET /campaigns/{id}/recipients` | `status`, `q`, `page` | 제외·실패가 먼저. 이메일은 가림(형식이 틀린 주소는 그대로) |
-| `GET /campaigns/{id}/recipients/excluded-file` | — | 제외된 줄 xlsx |
+| `GET /campaigns/{id}/recipients/excluded-file` | — | 제외된 줄 xlsx. 받을 때마다 작업 기록을 남긴다 |
 | `POST /campaigns/{id}/send` | `{ version, recipientCount }` | 다르면 409 `MAIL_CAMPAIGN_CHANGED`, 한도 초과 409 `MAIL_DAILY_LIMIT`. 멱등 키 |
 | `POST /campaigns/{id}/resend-failed` | — | 결과가 확인된 실패만. 멱등 키 |
 | `DELETE /campaigns/{id}` | — | 보내는 중이면 409 `MAIL_CAMPAIGN_STATE`. 발송 이력은 남김 |
@@ -201,7 +201,7 @@
 
 연결이 이미 있으면 `setup`·`confirm`은 `FORBIDDEN`이다. 코드가 틀리면 로그인과 같이 `OTP_MISMATCH`를 세고 잠근다.
 
-작업 기록에는 고치거나 지우는 API가 없다. 남기는 작업: 사장님 등록, 설정 링크 재발송, 계정 정지, 정지 해제, 템플릿 등록·수정·삭제, 메일 보내기, 실패 다시 보내기, 캠페인 삭제, 설정 변경, 접속 IP 추가·삭제, 인증 앱 연결, 복구 코드 로그인. 캠페인 초안 저장·미리보기·테스트 발송은 남기지 않는다. `detail`은 적을 것이 없으면 `null`이다.
+작업 기록에는 고치거나 지우는 API가 없다. 남기는 작업: 사장님 등록, 설정 링크 재발송, 계정 정지, 정지 해제, 템플릿 등록·수정·삭제, 메일 보내기, 실패 다시 보내기, 캠페인 삭제, 엑셀 다운로드(확인 필요한 명단, 받을 때마다 1건이고 기록에 실패하면 파일도 주지 않는다), 설정 변경, 접속 IP 추가·삭제, 인증 앱 연결, 복구 코드 로그인. 캠페인 초안 저장·미리보기·테스트 발송은 남기지 않는다. `detail`은 적을 것이 없으면 `null`이다.
 
 ## 공지·이벤트 (ADR [0032](../adr/0032-notice.md))
 

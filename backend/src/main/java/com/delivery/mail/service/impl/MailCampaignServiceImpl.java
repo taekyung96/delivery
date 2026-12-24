@@ -194,9 +194,10 @@ public class MailCampaignServiceImpl implements MailCampaignService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public byte[] excludedFile(Long campaignId) {
-        List<MailVariableResponseVo> variables = variables(find(campaignId));
+        MailCampaignEntity campaign = find(campaignId);
+        List<MailVariableResponseVo> variables = variables(campaign);
         Map<String, String> labels = new HashMap<>();
         variables.forEach(v -> labels.put(v.key(), v.label()));
         List<String> headers = MailRecipientWorkbook.headers(variables);
@@ -214,6 +215,8 @@ public class MailCampaignServiceImpl implements MailCampaignService {
                     return row;
                 })
                 .toList();
+        adminAuditService.record(AuditAction.MAIL_EXCEL_DOWNLOAD, campaign.getCampaignName(),
+                "확인 필요한 명단 " + rows.size() + "건");
         return MailRecipientWorkbook.write(headers, rows);
     }
 

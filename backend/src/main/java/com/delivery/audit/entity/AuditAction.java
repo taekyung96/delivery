@@ -20,6 +20,7 @@ public enum AuditAction {
     MAIL_SEND("메일 보내기", Group.MAIL),
     MAIL_RESEND_FAILED("실패 다시 보내기", Group.MAIL),
     CAMPAIGN_DELETE("캠페인 삭제", Group.MAIL),
+    MAIL_EXCEL_DOWNLOAD("엑셀 다운로드", Group.MAIL),
     NOTICE_CREATE("공지 등록", Group.NOTICE),
     NOTICE_UPDATE("공지 수정", Group.NOTICE),
     NOTICE_DELETE("공지 삭제", Group.NOTICE),

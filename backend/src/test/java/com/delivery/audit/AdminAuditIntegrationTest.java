@@ -240,6 +240,28 @@ class AdminAuditIntegrationTest {
     }
 
     @Test
+    void excludedFile_recordsEveryDownload_andFailsWithoutRecord() {
+        AdminContext.login(adminId);
+        MailCampaignDetailResponseVo campaign = uploadedCampaign(createTemplate());
+        campaignService.upload(campaign.campaignId(), "명단.csv",
+                "이메일,이름,담당자\n틀린주소,가,박\na@example.com,나,박\n".getBytes(StandardCharsets.UTF_8));
+        jdbc.update("DELETE FROM tb_admin_audit_log WHERE admin_user_id = ?", adminId);
+
+        campaignService.excludedFile(campaign.campaignId());
+        campaignService.excludedFile(campaign.campaignId());
+
+        assertThat(audits()).hasSize(2).allSatisfy(row -> {
+            assertThat(row.get("audit_action")).isEqualTo("MAIL_EXCEL_DOWNLOAD");
+            assertThat(row.get("target_name")).isEqualTo(marker + " 발송");
+            assertThat(row.get("audit_detail")).isEqualTo("확인 필요한 명단 1건");
+        });
+        // 운영자를 모르면 기록할 수 없어 파일도 주지 않는다
+        AdminContext.clear();
+        assertThatThrownBy(() -> campaignService.excludedFile(campaign.campaignId()))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void whenRecordFails_actionIsRolledBack() {
         // 운영자를 모르면 기록이 실패하고 템플릿도 저장되지 않는다
         assertThatThrownBy(this::createTemplate).isInstanceOf(IllegalStateException.class);
