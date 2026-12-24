@@ -32,7 +32,7 @@ export function SearchField({
                     onSearch(value.trim());
                 }
             }}
-            className={`${FIELD_CLASS} border-border-default w-full ${widthClass}`}
+            className={`${FIELD_CLASS} border-border-default w-full max-w-full ${widthClass}`}
         />
     );
 }

@@ -89,13 +89,13 @@
 | `PUT /templates/{code}` | `{ subject, bodyHtml, version }` | 상세와 같음. 버전이 다르면 409 `MAIL_TEMPLATE_CHANGED` |
 | `POST /templates/{code}/preview` | `{ subject, bodyHtml, values? }` | `{ fromName, subject, html, summary }` |
 | `POST /templates/{code}/test-send` | 위와 같음, `Idempotency-Key` 필수 | `{ sent }` |
-| `GET /histories` | `?result=SUCCESS\|FAIL&q=&days=7\|30\|90&page=` | `{ items, page, totalPages, totalCount, counts: { all, success, fail } }` |
+| `GET /histories` | `?result=SUCCESS\|FAIL&q=&from=&to=&page=` | `{ items, page, totalPages, totalCount, counts: { all, success, fail } }` |
 
 - 저장·테스트 발송 검사(정화한 결과 기준): 제목 1~200자·줄바꿈 없음, 본문 글자 있음, `{setupUrl}` 버튼 있음,
   목록에 없는 `{영문자}` 거부(제목은 `subjectAllowed`만). 어긋나면 `INVALID_INPUT`과 항목을 알려 주는 문구.
 - `values`는 `setupUrl`을 뺀 치환문자만 쓴다(한 줄, 100자 이하). 없으면 예시 값. `setupUrl`은 항상 동작하지 않는 예시 주소다.
 - `histories`의 `items`: `{ historyId, sentAt, templateName, userName, maskedEmail, success, failureReason, test }`.
-  `days`가 없으면 전체 기간, 한 페이지 20건. `q`에 `@`가 있으면 이메일 정확 일치, 없으면 이름 부분 일치. `counts`는 `q`·`days`만 반영한다.
+  `from`·`to`(목록 공통 규칙과 같다)가 없으면 전체 기간, 한 페이지 20건. `q`에 `@`가 있으면 이메일 정확 일치, 없으면 이름 부분 일치. `counts`는 `q`·기간만 반영한다.
 
 ## 메일 캠페인과 캠페인용 템플릿 (ADR [0026](../adr/0026-mail-campaign.md))
 
@@ -127,12 +127,12 @@
 
 > 기준: 지시서 `.notes/2026-12-22-admin-rest.md`. 모두 `ADMIN` 전용 조회 API이며 상태를 바꾸지 않는다.
 
-목록 공통: `page`(0부터, 한 쪽 20건), `q`(검색어), `days`(1=오늘 · 7 · 30 · 90, 없으면 전체, 한국 날짜 기준). 응답은 `{ items, page, totalPages, totalCount, counts }`이고, `counts`(상태 칩의 건수)는 검색·기간만 적용하고 상태 필터는 적용하지 않는다.
+목록 공통: `page`(0부터, 한 쪽 20건), `q`(검색어), `from`·`to`(`YYYY-MM-DD`, 한국 날짜, 양 끝 포함, 둘 다 없으면 전체. 하나만 있거나 순서가 바뀌었거나 366일을 넘으면 400). 응답은 `{ items, page, totalPages, totalCount, counts }`이고, `counts`(상태 칩의 건수)는 검색·기간만 적용하고 상태 필터는 적용하지 않는다.
 
 | 메서드·경로 | 요청 | 항목·응답 |
 | --- | --- | --- |
-| `GET /api/admin/logins` | `?result=SUCCESS\|FAIL&q=&days=&page=` | `historyId, loginAt, userName, maskedEmail, userRole, loginType, success, failureReason, maskedIp`. `counts`는 `all, success, fail` |
-| `GET /api/admin/orders` | `?status=PAID\|COOKING\|COMPLETED\|CLOSED\|REFUND_FAILED&q=&days=&page=` | `orderId, orderNo, storeName, itemSummary, totalAmount, status, statusLabel, testOrder, orderedAt, refundFailed`. `counts`는 `all, paid, cooking, completed, closed`(취소·실패)`, refundFailed`. `REFUND_FAILED` 목록과 `refundFailed` 건수는 `days`를 반영하지 않는다. `q`는 주문번호·가게 이름 |
+| `GET /api/admin/logins` | `?result=SUCCESS\|FAIL&q=&from=&to=&page=` | `historyId, loginAt, userName, maskedEmail, userRole, loginType, success, failureReason, maskedIp`. `counts`는 `all, success, fail` |
+| `GET /api/admin/orders` | `?status=PAID\|COOKING\|COMPLETED\|CLOSED\|REFUND_FAILED&q=&from=&to=&page=` | `orderId, orderNo, storeName, itemSummary, totalAmount, status, statusLabel, testOrder, orderedAt, refundFailed`. `counts`는 `all, paid, cooking, completed, closed`(취소·실패)`, refundFailed`. `REFUND_FAILED` 목록과 `refundFailed` 건수는 기간을 반영하지 않는다. `q`는 주문번호·가게 이름 |
 | `GET /api/admin/orders/{orderId}` | — | 메뉴·금액, 손님 이름, 연락처·배송지(**진행 중인 주문도 항상 가림**), 요청사항, 결제 `paymentStatusLabel`·`paymentMethod`·`refundedAt`(결제가 없는 주문은 `null`), 환불에 실패해 다시 시도하는 중이면 `refundFailure{code, reason, attemptedAt, nextAttemptAt}`(아니면 `null`), 진행 기록 `progress[{type, title, detail, at}]` |
 | `POST /api/admin/orders/{orderId}/refund/retry` | — | `{refunded}`. 환불을 바로 다시 요청하고 작업 기록에 남긴다(ADR 0041). 이미 환불됐으면 토스를 부르지 않고 `true`, 환불할 결제가 없으면 409 `REFUND_NOT_REQUIRED` |
 | `GET /api/admin/stores` | `?status=OPEN\|CLOSED&q=&page=` | `storeId, storeName, categoryCodes, ownerUserId, ownerName, open, menuCount, createdAt`. `q`는 가게·사장님 이름. `counts`는 `all, open, closed` |
@@ -170,7 +170,7 @@
 | --- | --- | --- |
 | `GET /api/admin/settings` | — | `[{ settingKey, settingName, settingDescription, settingValue, updatedAt, updatedByName }]`. 처음 값이면 `updatedAt`·`updatedByName`은 `null` |
 | `PUT /api/admin/settings/{key}` | `{ value }` | 바뀐 설정 1건. 모르는 키는 `NOT_FOUND`(404), 범위 밖 값은 `INVALID_INPUT`(400). 같은 값이면 바꾸지 않고 기록도 없다 |
-| `GET /api/admin/audits` | `?type=ACCOUNT\|MAIL\|NOTICE\|ORDER\|SETTING&q=&days=&page=` | 로그인 이력과 같은 목록 모양. 항목 `auditLogId, createdAt, adminName, action, actionLabel, targetName, detail, maskedIp`, `counts`는 `all, account, mail, notice, order, setting`. `q`는 운영자 이름·대상 부분 검색 |
+| `GET /api/admin/audits` | `?type=ACCOUNT\|MAIL\|NOTICE\|ORDER\|SETTING&q=&from=&to=&page=` | 로그인 이력과 같은 목록 모양. 항목 `auditLogId, createdAt, adminName, action, actionLabel, targetName, detail, maskedIp`, `counts`는 `all, account, mail, notice, order, setting`. `q`는 운영자 이름·대상 부분 검색 |
 
 | 설정 키 | 값 | 쓰는 곳 |
 | --- | --- | --- |

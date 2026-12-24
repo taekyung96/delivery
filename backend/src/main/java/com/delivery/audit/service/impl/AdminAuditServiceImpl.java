@@ -1,5 +1,6 @@
 package com.delivery.audit.service.impl;
 
+import java.time.LocalDate;
 import java.util.stream.Collectors;
 import java.util.Map;
 import java.util.List;
@@ -12,7 +13,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.Authentication;
 import com.delivery.user.entity.UserRole;
 import com.delivery.global.util.SqlUtils;
-import com.delivery.global.util.PeriodUtils;
+import com.delivery.global.util.DatePeriod;
 import com.delivery.global.util.MaskingUtils;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.exception.BusinessException;
@@ -81,13 +82,13 @@ public class AdminAuditServiceImpl implements AdminAuditService {
     @Override
     @Transactional(readOnly = true)
     public PageResponseVo<AdminAuditItemResponseVo, AdminAuditCountsVo> list(AdminScope scope, String type, String q,
-            Integer days, int page) {
+            LocalDate from, LocalDate to, int page) {
         AuditAction.Group group = parseGroup(type);
-        OffsetDateTime since = PeriodUtils.since(days, clock);
+        DatePeriod period = DatePeriod.of(from, to);
         String keyword = q == null ? "" : q.trim();
         String nameLike = keyword.isEmpty() ? null : SqlUtils.containsPattern(keyword);
 
-        Map<AuditAction.Group, Long> byGroup = auditMapper.countByAction(scope, nameLike, since).stream()
+        Map<AuditAction.Group, Long> byGroup = auditMapper.countByAction(scope, nameLike, period).stream()
                 .collect(Collectors.groupingBy(row -> row.action().getGroup(),
                         Collectors.summingLong(AdminAuditActionCountRowVo::total)));
         AdminAuditCountsVo counts = new AdminAuditCountsVo(
@@ -102,7 +103,7 @@ public class AdminAuditServiceImpl implements AdminAuditService {
                 : Arrays.stream(AuditAction.values()).filter(action -> action.getGroup() == group).toList();
         int safePage = Math.max(page, 0);
         List<AdminAuditItemResponseVo> items = auditMapper
-                .findAudits(scope, actions, nameLike, since, (long) safePage * PageResponseVo.PAGE_SIZE,
+                .findAudits(scope, actions, nameLike, period, (long) safePage * PageResponseVo.PAGE_SIZE,
                         PageResponseVo.PAGE_SIZE)
                 .stream()
                 .map(row -> new AdminAuditItemResponseVo(row.auditLogId(), row.createdAt(), row.adminName(),

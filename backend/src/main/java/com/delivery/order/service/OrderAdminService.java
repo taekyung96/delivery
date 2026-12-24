@@ -6,6 +6,7 @@ import com.delivery.order.vo.OrderAdminDetailResponseVo;
 import com.delivery.order.vo.OrderAdminListItemResponseVo;
 import com.delivery.order.vo.OrderListItemResponseVo;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -16,10 +17,11 @@ public interface OrderAdminService {
     /**
      * @param status PAID | COOKING | COMPLETED | CLOSED(취소·실패), 전체면 null
      * @param q      주문번호 또는 가게 이름 부분 검색
-     * @param days   1·7·30·90, 전체 기간이면 null
+     * @param from   한국 날짜. to와 함께 없으면 전체 기간
+     * @param to     이 날짜까지(포함)
      */
-    PageResponseVo<OrderAdminListItemResponseVo, OrderAdminCountsVo> listOrders(String status, String q, Integer days,
-            int page);
+    PageResponseVo<OrderAdminListItemResponseVo, OrderAdminCountsVo> listOrders(String status, String q,
+            LocalDate from, LocalDate to, int page);
 
     /** 주문 상세. 없으면 ORDER_NOT_FOUND. */
     OrderAdminDetailResponseVo getOrder(Long orderId);

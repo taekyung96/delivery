@@ -8,10 +8,7 @@ import { ListCard } from "@/components/common/ListCard";
 import { ListState } from "@/components/common/ListState";
 import { ListToolbar } from "@/components/common/ListToolbar";
 import { Pagination } from "@/components/common/Pagination";
-import {
-    PeriodSelect,
-    type PeriodDays,
-} from "@/components/common/PeriodSelect";
+import { PeriodField } from "@/components/common/PeriodField";
 import { SearchField } from "@/components/common/SearchField";
 import {
     TABLE_WRAP_CLASS,
@@ -26,7 +23,9 @@ import {
     formatFullDateTime,
     formatFullDateTimeSeconds,
 } from "@/lib/utils/formatDateTime";
+import { recentPeriod } from "@/lib/utils/seoulTime";
 import type { AuditType } from "@/types/adminQuery";
+import type { DatePeriod } from "@/types/period";
 
 const TYPE_FILTERS: { value: AuditType | null; label: string }[] = [
     { value: null, label: "전체" },
@@ -41,15 +40,17 @@ const TYPE_FILTERS: { value: AuditType | null; label: string }[] = [
 export function AuditsPage() {
     const menuName = useAdminMenuName("AUDIT");
     const [type, setType] = useState<AuditType | null>(null);
-    const [days, setDays] = useState<PeriodDays>(30);
+    const [period, setPeriod] = useState<DatePeriod | null>(() =>
+        recentPeriod(30),
+    );
     const [q, setQ] = useState("");
     const [page, setPage] = useState(0);
     const { data, loading, error } = useLoad(
-        JSON.stringify([type, days, q, page]),
+        JSON.stringify([type, period, q, page]),
         () =>
             fetchAudits({
                 type: type ?? undefined,
-                days: days || undefined,
+                ...period,
                 q,
                 page,
             }),
@@ -76,11 +77,10 @@ export function AuditsPage() {
                             />
                         }
                         period={
-                            <PeriodSelect
-                                options={[7, 30, 90, 0]}
-                                value={days}
+                            <PeriodField
+                                value={period}
                                 onChange={(next) => {
-                                    setDays(next);
+                                    setPeriod(next);
                                     setPage(0);
                                 }}
                             />

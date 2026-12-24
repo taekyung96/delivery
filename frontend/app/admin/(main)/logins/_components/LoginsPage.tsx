@@ -7,10 +7,7 @@ import { ListCard } from "@/components/common/ListCard";
 import { ListState } from "@/components/common/ListState";
 import { ListToolbar } from "@/components/common/ListToolbar";
 import { Pagination } from "@/components/common/Pagination";
-import {
-    PeriodSelect,
-    type PeriodDays,
-} from "@/components/common/PeriodSelect";
+import { PeriodField } from "@/components/common/PeriodField";
 import { SearchField } from "@/components/common/SearchField";
 import {
     TABLE_WRAP_CLASS,
@@ -27,7 +24,9 @@ import {
 } from "@/lib/constants/loginHistory";
 import { formatFullDateTimeSeconds } from "@/lib/utils/formatDateTime";
 import { loginFailureLabel } from "@/lib/utils/loginFailureLabel";
+import { recentPeriod } from "@/lib/utils/seoulTime";
 import type { LoginHistoryItem, LoginResult } from "@/types/adminQuery";
+import type { DatePeriod } from "@/types/period";
 
 const RESULT_FILTERS = [
     { value: null, label: "전체", countKey: "all" },
@@ -57,15 +56,17 @@ function ResultText({ item }: { item: LoginHistoryItem }) {
 export function LoginsPage() {
     const menuName = useAdminMenuName("LOGIN_HISTORY");
     const [result, setResult] = useState<LoginResult | null>(null);
-    const [days, setDays] = useState<PeriodDays>(7);
+    const [period, setPeriod] = useState<DatePeriod | null>(() =>
+        recentPeriod(7),
+    );
     const [q, setQ] = useState("");
     const [page, setPage] = useState(0);
     const { data, loading, error } = useLoad(
-        JSON.stringify([result, days, q, page]),
+        JSON.stringify([result, period, q, page]),
         () =>
             fetchLoginHistories({
                 result: result ?? undefined,
-                days: days || undefined,
+                ...period,
                 q,
                 page,
             }),
@@ -95,11 +96,10 @@ export function LoginsPage() {
                             />
                         }
                         period={
-                            <PeriodSelect
-                                options={[7, 30, 90, 0]}
-                                value={days}
+                            <PeriodField
+                                value={period}
                                 onChange={(next) => {
-                                    setDays(next);
+                                    setPeriod(next);
                                     setPage(0);
                                 }}
                             />

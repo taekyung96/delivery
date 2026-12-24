@@ -47,7 +47,8 @@ class LoginHistoryAdminIntegrationTest extends AdminQueryIntegrationSupport {
         assertThat(body).doesNotContain(email, "211.36.10.20", userService.hashEmail(email), "agent");
 
         // 상태 필터는 건수에 걸리지 않고, 기간은 걸린다
-        fetch(adminCookie(), "/api/admin/logins?q={q}&result=FAIL&days=7", marker)
+        fetch(adminCookie(), "/api/admin/logins?q={q}&result=FAIL&from={from}&to={to}", marker,
+                today.minusDays(6), today)
                 .andExpect(jsonPath("$.data.counts.all").value(1))
                 .andExpect(jsonPath("$.data.totalCount").value(0));
         fetch(adminCookie(), "/api/admin/logins?q={q}", email)

@@ -10,10 +10,7 @@ import { ListState } from "@/components/common/ListState";
 import { ListToolbar } from "@/components/common/ListToolbar";
 import { OrderBadges } from "@/components/common/OrderBadges";
 import { Pagination } from "@/components/common/Pagination";
-import {
-    PeriodSelect,
-    type PeriodDays,
-} from "@/components/common/PeriodSelect";
+import { PeriodField } from "@/components/common/PeriodField";
 import { SearchField } from "@/components/common/SearchField";
 import {
     TABLE_WRAP_CLASS,
@@ -26,7 +23,9 @@ import { useLoad } from "@/hooks/useLoad";
 import { fetchAdminOrders } from "@/lib/api/adminQuery";
 import { formatFullDateTime } from "@/lib/utils/formatDateTime";
 import { formatPrice } from "@/lib/utils/formatPrice";
+import { recentPeriod } from "@/lib/utils/seoulTime";
 import type { OrderAdminFilter } from "@/types/adminQuery";
+import type { DatePeriod } from "@/types/period";
 
 const STATUS_FILTERS = [
     { value: null, label: "전체", countKey: "all" },
@@ -48,17 +47,19 @@ function OrdersPage({ initialQ }: { initialQ: string }) {
     const menuName = useAdminMenuName("ORDER");
     const [status, setStatus] = useState<OrderAdminFilter | null>(null);
     // 검색어를 받고 들어오면 전체 기간에서 찾는다
-    const [days, setDays] = useState<PeriodDays>(initialQ ? 0 : 1);
+    const [period, setPeriod] = useState<DatePeriod | null>(() =>
+        initialQ ? null : recentPeriod(1),
+    );
     // 환불 실패는 기간과 상관없이 모두 보여 준다
     const refundFailedOnly = status === "REFUND_FAILED";
     const [q, setQ] = useState(initialQ);
     const [page, setPage] = useState(0);
     const { data, loading, error } = useLoad(
-        JSON.stringify([status, days, q, page]),
+        JSON.stringify([status, period, q, page]),
         () =>
             fetchAdminOrders({
                 status: status ?? undefined,
-                days: days || undefined,
+                ...period,
                 q,
                 page,
             }),
@@ -88,12 +89,11 @@ function OrdersPage({ initialQ }: { initialQ: string }) {
                             />
                         }
                         period={
-                            <PeriodSelect
-                                options={[1, 7, 30, 90, 0]}
-                                value={refundFailedOnly ? 0 : days}
+                            <PeriodField
+                                value={refundFailedOnly ? null : period}
                                 disabled={refundFailedOnly}
                                 onChange={(next) => {
-                                    setDays(next);
+                                    setPeriod(next);
                                     setPage(0);
                                 }}
                             />

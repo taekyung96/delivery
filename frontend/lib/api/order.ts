@@ -51,7 +51,8 @@ export function createTestOrder(): Promise<OrderDetail> {
 export function fetchOrderHistory(params: {
     status?: OrderHistoryFilter;
     q?: string;
-    days?: number;
+    from?: string;
+    to?: string;
     page: number;
 }): Promise<OrderHistoryResult> {
     return apiFetch<OrderHistoryResult>(

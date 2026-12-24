@@ -63,7 +63,7 @@ export function validateCheckoutForm(
 ): Partial<Record<keyof DeliveryInfo, string>> {
     const errors: Partial<Record<keyof DeliveryInfo, string>> = {};
     if (!form.deliveryAddress.trim()) {
-        errors.deliveryAddress = "주소를 입력해 주세요";
+        errors.deliveryAddress = "주소를 검색해 주세요";
     }
     if (!isPhone(form.receiverPhone)) {
         errors.receiverPhone = "연락처를 확인해 주세요";

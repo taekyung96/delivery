@@ -18,7 +18,7 @@ import com.delivery.global.response.PageResponseVo;
 import com.delivery.global.util.CryptoUtils;
 import com.delivery.global.util.IpUtils;
 import com.delivery.global.util.MaskingUtils;
-import com.delivery.global.util.PeriodUtils;
+import com.delivery.global.util.DatePeriod;
 import com.delivery.global.util.SqlUtils;
 import com.delivery.user.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -126,18 +127,18 @@ public class LoginHistoryServiceImpl implements LoginHistoryService {
     @Override
     @Transactional(readOnly = true)
     public PageResponseVo<LoginHistoryItemResponseVo, LoginHistoryCountsVo> listForAdmin(AdminScope scope, String result, String q,
-            Integer days, int page) {
+            LocalDate from, LocalDate to, int page) {
         Boolean success = parseResult(result);
-        OffsetDateTime since = PeriodUtils.since(days, clock);
+        DatePeriod period = DatePeriod.of(from, to);
         String keyword = q == null ? "" : q.trim();
         String emailHash = keyword.contains("@") ? userService.hashEmail(keyword) : null;
         String nameLike = emailHash == null && !keyword.isEmpty() ? SqlUtils.containsPattern(keyword) : null;
 
-        LoginHistoryCountsVo counts = loginHistoryMapper.countHistories(scope, emailHash, nameLike, since);
+        LoginHistoryCountsVo counts = loginHistoryMapper.countHistories(scope, emailHash, nameLike, period);
         long totalCount = success == null ? counts.all() : success ? counts.success() : counts.fail();
         int safePage = Math.max(page, 0);
         List<LoginHistoryItemResponseVo> items = loginHistoryMapper
-                .findHistories(scope, success, emailHash, nameLike, since, (long) safePage * PageResponseVo.PAGE_SIZE,
+                .findHistories(scope, success, emailHash, nameLike, period, (long) safePage * PageResponseVo.PAGE_SIZE,
                         PageResponseVo.PAGE_SIZE)
                 .stream()
                 .map(this::toItem)

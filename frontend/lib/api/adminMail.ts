@@ -103,7 +103,8 @@ export function testSendMail(
 export function fetchMailHistories(params: {
     result?: MailSendResult;
     q?: string;
-    days?: number;
+    from?: string;
+    to?: string;
     page?: number;
 }): Promise<MailHistoryListResult> {
     return apiFetch<MailHistoryListResult>(

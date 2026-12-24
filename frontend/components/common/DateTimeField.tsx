@@ -4,6 +4,7 @@ import { useCallback, useId, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import {
     Calendar,
+    CalendarIcon,
     fromCalendarDate,
     toCalendarDate,
 } from "@/components/common/Calendar";
@@ -122,18 +123,7 @@ export function DateTimeField({
                     >
                         {value ? value.replace("T", " ") : "날짜와 시간 고르기"}
                     </span>
-                    <svg
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                        className="size-5 shrink-0 text-text-secondary"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                    >
-                        <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />
-                    </svg>
+                    <CalendarIcon />
                 </button>
                 {popover && (
                     <div

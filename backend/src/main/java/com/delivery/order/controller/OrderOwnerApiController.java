@@ -12,6 +12,7 @@ import com.delivery.order.vo.OrderHistoryResponseVo;
 import com.delivery.order.vo.OrderRejectRequestVo;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.time.LocalDate;
 
 /**
  * 사장님 주문 API. 로그인한 사장님 가게의 주문만 다룬다.
@@ -46,9 +49,10 @@ public class OrderOwnerApiController {
     public ApiResponse<OrderHistoryResponseVo> getHistory(@AuthenticationPrincipal AuthUser owner,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String q,
-            @RequestParam(required = false) Integer days,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "0") int page) {
-        return ApiResponse.success(orderService.findHistory(owner.userId(), status, q, days, page));
+        return ApiResponse.success(orderService.findHistory(owner.userId(), status, q, from, to, page));
     }
 
     /** 내 가게의 주문 알림 스트림(SSE). 이벤트를 받은 화면은 보드를 다시 조회한다. */

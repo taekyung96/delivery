@@ -12,8 +12,9 @@
         <if test="nameLike != null">
             AND (u.user_name ILIKE #{nameLike} ESCAPE '\' OR a.target_name ILIKE #{nameLike} ESCAPE '\')
         </if>
-        <if test="since != null">
-            AND a.created_at &gt;= #{since}
+        <if test="period.since != null">
+            AND a.created_at &gt;= #{period.since}
+            AND a.created_at &lt; #{period.until}
         </if>
     </sql>
 

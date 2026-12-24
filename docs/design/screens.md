@@ -31,6 +31,7 @@
 | `/owner/menu` 카테고리·순서 | `OwnerMenuCategories`·`~Drag`·`~CategoryManage`·`~CategoryDelete`·`~OrderFailed` · 모바일 `OwnerMobileMenuCategories`·`~Drag`·`~CategoryManage`·`~CategoryDelete`·`~EditCategory` | 카테고리별 목록, 손잡이 끌기(키보드 Space·위·아래·Esc), 관리 창·삭제 확인, 저장 실패 토스트. 대화상자 여백·버튼 크기는 공용 `Dialog`·`Button`을 따른다 |
 | 공통 상태 — 화면 불러오는 중 | `AdminLoading`·`AdminMobileLoading.dc.html` (메모 `aState`) | 공용 `PageLoading`: 본문 가운데 40px 파란 스피너 + 문구. 사장님·운영자 공용 |
 | 공통 상태 — 날짜·시간 선택 | `CommonDatePickerPc`·`CommonDatePickerEndPc`·`CommonDatePickerTablet`·`CommonDatePickerMobile`(공지 시작·끝), `CommonDateRangePc`·`CommonDateRangeTablet`·`CommonDateRangeMobile`(매출 기간) (`mock-date/`, 메모 `sDateRule`) | 공용 `DateTimeField`·`Calendar` (ADR 0038). 768px 이상은 칸 아래, 미만은 바텀시트. "확인"을 눌러야 바뀐다. 1024~1279px 공지 화면은 시작·끝을 위아래로 놓는다(시안 없음) |
+| 공통 상태 — 목록 기간 | `OwnerOrderHistoryDate`·`OwnerOrderHistoryPeriod` · 모바일 `OwnerMobileOrderHistoryDate`·`OwnerMobileOrderHistoryPeriod` | 공용 `PeriodField`·`PeriodDialog`. 지난 주문, 운영자 주문·로그인 이력·작업 기록·메일 발송 이력이 함께 쓴다. 빠른 버튼은 오늘·이번 달·지난달·전체, 직접 고르면 최대 1년. 매출 현황은 칩과 31일 한도를 그대로 쓴다 |
 | `/admin/login`, `/admin/password` | 사장님 로그인 보안 시안(`OwnerLogin`·`OwnerPasswordChange` 등) | 운영자도 같은 카드 배치 |
 | 운영자 공용 레이아웃 (`(main)`) | PC `AdminOwners.dc.html`의 `<nav>` · 태블릿 `AdminTabletOwners` · 모바일 `AdminMobileDrawer.dc.html`(서랍) | 사장님과 같은 공용 레이아웃(`AppSidebarContent`·`AppMobileDrawer`·`AppMobileTopBar`). 메뉴는 `lib/constants/adminMenu.ts` — 사장님 관리·가게 조회·주문 조회·메일 관리·공지·이벤트·로그인 이력·작업 기록·공통 코드·시스템 설정 |
 | `/admin/owners` (사장님 관리) | `AdminOwners`·`AdminOwnerRegister`·`AdminOwnerRegistered`·`AdminOwnerMailFailed.dc.html` · 태블릿 `AdminTabletOwners` · 모바일 `AdminMobileOwners`·`AdminMobileOwnerRegister` | `/admin`은 여기로 이동. 1280px 미만은 등록일 열 생략, 모바일은 카드. 날짜는 연도까지(`yyyy-MM-dd HH:mm`) 보여 준다. 등록은 `Dialog`(모바일 바텀시트) |
@@ -47,7 +48,7 @@
 | `/admin/orders/{orderId}` (주문 상세) | `AdminOrderDetail` · 모바일 `AdminMobileOrderDetail` | 연락처·주소는 항상 가림. 환불 실패 `AdminOrderRefundFailed` · 모바일 `AdminMobileOrderRefundFailed` |
 | `/admin/stores` (가게 조회) | `AdminStores` · 모바일 `AdminMobileStores` | 1280px 미만은 등록일 열 생략 |
 | `/admin/stores/{storeId}` (가게 상세) | `AdminStoreDetail` | 태블릿·모바일은 시안 없음. 1024px 미만 한 칸 |
-| `/owner/orders` (지난 주문) | `OwnerOrderHistory` · 모바일 `OwnerMobileOrderHistory` | 768px 이상은 옆 패널(`?orderId=`), 모바일은 `/owner/orders/{id}?from=history` |
+| `/owner/orders` (지난 주문) | `OwnerOrderHistoryDate` · 모바일 `OwnerMobileOrderHistoryDate` | 768px 이상은 옆 패널(`?orderId=`), 모바일은 `/owner/orders/{id}?from=history` |
 | `/owner/home` 비밀번호 90일 안내 | `OwnerPasswordSoon`(7일 전부터)·`OwnerPasswordOver`(90일 지남)·`OwnerPasswordLater`(안내에서 들어온 변경 화면) · 모바일 `OwnerMobilePasswordOver` (`mock-idle/`) | 승인. 메모 `oPwRule` |
 | 운영자 자동 로그아웃 (`(main)` 전체, `/admin/login`, `/admin/settings`) | `AdminIdleWarning`·`AdminLoginIdle`·`AdminSettingsIdle`·`AdminSettingsIdleEdit` · 모바일 `AdminMobileIdleWarning`·`AdminMobileSettingsIdle` (`mock-idle/`) | 승인. 1시간, 메모 `aIdleRule` |
 | 공지 첨부파일 (`/admin/notices` 작성·수정, `/owner/notices`, 공지 모달) | `AdminNoticeEditFiles`·`AdminNoticeEditFilesError`·`OwnerNoticeFiles`·`OwnerNoticeListFiles` · 모바일 `AdminMobileNoticeEditFiles`·`OwnerMobileNoticeFiles`·`OwnerMobileNoticeListFiles` (`mock-nfile/`) | 승인. 파일 5개·10MB, 저장을 눌러야 반영 (ADR 0034) |
@@ -63,7 +64,7 @@
 | `/owner/home` 공지 모달 | `OwnerNotice`·`OwnerNoticeEvent` · 모바일 `OwnerMobileNotice` (`mock-opt/`) | 게시 중·모달 공지 최대 5개를 한 창에서 넘긴다. "닫기"(Esc)는 다음 로그인까지, "오늘 하루 보지 않기"는 서울 자정까지 (ADR 0032) |
 | `/owner/notices` (공지·이벤트) | `OwnerNoticeList` · 모바일 `OwnerMobileNoticeList` (`mock-opt/`) | 768px 이상은 목록 + 내용, 모바일은 눌러서 창. 끝난 공지는 "종료" 배지 |
 | `/login` 손님 로그인                                | `Login.dc.html` · PC `LoginWeb.dc.html`                                                                                              | 태블릿(768~)도 PC와 같은 가운데 카드. 사장님 로그인 링크는 두지 않는다(사장님·운영자 화면은 손님에게 노출하지 않음). 버튼은 `lib/constants/socialLogin.ts`               |
-| `/` 가게 목록 | `StoreList`·`StoreListEmpty`·`StoreListWeb.dc.html`                                                                                  |                                                                                                                                                                          |
+| `/` 가게 목록 | `StoreList`·`StoreListCart`·`StoreListEmpty`·`StoreListWeb.dc.html`                                                                                  | 장바구니 아이콘에 담은 개수를 보인다(0개면 없음). 가게 상세의 고정 머리 줄도 같다                                                                                                                                                                          |
 | `/stores/{storeId}` 가게 상세 · 메뉴 담기 | `StoreDetail`·`StoreDetailSticky`·`StoreDetailWeb` · 담기 `MenuAddSheet`·`CustomerMenuOptionSelect` | 대표 메뉴를 맨 위에 모은다. 카테고리 탭은 스크롤해도 위에 붙는다 |
 | `/cart` 장바구니 · `/checkout` 주문서 | `Cart`·`CartMinimum`(최소 금액 미달)·`CartOtherStore`(다른 가게 메뉴) · `LoginSheet` · `Checkout`·`CheckoutWeb` | 금액은 서버가 계산한 값만 보여 준다. 결제 수단·약관은 토스가 그린다 |
 | `/payments/success` 결제 결과 · `/payments/fail` 결제창 실패 | `Main`(승인 중)·`PayResultSuccess`·`PayResultFail`·`PayResultPending`(확인 지연) | "돈은 빠져나가지 않았다"는 승인되지 않은 것이 확실할 때만 쓴다 (ADR 0039) |
@@ -75,7 +76,7 @@
 | `/my/addresses` 배송지 관리 · `/new` 추가 · `/{userAddressId}` 수정 | `MyAddresses`·`MyAddressEdit`·`MyAddressSearch.dc.html` | 주소 검색은 카카오가 그리는 화면을 `Dialog`에 넣는다. 빈 목록·삭제 확인은 공용 `EmptyState`·`ConfirmDialog` |
 | `/my/reviews` 쓴 리뷰 · `/writable` 쓸 수 있는 리뷰 · `/new/{orderNo}` 쓰기 · `/{reviewId}` 수정 | `MyReviews`·`ReviewWrite.dc.html` | 수정은 쓰기와 같은 화면이다. `/orders`의 쓸 수 있는 주문에도 "리뷰 쓰기"를 둔다 |
 | `/stores/{storeId}/reviews` 가게 리뷰 | `StoreReviews.dc.html` | 가게 상세의 별점을 누르면 온다. 리뷰가 없는 가게는 별점을 숨긴다 |
-| `/checkout` 배송지 고르기 | `CheckoutAddressPick.dc.html` | 저장한 배송지가 없으면 직접 입력(`Checkout`)에 "배송지로 저장"을 더한다 |
+| `/checkout` 배송지 고르기 | `CheckoutAddressPick`·`CheckoutNoAddress`(저장한 배송지 없음) | 저장한 배송지가 없으면 주소 검색으로 채우고 "배송지로 저장"을 더한다 |
 | 불러오기 실패                                       | `LoadError.dc.html`                                                                                                                  |                                                                                                                                                                          |
 
 ## 반응형 기준 (손님 화면)

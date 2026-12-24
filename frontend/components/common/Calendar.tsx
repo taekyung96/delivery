@@ -23,6 +23,23 @@ const CLASS_NAMES: DayPickerProps["classNames"] = {
     day: "p-0",
 };
 
+export function CalendarIcon() {
+    return (
+        <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            className="size-5 shrink-0 text-text-secondary"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+        >
+            <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />
+        </svg>
+    );
+}
+
 /** "yyyy-MM-dd"를 달력이 쓰는 Date(기기 시간대의 그날 0시)로 바꾼다. */
 export function toCalendarDate(date: string): Date {
     return new Date(`${date}T00:00:00`);

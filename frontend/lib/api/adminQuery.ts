@@ -23,7 +23,8 @@ import type {
 export function fetchLoginHistories(params: {
     result?: LoginResult;
     q?: string;
-    days?: number;
+    from?: string;
+    to?: string;
     page: number;
 }): Promise<PageResult<LoginHistoryItem, LoginHistoryCounts>> {
     return apiFetch(`/api/admin/logins?${queryString(params)}`);
@@ -32,7 +33,8 @@ export function fetchLoginHistories(params: {
 export function fetchAdminOrders(params: {
     status?: OrderAdminFilter;
     q?: string;
-    days?: number;
+    from?: string;
+    to?: string;
     page: number;
 }): Promise<PageResult<OrderAdminListItem, OrderAdminCounts>> {
     return apiFetch(`/api/admin/orders?${queryString(params)}`);
@@ -64,7 +66,8 @@ export function fetchAdminStore(storeId: number): Promise<StoreAdminDetail> {
 export function fetchAudits(params: {
     type?: AuditType;
     q?: string;
-    days?: number;
+    from?: string;
+    to?: string;
     page: number;
 }): Promise<PageResult<AuditItem, AuditCounts>> {
     return apiFetch(`/api/admin/audits?${queryString(params)}`);

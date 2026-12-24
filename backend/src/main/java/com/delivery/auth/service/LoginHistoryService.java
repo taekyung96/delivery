@@ -8,6 +8,7 @@ import com.delivery.auth.vo.LoginHistoryCountsVo;
 import com.delivery.auth.vo.LoginHistoryItemResponseVo;
 import com.delivery.global.response.PageResponseVo;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -59,11 +60,12 @@ public interface LoginHistoryService {
      *
      * @param result SUCCESS | FAIL, 전체면 null
      * @param q      '@'가 있으면 이메일 정확 검색, 아니면 이름 부분 검색
-     * @param days   1·7·30·90, 전체 기간이면 null
+     * @param from   한국 날짜. to와 함께 없으면 전체 기간
+     * @param to     이 날짜까지(포함)
      */
     PageResponseVo<LoginHistoryItemResponseVo, LoginHistoryCountsVo> listForAdmin(AdminScope scope,
             String result, String q,
-            Integer days, int page);
+            LocalDate from, LocalDate to, int page);
 
     /**
      * 잠금 계산 기준점 1건.

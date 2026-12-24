@@ -8,7 +8,7 @@ import { FilterChips } from "@/components/common/FilterChips";
 import { LoadError } from "@/components/common/LoadError";
 import { Logo } from "@/components/common/Logo";
 import { Skeleton, SkeletonGroup } from "@/components/common/Skeleton";
-import { CartIcon } from "@/components/layout/CustomerIcons";
+import { CartLink } from "@/components/layout/CartLink";
 import { CustomerFooter } from "@/components/layout/CustomerFooter";
 import { CustomerTabs } from "@/components/layout/CustomerTabs";
 import { PageSlide } from "@/components/layout/PageSlide";
@@ -58,13 +58,7 @@ export function StoreListView() {
                 <Link href="/" aria-label={`${SERVICE_NAME} 홈`}>
                     <Logo size="sidebar" />
                 </Link>
-                <Link
-                    href="/cart"
-                    aria-label="장바구니"
-                    className="flex size-11 items-center justify-center"
-                >
-                    <CartIcon />
-                </Link>
+                <CartLink />
             </header>
             <main className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-4 pt-4 lg:gap-6 lg:pt-8 lg:pb-10">
                 <FilterChips

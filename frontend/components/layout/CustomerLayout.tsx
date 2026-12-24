@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/common/Logo";
+import { CartCount } from "@/components/layout/CartLink";
 import { CustomerFooter } from "@/components/layout/CustomerFooter";
 import { useCart } from "@/hooks/useCart";
 import { SERVICE_NAME } from "@/lib/constants/service";
@@ -26,11 +27,7 @@ export function CustomerLayout({ children }: { children: ReactNode }) {
                         </Link>
                         <Link href="/cart" className={NAV_CLASS}>
                             장바구니
-                            {count > 0 && (
-                                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-micro font-bold text-text-on-primary">
-                                    {count}
-                                </span>
-                            )}
+                            <CartCount count={count} />
                         </Link>
                         <Link href="/my" className={NAV_CLASS}>
                             내 정보

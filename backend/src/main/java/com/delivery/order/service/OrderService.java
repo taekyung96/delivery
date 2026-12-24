@@ -4,6 +4,8 @@ import com.delivery.order.vo.OrderBoardResponseVo;
 import com.delivery.order.vo.OrderDetailResponseVo;
 import com.delivery.order.vo.OrderHistoryResponseVo;
 
+import java.time.LocalDate;
+
 /**
  * 사장님 주문 조회·수락·거절·조리 완료·테스트 주문. 로그인한 사장님 가게의 주문만 다룬다 — 가게가 없으면
  * STORE_NOT_FOUND, 없는 주문과 남의 주문은 ORDER_NOT_FOUND, 허용되지 않는 상태 전이는 ORDER_ALREADY_CHANGED.
@@ -18,9 +20,11 @@ public interface OrderService {
      *
      * @param status COMPLETED | CLOSED(거절·취소), 전체면 null
      * @param q      주문번호 부분 검색
-     * @param days   1·7·30·90, 전체 기간이면 null. 합계는 기간만 반영한다
+     * @param from   한국 날짜. to와 함께 없으면 전체 기간. 합계는 기간만 반영한다
+     * @param to     이 날짜까지(포함)
      */
-    OrderHistoryResponseVo findHistory(Long ownerUserId, String status, String q, Integer days, int page);
+    OrderHistoryResponseVo findHistory(Long ownerUserId, String status, String q, LocalDate from,
+            LocalDate to, int page);
 
     OrderDetailResponseVo findOrder(Long ownerUserId, Long orderId);
 
