@@ -47,8 +47,17 @@ public class SystemSettingServiceImpl implements SystemSettingService {
 
     @Override
     @Transactional(readOnly = true)
+    public SystemSettingResponseVo get(SystemSettingKey key) {
+        return settingRepository.findById(key.name()).map(this::toResponse)
+                .orElseThrow(() -> new IllegalStateException("설정 행이 없어요: " + key));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<SystemSettingResponseVo> list() {
-        return settingRepository.findAll(Sort.by("settingKey")).stream().map(this::toResponse).toList();
+        return settingRepository.findAll(Sort.by("settingKey")).stream()
+                .filter(setting -> SystemSettingKey.valueOf(setting.getSettingKey()).isOnSettingScreen())
+                .map(this::toResponse).toList();
     }
 
     @Override

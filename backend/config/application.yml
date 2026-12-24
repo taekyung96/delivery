@@ -1,0 +1,4 @@
+# 내 PC에서 실행할 때만 읽힌다(실행 위치가 backend/일 때). 배포하는 jar에는 들어가지 않는다 (ADR 0044)
+spring:
+    profiles:
+        default: local

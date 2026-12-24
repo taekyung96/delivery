@@ -31,6 +31,8 @@
     --color-warning-text: #8a4b00;
     --color-warning-strong-text: #5c3200;
     --color-warning-border: #e8a33d;
+    /* 별점 */
+    --color-rating: #f5a623;
     --color-overlay: rgb(25 31 40 / 0.48);
 
     /* 제3자 브랜드 색 (간편 로그인 버튼) */

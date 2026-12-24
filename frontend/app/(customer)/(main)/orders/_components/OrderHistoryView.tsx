@@ -10,6 +10,7 @@ import { PictureFrame } from "@/components/common/PictureFrame";
 import { CustomerTabs } from "@/components/layout/CustomerTabs";
 import { useLoad } from "@/hooks/useLoad";
 import { fetchMyOrders } from "@/lib/api/customerOrder";
+import { fetchWritableOrders } from "@/lib/api/review";
 import { formatFullDateTime } from "@/lib/utils/formatDateTime";
 import { formatPrice } from "@/lib/utils/formatPrice";
 
@@ -21,6 +22,12 @@ export function OrderHistoryView() {
         "my-orders",
         fetchMyOrders,
         "주문 내역을 불러오지 못했어요",
+    );
+    // 불러오지 못하면 리뷰 버튼만 빠진다. 내 리뷰에서도 쓸 수 있다
+    const { data: writable } = useLoad(
+        "writable-orders",
+        fetchWritableOrders,
+        "리뷰를 쓸 수 있는 주문을 불러오지 못했어요",
     );
 
     return (
@@ -91,19 +98,29 @@ export function OrderHistoryView() {
                                         </span>
                                     </div>
                                 </div>
-                                <Link
-                                    href={`/orders/${order.orderNo}`}
-                                    className={buttonClass(
-                                        "secondary",
-                                        "medium",
+                                <div className="flex gap-2">
+                                    <Link
+                                        href={`/orders/${order.orderNo}`}
+                                        className={`flex-1 ${buttonClass("secondary", "medium")}`}
+                                    >
+                                        {order.refundStatus
+                                            ? "환불 내역 보기"
+                                            : IN_PROGRESS.includes(order.status)
+                                              ? "주문 상태 보기"
+                                              : "주문 상세"}
+                                    </Link>
+                                    {writable?.some(
+                                        (item) =>
+                                            item.orderNo === order.orderNo,
+                                    ) && (
+                                        <Link
+                                            href={`/my/reviews/new/${order.orderNo}`}
+                                            className={`flex-1 ${buttonClass("outline", "medium")}`}
+                                        >
+                                            리뷰 쓰기
+                                        </Link>
                                     )}
-                                >
-                                    {order.refundStatus
-                                        ? "환불 내역 보기"
-                                        : IN_PROGRESS.includes(order.status)
-                                          ? "주문 상태 보기"
-                                          : "주문 상세"}
-                                </Link>
+                                </div>
                             </li>
                         ))}
                     </ul>

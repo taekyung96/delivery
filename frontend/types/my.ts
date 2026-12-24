@@ -3,6 +3,7 @@ export interface MyInfo {
     userName: string;
     provider: "KAKAO" | "NAVER" | "GOOGLE" | null;
     addressCount: number;
+    reviewCount: number;
 }
 
 /** 배송지 등록·수정 요청. backend UserAddressSaveRequestVo와 짝을 이룬다. */

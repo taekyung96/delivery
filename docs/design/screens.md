@@ -54,6 +54,7 @@
 | 공지 읽음 표시 (`/owner/notices`, 왼쪽 메뉴) | `OwnerNoticeListUnread`·`OwnerHomeNoticeUnread` · 모바일 `OwnerMobileNoticeListUnread` (`mock-nread/`) | 승인. 안 읽음 = 파란 점 + 굵은 제목 (ADR 0034) |
 | `/admin/login` 2차 인증 단계 (같은 주소) | `AdminOtpCode`·`AdminOtpCodeError`·`AdminOtpSetup`·`AdminOtpRecoveryCodes`·`AdminOtpRecovery` · 모바일 `AdminMobileOtpSetup`·`AdminMobileOtpCode` (`mock-opt/`) | 코드 → 복구 코드 → 연결 → 복구 코드 보기. 새로고침하면 처음부터. 잠기거나 시간이 지나면 로그인 화면으로 |
 | `/admin/settings` 2차 인증 | `AdminSettings`·`AdminSettingsOtpConfirm` (`mock-opt/`) | 연결 전이면 확인 창 → 연결 창 → 복구 코드 창 → 켜짐. 연결·복구 코드 창과 끄기 확인 창은 시안 없음 |
+| `/admin/ip-access` 접속 IP 관리 · 막힘 화면(`(main)` 전체, `/admin/login`) | `AdminIpAccess`·`AdminIpAccessEmpty`·`AdminIpAccessAdd`·`AdminIpAccessOn`·`AdminIpAccessDelete`·`AdminIpBlocked` · 모바일 `AdminMobileIpAccess`·`AdminMobileIpAccessAdd` | 승인. 메모 `aIpRule`. 태블릿은 PC와 같은 표(1280px 미만은 일시 열 생략). 메뉴 아이콘은 운영자·권한과 겹쳐 지구본으로 바꿈. 끄기 확인 창은 시안 없음(2차 인증 끄기와 같은 모양) |
 | `/admin/codes` 공통 코드 | `AdminCodes`·`AdminCodeAdd`·`AdminCodesSearchEmpty` · 모바일 `AdminMobileCodes`·`AdminMobileCodeItems` (`mock-csearch/`) | 승인. 메모 `aCodeRule`. 모바일 항목 화면은 `/admin/codes/{groupCode}`. 이름 변경 창은 시안 없음(추가 창에서 코드 값을 뺀 모양) (ADR 0036) |
 | `/admin/staff?tab=staff\|roles\|menus` 운영자·권한 | `AdminStaff`·`AdminStaffRegister`·`AdminStaffDetail`·`AdminStaffInvited`·`AdminStaffSuspended`·`AdminStaffScoped`·`AdminRoles`·`AdminRoleDeleteBlocked`·`AdminMenus`·`AdminMenuRename`·`AdminNoPermission` · 모바일 `AdminMobileStaff`·`AdminMobileStaffDetail`·`AdminMobileRoles`·`AdminMobileRoleEdit`·`AdminMobileMenus` (`mock-level/`) | 승인. 메뉴 탭은 마스터만. 권한이 없는 메뉴 주소는 `AdminNoPermission`. 설정 화면 `/admin/password/setup`은 사장님 것과 같은 모양 (ADR 0037) |
 | `/admin/staff` 운영자·권한 (운영자·권한·메뉴 탭) | `AdminStaff`·`AdminStaffRegister`·`AdminStaffDetail`·`AdminStaffInvited`·`AdminStaffSuspended`·`AdminStaffScoped`·`AdminRoles`·`AdminRoleDeleteBlocked`·`AdminMenus`·`AdminMenuRename`·`AdminNoPermission` · 모바일 `AdminMobileStaff`·`AdminMobileStaffDetail`·`AdminMobileRoles`·`AdminMobileRoleEdit`·`AdminMobileMenus` (`mock-level/`) | 승인. 메모 `aRoleRule` |
@@ -67,8 +68,10 @@
 | `/cart` 장바구니 · `/checkout` 주문서 | `Cart`·`CartMinimum`(최소 금액 미달)·`CartOtherStore`(다른 가게 메뉴) · `LoginSheet` · `Checkout`·`CheckoutWeb` | 금액은 서버가 계산한 값만 보여 준다. 결제 수단·약관은 토스가 그린다 |
 | `/payments/success` 결제 결과 · `/payments/fail` 결제창 실패 | `Main`(승인 중)·`PayResultSuccess`·`PayResultFail`·`PayResultPending`(확인 지연) | "돈은 빠져나가지 않았다"는 승인되지 않은 것이 확실할 때만 쓴다 (ADR 0039) |
 | `/orders/{orderNo}` 주문 상태 · 거절 · `/orders` 내역 · 취소 | `OrderStatus`·`OrderRejected`·`OrderHistory`·`CancelSheet.dc.html` | 환불이 있는 취소 주문은 주문·배달 정보 대신 환불 금액·수단을 보여 준다. "주문 취소" 버튼(`PAID`)은 시안 없음: 화면 아래 회색 `large` 버튼 |
-| `/my` 내 정보 · 닉네임 변경 | `MyPage`·`MyNickname.dc.html` | 시안의 결제 카드·내 리뷰 줄은 기능을 만들 때 넣는다. PC는 머리글 메뉴에서 들어온다 |
+| `/my` 내 정보 · 닉네임 변경 | `MyPage`·`MyNickname.dc.html` | 시안의 결제 카드 줄은 기능을 만들 때 넣는다. PC는 머리글 메뉴에서 들어온다 |
 | `/my/addresses` 배송지 관리 · `/new` 추가 · `/{userAddressId}` 수정 | `MyAddresses`·`MyAddressEdit`·`MyAddressSearch.dc.html` | 주소 검색은 카카오가 그리는 화면을 `Dialog`에 넣는다. 빈 목록·삭제 확인은 공용 `EmptyState`·`ConfirmDialog` |
+| `/my/reviews` 쓴 리뷰 · `/writable` 쓸 수 있는 리뷰 · `/new/{orderNo}` 쓰기 · `/{reviewId}` 수정 | `MyReviews`·`ReviewWrite.dc.html` | 수정은 쓰기와 같은 화면이다. `/orders`의 쓸 수 있는 주문에도 "리뷰 쓰기"를 둔다 |
+| `/stores/{storeId}/reviews` 가게 리뷰 | `StoreReviews.dc.html` | 가게 상세의 별점을 누르면 온다. 리뷰가 없는 가게는 별점을 숨긴다 |
 | `/checkout` 배송지 고르기 | `CheckoutAddressPick.dc.html` | 저장한 배송지가 없으면 직접 입력(`Checkout`)에 "배송지로 저장"을 더한다 |
 | 불러오기 실패                                       | `LoadError.dc.html`                                                                                                                  |                                                                                                                                                                          |
 
@@ -115,7 +118,7 @@
 | C10 | 내 정보          | 닉네임 변경(바텀시트), 배송지 관리, 로그아웃                     |
 | C11 | 배송지           | 목록(기본 배지), 추가·수정, 주소 검색, 주문서에서 고르기         |
 | C12 | 결제 카드 관리   | 토스 브랜드페이 창 — 다음 작업                                   |
-| C13 | 리뷰             | 내 리뷰, 쓰기, 가게 리뷰 — 다음 작업                             |
+| C13 | 리뷰             | 내 리뷰, 쓰기, 가게 리뷰                                         |
 
 ## 사장님 — 태블릿 기준 (`/owner`)
 

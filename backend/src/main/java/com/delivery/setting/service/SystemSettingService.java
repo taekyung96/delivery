@@ -13,6 +13,10 @@ public interface SystemSettingService {
     /** Y/N 설정이 켜져 있는지. */
     boolean isOn(SystemSettingKey key);
 
+    /** 화면에 보여 줄 설정 1건. */
+    SystemSettingResponseVo get(SystemSettingKey key);
+
+    /** 시스템 설정 화면의 설정 목록. */
     List<SystemSettingResponseVo> list();
 
     /**

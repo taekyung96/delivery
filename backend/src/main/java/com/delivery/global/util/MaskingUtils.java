@@ -4,7 +4,7 @@ import java.util.Arrays;
 
 /**
  * 화면에 보여줄 개인정보를 가리는 유틸 (ADR 0010 D3·D4). 운영자 사장님 목록·상세·로그인 기록,
- * 사장님 주문 화면에서 쓴다.
+ * 사장님 주문 화면, 가게 리뷰에서 쓴다.
  */
 public final class MaskingUtils {
 
@@ -29,6 +29,14 @@ public final class MaskingUtils {
             return email;
         }
         return email.charAt(0) + MASKED_SEGMENT + email.substring(at);
+    }
+
+    /** 이름의 첫 글자만 남긴다. 예: 김**. 글자 수를 알 수 없게 별표는 항상 2개다. */
+    public static String maskName(String name) {
+        if (name == null || name.isEmpty()) {
+            return name;
+        }
+        return name.substring(0, name.offsetByCodePoints(0, 1)) + "**";
     }
 
     /**

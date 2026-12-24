@@ -20,6 +20,7 @@ import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.util.CryptoUtils;
 import com.delivery.global.util.TotpUtils;
+import com.delivery.ipaccess.service.IpAccessService;
 import com.delivery.user.entity.UserRole;
 import com.delivery.user.entity.UserStatus;
 import com.delivery.user.service.UserService;
@@ -65,6 +66,7 @@ public class AdminOtpServiceImpl implements AdminOtpService {
     private final LoginLockPolicy loginLockPolicy;
     private final AdminAuditService adminAuditService;
     private final CryptoProperties cryptoProperties;
+    private final IpAccessService ipAccessService;
     private final Clock clock;
 
     /** 잠근 행과 그 계정. */
@@ -79,7 +81,7 @@ public class AdminOtpServiceImpl implements AdminOtpService {
     @Override
     @Transactional
     public AuthTokens verify(String pendingToken, String code, LoginClientInfo clientInfo) {
-        Account account = openPending(pendingToken);
+        Account account = openPending(pendingToken, clientInfo);
         OffsetDateTime now = OffsetDateTime.now(clock);
         LoginLockPolicy.LockState lock = requireUnlocked(account, clientInfo, now);
         UserOtpEntity userOtp = account.userOtp();
@@ -98,7 +100,7 @@ public class AdminOtpServiceImpl implements AdminOtpService {
     @Override
     @Transactional
     public String recover(String pendingToken, String recoveryCode, LoginClientInfo clientInfo) {
-        Account account = openPending(pendingToken);
+        Account account = openPending(pendingToken, clientInfo);
         OffsetDateTime now = OffsetDateTime.now(clock);
         LoginLockPolicy.LockState lock = requireUnlocked(account, clientInfo, now);
         // 대소문자·하이픈·공백은 무시한다 (T7)
@@ -116,14 +118,14 @@ public class AdminOtpServiceImpl implements AdminOtpService {
     @Override
     @Transactional
     public AuthOtpSetupResponseVo setup(String pendingToken, LoginClientInfo clientInfo) {
-        Account account = openPending(pendingToken);
+        Account account = openPending(pendingToken, clientInfo);
         return startSetup(account, clientInfo);
     }
 
     @Override
     @Transactional
     public AuthOtpConfirmResult confirmSetup(String pendingToken, String code, LoginClientInfo clientInfo) {
-        Account account = openPending(pendingToken);
+        Account account = openPending(pendingToken, clientInfo);
         List<String> codes = register(account, code, clientInfo);
         // 인증 앱이 바뀌면 다른 곳의 세션이 이어지지 않게 한다 (T9)
         authService.revokeAllTokens(account.userId());
@@ -151,7 +153,8 @@ public class AdminOtpServiceImpl implements AdminOtpService {
     }
 
     /** 임시 토큰을 확인하고 행을 잠근다. 쓸 때마다 계정 상태와 발급 뒤의 변경을 다시 본다. */
-    private Account openPending(String pendingToken) {
+    private Account openPending(String pendingToken, LoginClientInfo clientInfo) {
+        ipAccessService.requireAllowed(clientInfo.clientIp());
         OtpPending pending = jwtProvider.parseOtpPendingToken(pendingToken)
                 .orElseThrow(() -> new BusinessException(ErrorCode.OTP_SESSION_EXPIRED));
         Account account = open(pending.userId(), pending.recovery());

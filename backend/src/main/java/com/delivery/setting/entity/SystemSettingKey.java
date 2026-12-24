@@ -11,7 +11,9 @@ public enum SystemSettingKey {
     /** 운영자 2차 인증 사용 여부 (Y/N). */
     ADMIN_OTP_ENABLED,
     /** 운영자 자동 로그아웃 시간(분, 10~480). */
-    ADMIN_IDLE_MINUTES(10, 480);
+    ADMIN_IDLE_MINUTES(10, 480),
+    /** 운영자 접속 IP 제한 여부 (Y/N). 접속 IP 관리 화면에서만 바꾼다. */
+    ADMIN_IP_RESTRICTED;
 
     /** 정수 설정의 범위. Y/N 설정은 null. */
     private final Integer min;
@@ -27,10 +29,15 @@ public enum SystemSettingKey {
         this.max = max;
     }
 
-    /** 모르는 키면 NOT_FOUND. */
+    /** 시스템 설정 화면에서 보여 주고 바꾸는 설정인지. */
+    public boolean isOnSettingScreen() {
+        return this != ADMIN_IP_RESTRICTED;
+    }
+
+    /** 시스템 설정 화면에서 바꿀 수 없는 키면 NOT_FOUND. */
     public static SystemSettingKey from(String key) {
         for (SystemSettingKey value : values()) {
-            if (value.name().equals(key)) {
+            if (value.name().equals(key) && value.isOnSettingScreen()) {
                 return value;
             }
         }

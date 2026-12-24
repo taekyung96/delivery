@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.delivery.review.mapper.ReviewMapper">
+
+    <!-- 리뷰를 쓸 수 있는 주문. 지운 리뷰도 있는 것으로 본다 -->
+    <sql id="reviewable">
+        o.user_id = #{userId}
+        AND o.order_status = 'COMPLETED'
+        AND o.test_order_yn = 'N'
+        AND o.completed_at &gt;= #{since}
+        AND NOT EXISTS (SELECT 1 FROM tb_review r WHERE r.order_id = o.order_id)
+    </sql>
+
+    <!-- 주문의 첫 메뉴와 줄 수 -->
+    <sql id="firstItem">
+        LEFT JOIN LATERAL (
+            SELECT menu_name, quantity, COUNT(*) OVER () AS line_count
+            FROM tb_order_item
+            WHERE order_id = o.order_id
+            ORDER BY order_item_id
+            LIMIT 1
+        ) i ON true
+    </sql>
+
+    <sql id="orderColumns">
+        o.order_no AS order_no,
+        s.store_id AS store_id,
+        s.store_name AS store_name,
+        s.image_attach_file_group_id AS store_image_group_id,
+        i.menu_name AS first_menu_name,
+        COALESCE(i.quantity, 0) AS first_quantity,
+        COALESCE(i.line_count, 0) AS line_count,
+        COALESCE(o.paid_at, o.created_at) AS ordered_at
+    </sql>
+
+    <sql id="reviewSelect">
+        SELECT
+            <include refid="orderColumns"/>,
+            r.review_id AS review_id,
+            u.user_name AS user_name,
+            r.rating AS rating,
+            r.review_content AS content,
+            r.created_at AS written_at
+        FROM tb_review r
+        JOIN tb_order o ON o.order_id = r.order_id
+        JOIN tb_store s ON s.store_id = r.store_id
+        JOIN tb_user u ON u.user_id = r.user_id
+        <include refid="firstItem"/>
+    </sql>
+
+    <select id="findWritableOrders" resultType="com.delivery.review.vo.ReviewOrderRowVo">
+        SELECT <include refid="orderColumns"/>
+        FROM tb_order o
+        JOIN tb_store s ON s.store_id = o.store_id
+        <include refid="firstItem"/>
+        WHERE <include refid="reviewable"/>
+        ORDER BY o.completed_at DESC, o.order_id DESC
+    </select>
+
+    <select id="findWritableOrder" resultType="com.delivery.review.vo.ReviewTargetRowVo">
+        SELECT o.order_id AS order_id, o.store_id AS store_id
+        FROM tb_order o
+        WHERE <include refid="reviewable"/>
+          AND o.order_no = #{orderNo}
+    </select>
+
+    <select id="findMyReviews" resultType="com.delivery.review.vo.ReviewRowVo">
+        <include refid="reviewSelect"/>
+        WHERE r.user_id = #{userId}
+          AND r.use_yn = 'Y'
+        <if test="reviewId != null">
+            AND r.review_id = #{reviewId}
+        </if>
+        ORDER BY r.review_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findStoreReviews" resultType="com.delivery.review.vo.ReviewRowVo">
+        <include refid="reviewSelect"/>
+        WHERE r.store_id = #{storeId}
+          AND r.use_yn = 'Y'
+        ORDER BY r.review_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findRatings" resultType="com.delivery.review.vo.StoreRatingVo">
+        SELECT
+            store_id AS store_id,
+            ROUND(AVG(rating), 1) AS average_rating,
+            COUNT(*) AS review_count
+        FROM tb_review
+        WHERE use_yn = 'Y'
+          AND store_id IN
+        <foreach collection="storeIds" item="storeId" open="(" separator="," close=")">#{storeId}</foreach>
+        GROUP BY store_id
+    </select>
+
+    <select id="countByRating" resultType="com.delivery.review.vo.ReviewRatingCountRowVo">
+        SELECT rating AS rating, COUNT(*) AS review_count
+        FROM tb_review
+        WHERE store_id = #{storeId}
+          AND use_yn = 'Y'
+        GROUP BY rating
+    </select>
+
+</mapper>

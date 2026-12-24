@@ -1,5 +1,6 @@
 package com.delivery.auth.service.impl;
 
+import com.delivery.auth.entity.LoginType;
 import com.delivery.auth.jwt.JwtProperties;
 import com.delivery.auth.jwt.JwtProvider;
 import com.delivery.auth.oauth.OAuthUserInfo;
@@ -7,14 +8,19 @@ import com.delivery.auth.repository.PasswordSetupTokenRepository;
 import com.delivery.auth.repository.RefreshTokenRepository;
 import com.delivery.auth.repository.UserOtpRepository;
 import com.delivery.auth.service.LoginHistoryService;
+import com.delivery.auth.vo.AuthLoginRequestVo;
 import com.delivery.auth.vo.AuthTokens;
 import com.delivery.auth.vo.LoginClientInfo;
+import com.delivery.global.exception.BusinessException;
+import com.delivery.global.exception.ErrorCode;
+import com.delivery.ipaccess.service.IpAccessService;
 import com.delivery.setting.service.SystemSettingService;
 import com.delivery.user.entity.UserRole;
 import com.delivery.user.entity.SocialProvider;
 import com.delivery.user.entity.UserStatus;
 import com.delivery.user.service.UserService;
 import com.delivery.user.vo.UserAuthStatusVo;
+import com.delivery.user.vo.UserCredentialVo;
 import com.delivery.user.vo.UserSummaryVo;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -27,10 +33,14 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -49,10 +59,11 @@ class AuthServiceImplTest {
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-16T00:00:00Z"), ZoneOffset.UTC);
     private final LoginHistoryService loginHistoryService = mock(LoginHistoryService.class);
+    private final IpAccessService ipAccessService = mock(IpAccessService.class);
     private final AuthServiceImpl authService = new AuthServiceImpl(
             userService, refreshTokenRepository, passwordSetupTokenRepository, jwtProvider, jwtProperties,
             passwordEncoder, clock, loginHistoryService, new LoginLockPolicy(loginHistoryService),
-            mock(SystemSettingService.class), mock(UserOtpRepository.class));
+            mock(SystemSettingService.class), mock(UserOtpRepository.class), ipAccessService);
 
     /** issueTokens가 참조하는 회원 요약·JWT 발급·Refresh TTL을 세팅한다. loginSocial은 계정 상태도 먼저 본다 (A1). */
     private void stubIssueTokens(Long userId) {
@@ -102,5 +113,38 @@ class AuthServiceImplTest {
         AuthTokens tokens = authService.loginSocial(KAKAO_INFO, CLIENT_INFO);
 
         assertThat(tokens.accessToken()).isEqualTo("access-token");
+    }
+
+    /** 허용하지 않은 IP면 비밀번호가 맞아도 토큰을 주지 않고 이력을 남긴다 (ADR 0045). */
+    @Test
+    void login_adminFromBlockedIp_recordsFailureAndRejects() {
+        stubCredential(UserRole.ADMIN);
+        doThrow(new BusinessException(ErrorCode.IP_NOT_ALLOWED)).when(ipAccessService).requireAllowed("127.0.0.1");
+
+        assertThatThrownBy(() -> authService.login(new AuthLoginRequestVo("a@test.com", "pw"), CLIENT_INFO))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.IP_NOT_ALLOWED);
+
+        verify(loginHistoryService).recordFailure(eq(5L), eq("hash"), eq(LoginType.EMAIL), eq("IP_BLOCKED"),
+                eq(CLIENT_INFO), any());
+        verify(refreshTokenRepository, never()).save(any());
+    }
+
+    @Test
+    void login_owner_doesNotCheckIp() {
+        stubCredential(UserRole.OWNER);
+        stubIssueTokens(5L);
+        when(loginHistoryService.findResetPoint("hash")).thenReturn(Optional.empty());
+
+        authService.login(new AuthLoginRequestVo("a@test.com", "pw"), CLIENT_INFO);
+
+        verifyNoInteractions(ipAccessService);
+    }
+
+    private void stubCredential(UserRole role) {
+        when(userService.hashEmail("a@test.com")).thenReturn("hash");
+        when(userService.findCredentialByEmail("a@test.com")).thenReturn(Optional.of(
+                new UserCredentialVo(5L, "a@test.com", "encoded", role, UserStatus.ACTIVE)));
+        when(passwordEncoder.matches("pw", "encoded")).thenReturn(true);
     }
 }

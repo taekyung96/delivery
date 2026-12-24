@@ -36,6 +36,8 @@ public class UserLoginHistoryEntity {
     public static final String FAILURE_REASON_LOCK_STARTED = "LOCK_STARTED";
     /** 인증은 맞았지만 정지된 계정이라 거부됨. 잠금 계산에는 세지 않는다. */
     public static final String FAILURE_REASON_SUSPENDED = "SUSPENDED";
+    /** 비밀번호는 맞지만 허용하지 않은 IP에서 온 운영자 로그인. 잠금에는 세지 않는다 (ADR 0045). */
+    public static final String FAILURE_REASON_IP_BLOCKED = "IP_BLOCKED";
     /** 간편 로그인 처리 중 오류. */
     public static final String FAILURE_REASON_SOCIAL_ERROR = "SOCIAL_ERROR";
     /**

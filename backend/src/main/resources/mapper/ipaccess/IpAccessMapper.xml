@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.delivery.ipaccess.mapper.IpAccessMapper">
+
+    <select id="findAll" resultType="com.delivery.ipaccess.vo.IpAccessRowVo">
+        SELECT
+            i.admin_allowed_ip_id AS allowed_ip_id,
+            i.allowed_ip AS ip,
+            i.allowed_ip_memo AS memo,
+            u.user_name AS added_by_name,
+            i.created_at AS added_at
+        FROM tb_admin_allowed_ip i
+        JOIN tb_user u ON u.user_id = i.created_by_user_id
+        ORDER BY i.admin_allowed_ip_id
+    </select>
+</mapper>

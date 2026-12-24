@@ -1,11 +1,11 @@
 # DB 스키마
 
-- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019) + `V3`~`V6`(로그인 보안·메일, ADR 0020) + `V7`(사장님 1명당 가게 1개) + `V8`(메뉴 설명) + `V9`(멱등 키, ADR 0021) + `V10`(주문 접수, ADR 0023) + `V11`(가게 분류 여러 개, ADR 0024) + `V14`(조회용 인덱스: `tb_user_login_history.created_at`, `tb_order.created_at`, `tb_order (store_id, paid_at)`) + `V15`(로그인 실패 사유에 `SUSPENDED` 추가, 컬럼 설명만 변경) + `V16`(메뉴 카테고리·순서, ADR 0027) + `V17`(대표 메뉴 표시 `tb_menu.signature_yn`, ADR 0028) + `V18`(메뉴 옵션·주문 옵션, ADR 0030) + `V19`(시스템 설정·운영자 작업 기록, ADR 0031) + `V20`(공지·이벤트, ADR 0032) + `V21`(운영자 2차 인증, ADR 0033) + `V22`(공지 첨부·읽음, ADR 0034) + `V23`(자동 로그아웃·90일 적용 시점, ADR 0035) + `V24`(운영자 권한·메뉴, ADR 0037) + `V25`(멱등 키 본문 해시) + `V26`(결제 승인, ADR 0039) + `V27`(손님 취소 사유 `tb_order.cancel_reason_memo`, ADR 0040) + `V28`(환불 실패 기록, ADR 0041) + `V29`(손님 배송지, ADR 0042). 위치 `backend/src/main/resources/db/migration/`
+- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019) + `V3`~`V6`(로그인 보안·메일, ADR 0020) + `V7`(사장님 1명당 가게 1개) + `V8`(메뉴 설명) + `V9`(멱등 키, ADR 0021) + `V10`(주문 접수, ADR 0023) + `V11`(가게 분류 여러 개, ADR 0024) + `V14`(조회용 인덱스: `tb_user_login_history.created_at`, `tb_order.created_at`, `tb_order (store_id, paid_at)`) + `V15`(로그인 실패 사유에 `SUSPENDED` 추가, 컬럼 설명만 변경) + `V16`(메뉴 카테고리·순서, ADR 0027) + `V17`(대표 메뉴 표시 `tb_menu.signature_yn`, ADR 0028) + `V18`(메뉴 옵션·주문 옵션, ADR 0030) + `V19`(시스템 설정·운영자 작업 기록, ADR 0031) + `V20`(공지·이벤트, ADR 0032) + `V21`(운영자 2차 인증, ADR 0033) + `V22`(공지 첨부·읽음, ADR 0034) + `V23`(자동 로그아웃·90일 적용 시점, ADR 0035) + `V24`(운영자 권한·메뉴, ADR 0037) + `V25`(멱등 키 본문 해시) + `V26`(결제 승인, ADR 0039) + `V27`(손님 취소 사유 `tb_order.cancel_reason_memo`, ADR 0040) + `V28`(환불 실패 기록, ADR 0041) + `V29`(손님 배송지, ADR 0042) + `V30`(손님 리뷰, ADR 0043) + `V31`(운영자 접속 IP 제한, ADR 0045). 위치 `backend/src/main/resources/db/migration/`
 - 컬럼 상세는 DB 코멘트(`COMMENT ON`)가 원본이다. 이 문서는 전체 구조를 보는 용도다.
 - 스키마를 바꾸는 마이그레이션을 추가하면 이 문서의 표·ERD도 같이 고친다.
 - 이름 규칙은 `.claude/rules/db.md`와 ADR 0019를 따른다 (`tb_` 접두어, 풀네임 컬럼, `{테이블}_id` 기본키, `_yn` 여부, `_at` 일시).
 
-## 테이블 34개
+## 테이블 35개
 
 | 테이블                 | 역할                                  | 주요 제약                                                                                                          |
 | ---------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -36,14 +36,16 @@
 | `tb_order_item`        | 주문 메뉴 (주문 시점 이름·가격)       | FK → `tb_order`·`tb_menu`, 수량 ≥ 1. `unit_price`는 옵션 추가 금액을 더한 1개 가격                                                                                |
 | `tb_order_item_option` | 주문 메뉴의 옵션 (주문 시점 복사본)   | FK → `tb_order_item`, `extra_amount` ≥ 0. 메뉴 옵션 테이블은 참조하지 않는다 |
 | `tb_payment`           | 결제 승인 결과                        | UK `order_id`(주문당 결제 1건), UK `payment_key`, FK → `tb_order`                                                  |
-| `tb_system_setting`    | 운영자가 바꾸는 설정 (ADR 0031)       | PK `setting_key`(자연키), FK → `tb_user`(`updated_by_user_id`, 처음 값이면 NULL). 비밀값은 두지 않는다. 초기 행 `MAIL_DAILY_LIMIT`·`ADMIN_OTP_ENABLED`(`N`)·`ADMIN_IDLE_MINUTES`(60) |
+| `tb_review`            | 손님 리뷰 (ADR 0043)                  | UK `order_id`(주문당 1개), FK → `tb_order`·`tb_store`·`tb_user`, `rating` 1~5 CHECK, 지우면 `use_yn='N'`·내용 NULL. 부분 인덱스 `store_id`·`user_id`(`use_yn='Y'`) |
+| `tb_system_setting`    | 운영자가 바꾸는 설정 (ADR 0031)       | PK `setting_key`(자연키), FK → `tb_user`(`updated_by_user_id`, 처음 값이면 NULL). 비밀값은 두지 않는다. 초기 행 `MAIL_DAILY_LIMIT`·`ADMIN_OTP_ENABLED`(`N`)·`ADMIN_IDLE_MINUTES`(60)·`ADMIN_IP_RESTRICTED`(`N`) |
+| `tb_admin_allowed_ip`  | 운영자 접속 허용 IP (ADR 0045)        | UK `allowed_ip`(IP 하나 또는 대역), FK → `tb_user`(`created_by_user_id`) |
 | `tb_user_otp`          | 인증 앱 연결 (ADR 0033)               | PK·FK `user_id`. `otp_secret_enc`(연결 전 NULL)·`pending_secret_enc`(연결 중) 암호화, `last_used_step`, `registered_at` |
 | `tb_user_otp_recovery_code` | 2차 인증 복구 코드 해시 (10개, 1회용) | FK → `tb_user`, UK (`user_id`, `recovery_code_hash`), `used_yn` CHECK |
 | `tb_admin_audit_log`   | 운영자 작업 기록 (추가 전용)          | FK → `tb_user`(`admin_user_id`), 인덱스 `created_at`. `updated_at` 없음 |
 | `tb_notice`            | 공지·이벤트 (ADR 0032)                | FK → `tb_user`(`created_by_user_id`)·`tb_attach_file_group`(NULL 가능), `notice_type`·`notice_audience`·`popup_yn`·`important_yn`·`use_yn` CHECK, `ends_at > starts_at`, `version`, 인덱스 `starts_at`. `attach_file_group_id`(첨부파일 묶음, NULL 가능) |
 | `tb_notice_read`       | 공지 읽음 (추가 전용, ADR 0034)       | PK `(notice_id, user_id)`, FK → `tb_notice`·`tb_user`, 인덱스 `user_id`. `updated_at` 없음 |
 | `tb_admin_menu_group`  | 운영자 메뉴 묶음 (ADR 0037)           | PK `menu_group_code`(자연키) |
-| `tb_admin_menu`        | 운영자 메뉴                           | PK `menu_code`(자연키), FK → `tb_admin_menu_group`, `use_yn`·`master_only_yn` CHECK, `STAFF`·`SETTING`은 숨길 수 없음 |
+| `tb_admin_menu`        | 운영자 메뉴                           | PK `menu_code`(자연키), FK → `tb_admin_menu_group`, `use_yn`·`master_only_yn` CHECK, `STAFF`·`SETTING`·`IP_ACCESS`는 숨길 수 없음 |
 | `tb_admin_role`        | 운영자 권한                           | UK `role_name`, `role_level` 1~5, `master_yn`(레벨 1과 같음), 마스터는 하나(부분 유니크 인덱스) |
 | `tb_admin_role_menu`   | 권한이 쓰는 메뉴                      | PK (`admin_role_id`, `menu_code`), FK → `tb_admin_role`·`tb_admin_menu` |
 | `tb_shedlock`          | 예약 작업 잠금 (ShedLock 라이브러리)  | PK `name`                                                                                                          |
@@ -88,6 +90,7 @@ erDiagram
     tb_user ||--o{ tb_user_password_history : "지난 비밀번호"
     tb_user ||--o{ tb_mail_send_history : "받는 사람"
     tb_user |o--o{ tb_system_setting : "마지막 변경"
+    tb_user ||--o{ tb_admin_allowed_ip : "추가한 운영자"
     tb_user ||--o| tb_user_otp : "인증 앱"
     tb_user ||--o{ tb_user_otp_recovery_code : "복구 코드"
     tb_user ||--o{ tb_admin_audit_log : "운영자 작업"
@@ -113,6 +116,9 @@ erDiagram
     tb_order_item ||--o{ tb_order_item_option : "옵션 복사"
     tb_menu ||--o{ tb_order_item : "주문 시점 복사"
     tb_order ||--o| tb_payment : "주문당 1건"
+    tb_order ||--o| tb_review : "주문당 1개"
+    tb_store ||--o{ tb_review : ""
+    tb_user ||--o{ tb_review : "작성"
     tb_attach_file_group ||--|{ tb_attach_file : ""
     tb_attach_file_group |o--o{ tb_store : "대표 사진"
     tb_attach_file_group |o--o{ tb_menu : "메뉴 사진"

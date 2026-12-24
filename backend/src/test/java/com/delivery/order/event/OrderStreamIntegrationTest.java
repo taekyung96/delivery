@@ -210,8 +210,9 @@ class OrderStreamIntegrationTest {
     @Test
     void rolledBackChange_deliversNothing() throws Exception {
         Long ownerId = createOwnerWithMenu();
-        Long orderId = createTestOrder(ownerId);
         BlockingQueue<String> events = subscribe(ownerId);
+        Long orderId = createTestOrder(ownerId);
+        assertThat(next(events)).isEqualTo(event(OrderEventType.ORDER_PAID, orderId));
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         TransactionTemplate separate = new TransactionTemplate(transactionManager);
         separate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);

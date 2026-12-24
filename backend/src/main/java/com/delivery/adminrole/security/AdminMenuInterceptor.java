@@ -3,8 +3,10 @@ package com.delivery.adminrole.security;
 import com.delivery.adminrole.service.AdminRoleService;
 import com.delivery.adminrole.vo.AdminAccess;
 import com.delivery.auth.jwt.AuthUser;
+import com.delivery.auth.vo.LoginClientInfo;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
+import com.delivery.ipaccess.service.IpAccessService;
 import com.delivery.user.entity.UserRole;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -21,7 +23,7 @@ import java.lang.reflect.AnnotatedElement;
 import java.util.Arrays;
 
 /**
- * 운영자 API의 메뉴 권한을 요청마다 DB에서 읽어 검사한다 (ADR 0037). 표시가 없는 `/api/admin` API는 거절한다.
+ * 운영자 API의 접속 IP(ADR 0045)와 메뉴 권한(ADR 0037)을 요청마다 DB에서 읽어 검사한다. 표시가 없는 `/api/admin` API는 거절한다.
  * 주소 원문이 아니라 Spring이 고른 매핑 패턴으로 판단한다.
  */
 @Component
@@ -29,6 +31,7 @@ import java.util.Arrays;
 public class AdminMenuInterceptor implements HandlerInterceptor {
 
     private final AdminRoleService adminRoleService;
+    private final IpAccessService ipAccessService;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
@@ -47,6 +50,7 @@ public class AdminMenuInterceptor implements HandlerInterceptor {
                 || user.userRole() != UserRole.ADMIN || !isMarked(marked)) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
+        ipAccessService.requireAllowed(LoginClientInfo.from(request).clientIp());
         AdminAccess access = adminRoleService.findAccess(user.userId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
         if (require != null && (require.masterOnly() && !access.master()

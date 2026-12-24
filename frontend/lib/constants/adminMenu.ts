@@ -20,6 +20,7 @@ export const ADMIN_MENU_LINKS: Record<
     CODE: { href: "/admin/codes", icon: "code" },
     STAFF: { href: "/admin/staff", icon: "shield" },
     SETTING: { href: "/admin/settings", icon: "settings" },
+    IP_ACCESS: { href: "/admin/ip-access", icon: "globe" },
 };
 
 /** 서버 응답을 사이드바 메뉴 항목으로 바꾼다. */

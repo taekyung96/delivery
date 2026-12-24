@@ -11,7 +11,8 @@ export type AdminMenuCode =
     | "AUDIT"
     | "CODE"
     | "STAFF"
-    | "SETTING";
+    | "SETTING"
+    | "IP_ACCESS";
 
 /** 내가 쓸 수 있는 메뉴. menuNames는 전체 메뉴의 이름이다. */
 export interface AdminMyMenu {
