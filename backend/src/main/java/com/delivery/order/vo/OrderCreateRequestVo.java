@@ -1,5 +1,6 @@
 package com.delivery.order.vo;
 
+import com.delivery.global.util.TextUtils;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -19,7 +20,7 @@ public record OrderCreateRequestVo(
         @NotEmpty @Size(max = 50) List<@NotNull @Valid OrderCartItemRequestVo> items,
         @NotBlank @Size(max = 200) String deliveryAddress,
         @Size(max = 100) String deliveryAddressDetail,
-        @NotNull @Pattern(regexp = "^0\\d{1,2}-?\\d{3,4}-?\\d{4}$") String receiverPhone,
+        @NotNull @Pattern(regexp = TextUtils.PHONE_PATTERN) String receiverPhone,
         @Size(max = 200) String requestMemo,
         @NotNull Long expectedTotalAmount) {
 

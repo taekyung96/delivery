@@ -89,7 +89,7 @@ public class SecurityConfig {
                         // 가게·메뉴 조회와 장바구니 금액 계산은 로그인 전에도 쓴다
                         .requestMatchers(HttpMethod.GET, "/api/stores/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/orders/quote").permitAll()
-                        .requestMatchers("/api/orders/**", "/api/payments/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/orders/**", "/api/payments/**", "/api/my/**").hasRole("CUSTOMER")
                         // 자동 로그아웃의 활동 알림은 운영자만 (ADR 0035)
                         .requestMatchers(HttpMethod.POST, "/api/auth/activity").hasRole("ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

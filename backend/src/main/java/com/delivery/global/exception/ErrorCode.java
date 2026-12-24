@@ -37,6 +37,8 @@ public enum ErrorCode {
     MENU_CATEGORY_DUPLICATED(HttpStatus.CONFLICT, "같은 이름의 카테고리가 있어요"),
     MENU_SIGNATURE_LIMIT(HttpStatus.CONFLICT, "대표 메뉴는 10개까지 고를 수 있어요"),
     MENU_LIST_CHANGED(HttpStatus.CONFLICT, "메뉴가 바뀌었어요. 다시 불러올게요"),
+    ADDRESS_NOT_FOUND(HttpStatus.NOT_FOUND, "배송지를 찾을 수 없어요"),
+    ADDRESS_LIMIT(HttpStatus.CONFLICT, "배송지는 10곳까지 저장할 수 있어요"),
     ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "주문을 찾을 수 없어요"),
     ORDER_ALREADY_CHANGED(HttpStatus.CONFLICT, "이미 처리된 주문이에요"),
     STORE_CLOSED(HttpStatus.CONFLICT, "지금은 주문을 받지 않는 가게예요"),

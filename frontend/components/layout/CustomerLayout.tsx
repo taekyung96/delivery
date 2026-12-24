@@ -31,6 +31,9 @@ export function CustomerLayout({ children }: { children: ReactNode }) {
                                 </span>
                             )}
                         </Link>
+                        <Link href="/my" className={NAV_CLASS}>
+                            내 정보
+                        </Link>
                     </nav>
                 </div>
             </header>

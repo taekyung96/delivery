@@ -1,24 +1,32 @@
 "use client";
 
 import { useState } from "react";
+import { AddressSummary } from "@/components/common/AddressSummary";
 import { AmountSummary } from "@/components/common/AmountSummary";
 import { Button } from "@/components/common/Button";
+import { CheckboxField } from "@/components/common/CheckboxField";
 import { OrderLines } from "@/components/common/OrderLines";
+import { Skeleton, SkeletonGroup } from "@/components/common/Skeleton";
 import { TextAreaField } from "@/components/common/TextAreaField";
 import { TextField } from "@/components/common/TextField";
 import { useToast } from "@/components/common/Toast";
 import { BottomBar } from "@/components/layout/BottomBar";
 import { CustomerPageHeader } from "@/components/layout/CustomerPageHeader";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
+import { useLoad } from "@/hooks/useLoad";
 import { messageOf } from "@/lib/api/client";
 import { createOrder } from "@/lib/api/customerOrder";
-import { formatPrice } from "@/lib/utils/formatPrice";
-import type { Cart, DeliveryInfo, OrderQuote } from "@/types/order";
+import { addAddress, fetchAddress, fetchAddresses } from "@/lib/api/my";
 import {
+    readCheckoutAddressId,
     readCheckoutForm,
     validateCheckoutForm,
+    writeCheckoutAddressId,
     writeCheckoutForm,
-} from "./deliveryInput";
+} from "@/lib/utils/checkoutForm";
+import { formatPrice } from "@/lib/utils/formatPrice";
+import type { Cart, DeliveryInfo, OrderQuote } from "@/types/order";
+import { AddressPickDialog } from "./AddressPickDialog";
 import {
     AGREEMENT_ID,
     PAYMENT_METHOD_ID,
@@ -46,6 +54,28 @@ export function CheckoutForm({
     const [errors, setErrors] = useState<
         ReturnType<typeof validateCheckoutForm>
     >({});
+    const [selectedId, setSelectedId] = useState<number | null>(null);
+    const [picking, setPicking] = useState(false);
+    const [saveAddress, setSaveAddress] = useState(false);
+    const {
+        data: addresses,
+        error: addressError,
+        reload: reloadAddresses,
+    } = useLoad(
+        "checkout-addresses",
+        async () => {
+            const list = await fetchAddresses();
+            // 새 배송지를 추가하고 돌아오면 고른 배송지가 바뀌어 있다
+            setSelectedId(readCheckoutAddressId());
+            return list;
+        },
+        "저장한 배송지를 불러오지 못했어요",
+    );
+    // 고른 배송지가 없거나 지워졌으면 맨 앞의 기본 배송지를 쓴다
+    const selected =
+        addresses?.find((a) => a.userAddressId === selectedId) ??
+        addresses?.[0];
+    const addressReady = addresses !== null || addressError !== null;
     const { run, pending } = useAsyncAction();
     const { showToast } = useToast();
     const { widgets, failed } = useTossWidgets(quote.totalAmount);
@@ -63,8 +93,41 @@ export function CheckoutForm({
         };
     }
 
+    /** 저장한 배송지를 골랐으면 그 값, 아니면 직접 입력한 값. */
+    async function deliveryInfo(): Promise<DeliveryInfo> {
+        if (!selected) {
+            return form;
+        }
+        const address = await fetchAddress(selected.userAddressId);
+        return {
+            deliveryAddress: address.address,
+            deliveryAddressDetail: address.addressDetail ?? "",
+            receiverPhone: address.receiverPhone,
+            requestMemo: form.requestMemo,
+        };
+    }
+
+    /** 직접 입력한 주소를 저장한다. 실패해도 결제는 이어 간다. */
+    async function saveTypedAddress() {
+        try {
+            await addAddress({
+                addressName: "내 배송지",
+                address: form.deliveryAddress,
+                addressDetail: form.deliveryAddressDetail,
+                receiverPhone: form.receiverPhone,
+                defaultAddress: true,
+            });
+            reloadAddresses();
+        } catch (err) {
+            showToast({
+                variant: "error",
+                message: messageOf(err, "배송지를 저장하지 못했어요"),
+            });
+        }
+    }
+
     async function pay() {
-        const invalid = validateCheckoutForm(form);
+        const invalid = selected ? {} : validateCheckoutForm(form);
         setErrors(invalid);
         if (Object.keys(invalid).length > 0 || !widgets) {
             document.getElementById(Object.keys(invalid)[0] ?? "")?.focus();
@@ -74,9 +137,12 @@ export function CheckoutForm({
             await run(async () => {
                 const order = await createOrder({
                     ...cart,
-                    ...form,
+                    ...(await deliveryInfo()),
                     expectedTotalAmount: quote.totalAmount,
                 });
+                if (!selected && saveAddress) {
+                    await saveTypedAddress();
+                }
                 await widgets.requestPayment({
                     orderId: order.orderNo,
                     orderName: order.orderName,
@@ -100,6 +166,7 @@ export function CheckoutForm({
             });
             // 금액·메뉴가 바뀌었을 수 있어 다시 확인한다
             reload();
+            reloadAddresses();
         }
     }
 
@@ -107,7 +174,7 @@ export function CheckoutForm({
         <Button
             className="w-full"
             loading={pending}
-            disabled={!fresh || !widgets}
+            disabled={!fresh || !widgets || !addressReady}
             onClick={pay}
         >
             {formatPrice(quote.totalAmount)} 결제하기
@@ -121,29 +188,68 @@ export function CheckoutForm({
                 <div className="flex min-w-0 flex-1 flex-col lg:gap-4">
                     <section className={SECTION_CLASS}>
                         <h2 className={HEADING_CLASS}>배달 정보</h2>
-                        <TextField
-                            id="deliveryAddress"
-                            label="주소"
-                            autoComplete="street-address"
-                            maxLength={200}
-                            {...field("deliveryAddress")}
-                        />
-                        <div className="grid gap-3 md:grid-cols-2">
-                            <TextField
-                                id="deliveryAddressDetail"
-                                label="상세주소"
-                                maxLength={100}
-                                {...field("deliveryAddressDetail")}
-                            />
-                            <TextField
-                                id="receiverPhone"
-                                label="연락처"
-                                type="tel"
-                                autoComplete="tel"
-                                maxLength={13}
-                                {...field("receiverPhone")}
-                            />
-                        </div>
+                        {!addressReady ? (
+                            <SkeletonGroup label="배송지를 불러오는 중이에요">
+                                <Skeleton className="h-28 w-full" />
+                            </SkeletonGroup>
+                        ) : selected ? (
+                            <div className="flex items-start gap-3 rounded-xl border border-border-default p-4">
+                                <AddressSummary address={selected} />
+                                <Button
+                                    variant="secondary"
+                                    size="medium"
+                                    className="shrink-0"
+                                    aria-label="배송지 변경"
+                                    onClick={() => setPicking(true)}
+                                >
+                                    변경
+                                </Button>
+                            </div>
+                        ) : (
+                            <>
+                                {addressError && (
+                                    <p
+                                        role="alert"
+                                        className="text-caption text-danger-text"
+                                    >
+                                        {addressError}. 주소를 직접 적어 주세요
+                                    </p>
+                                )}
+                                <TextField
+                                    id="deliveryAddress"
+                                    label="주소"
+                                    autoComplete="street-address"
+                                    maxLength={200}
+                                    {...field("deliveryAddress")}
+                                />
+                                <div className="grid gap-3 md:grid-cols-2">
+                                    <TextField
+                                        id="deliveryAddressDetail"
+                                        label="상세주소"
+                                        maxLength={100}
+                                        {...field("deliveryAddressDetail")}
+                                    />
+                                    <TextField
+                                        id="receiverPhone"
+                                        label="연락처"
+                                        type="tel"
+                                        autoComplete="tel"
+                                        maxLength={13}
+                                        {...field("receiverPhone")}
+                                    />
+                                </div>
+                                {!addressError && (
+                                    <CheckboxField
+                                        checked={saveAddress}
+                                        onChange={(event) =>
+                                            setSaveAddress(event.target.checked)
+                                        }
+                                    >
+                                        배송지로 저장
+                                    </CheckboxField>
+                                )}
+                            </>
+                        )}
                         <TextAreaField
                             id="requestMemo"
                             label="요청사항 (선택)"
@@ -194,6 +300,18 @@ export function CheckoutForm({
                 </aside>
             </div>
             <BottomBar className="lg:hidden">{payButton}</BottomBar>
+            {picking && addresses && selected && (
+                <AddressPickDialog
+                    addresses={addresses}
+                    selectedId={selected.userAddressId}
+                    onClose={() => setPicking(false)}
+                    onPick={(id) => {
+                        setSelectedId(id);
+                        writeCheckoutAddressId(id);
+                        setPicking(false);
+                    }}
+                />
+            )}
         </main>
     );
 }

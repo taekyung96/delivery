@@ -7,7 +7,7 @@ import { confirmPayment } from "@/lib/api/payment";
 import { writeCart } from "@/lib/utils/cart";
 import type { PaymentConfirmRequest, PaymentResult } from "@/types/payment";
 import { FailedScreen } from "../../_components/FailedScreen";
-import { clearCheckoutForm } from "../../../checkout/_components/deliveryInput";
+import { clearCheckoutForm } from "@/lib/utils/checkoutForm";
 import { ApprovingScreen, PendingScreen, SuccessScreen } from "./ResultViews";
 
 type State =

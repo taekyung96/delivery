@@ -1,7 +1,11 @@
 package com.delivery.user.repository;
 
 import com.delivery.user.entity.UserEntity;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
@@ -11,6 +15,11 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     Optional<UserEntity> findByUserEmailHash(String userEmailHash);
+
+    /** 같은 회원의 배송지 변경을 차례로 처리하려고 회원 행을 잠근다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u.userId from UserEntity u where u.userId = :userId")
+    Optional<Long> lockByUserId(@Param("userId") Long userId);
 
     boolean existsByUserEmailHash(String userEmailHash);
 

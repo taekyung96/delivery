@@ -115,6 +115,10 @@ public class UserEntity extends BaseTimeEntity {
         return new UserEntity(null, null, null, userName, UserRole.CUSTOMER);
     }
 
+    public void changeName(String userName) {
+        this.userName = userName;
+    }
+
     /** 로그인 성공 시각을 기록한다 (S5). */
     public void recordLogin(OffsetDateTime at) {
         this.lastLoginAt = at;

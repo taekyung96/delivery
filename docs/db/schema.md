@@ -1,11 +1,11 @@
 # DB 스키마
 
-- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019) + `V3`~`V6`(로그인 보안·메일, ADR 0020) + `V7`(사장님 1명당 가게 1개) + `V8`(메뉴 설명) + `V9`(멱등 키, ADR 0021) + `V10`(주문 접수, ADR 0023) + `V11`(가게 분류 여러 개, ADR 0024) + `V14`(조회용 인덱스: `tb_user_login_history.created_at`, `tb_order.created_at`, `tb_order (store_id, paid_at)`) + `V15`(로그인 실패 사유에 `SUSPENDED` 추가, 컬럼 설명만 변경) + `V16`(메뉴 카테고리·순서, ADR 0027) + `V17`(대표 메뉴 표시 `tb_menu.signature_yn`, ADR 0028) + `V18`(메뉴 옵션·주문 옵션, ADR 0030) + `V19`(시스템 설정·운영자 작업 기록, ADR 0031) + `V20`(공지·이벤트, ADR 0032) + `V21`(운영자 2차 인증, ADR 0033) + `V22`(공지 첨부·읽음, ADR 0034) + `V23`(자동 로그아웃·90일 적용 시점, ADR 0035) + `V24`(운영자 권한·메뉴, ADR 0037) + `V25`(멱등 키 본문 해시) + `V26`(결제 승인, ADR 0039) + `V27`(손님 취소 사유 `tb_order.cancel_reason_memo`, ADR 0040). 위치 `backend/src/main/resources/db/migration/`
+- 기준 마이그레이션: `V1__init_schema.sql`(초기 스키마) + `V2__rename_to_naming_standard.sql`(명명 규칙 정리, ADR 0019) + `V3`~`V6`(로그인 보안·메일, ADR 0020) + `V7`(사장님 1명당 가게 1개) + `V8`(메뉴 설명) + `V9`(멱등 키, ADR 0021) + `V10`(주문 접수, ADR 0023) + `V11`(가게 분류 여러 개, ADR 0024) + `V14`(조회용 인덱스: `tb_user_login_history.created_at`, `tb_order.created_at`, `tb_order (store_id, paid_at)`) + `V15`(로그인 실패 사유에 `SUSPENDED` 추가, 컬럼 설명만 변경) + `V16`(메뉴 카테고리·순서, ADR 0027) + `V17`(대표 메뉴 표시 `tb_menu.signature_yn`, ADR 0028) + `V18`(메뉴 옵션·주문 옵션, ADR 0030) + `V19`(시스템 설정·운영자 작업 기록, ADR 0031) + `V20`(공지·이벤트, ADR 0032) + `V21`(운영자 2차 인증, ADR 0033) + `V22`(공지 첨부·읽음, ADR 0034) + `V23`(자동 로그아웃·90일 적용 시점, ADR 0035) + `V24`(운영자 권한·메뉴, ADR 0037) + `V25`(멱등 키 본문 해시) + `V26`(결제 승인, ADR 0039) + `V27`(손님 취소 사유 `tb_order.cancel_reason_memo`, ADR 0040) + `V28`(환불 실패 기록, ADR 0041) + `V29`(손님 배송지, ADR 0042). 위치 `backend/src/main/resources/db/migration/`
 - 컬럼 상세는 DB 코멘트(`COMMENT ON`)가 원본이다. 이 문서는 전체 구조를 보는 용도다.
 - 스키마를 바꾸는 마이그레이션을 추가하면 이 문서의 표·ERD도 같이 고친다.
 - 이름 규칙은 `.claude/rules/db.md`와 ADR 0019를 따른다 (`tb_` 접두어, 풀네임 컬럼, `{테이블}_id` 기본키, `_yn` 여부, `_at` 일시).
 
-## 테이블 33개
+## 테이블 34개
 
 | 테이블                 | 역할                                  | 주요 제약                                                                                                          |
 | ---------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -13,6 +13,7 @@
 | `tb_attach_file`       | 첨부파일 1건                          | FK → `tb_attach_file_group`, UK `stored_name`, `use_yn` CHECK                                                      |
 | `tb_user`              | 사용자 (역할 3종: 손님·사장님·운영자) | UK `user_email_hash` (NULL 여러 건 허용), `user_status` CHECK(`ACTIVE`·`SUSPENDED`). 로그인 보안 컬럼은 아래 표 |
 | `tb_social_account`    | 간편 로그인 연결                      | FK → `tb_user`, UK (`provider`, `provider_user_id`)                                                                |
+| `tb_user_address`      | 손님 배송지 (회원당 10곳, ADR 0042)   | FK → `tb_user`, `default_yn` CHECK, 기본은 회원당 1개(부분 UK `tb_user_address_default_uk`). 주소·상세·연락처 암호화 |
 | `tb_refresh_token`     | Refresh 토큰 해시                     | FK → `tb_user`, UK `token_hash`, `revoked_yn`·`password_expired_yn` CHECK. `last_active_at`(마지막 사용, 재발급해도 유지) |
 | `tb_user_login_history` | 로그인 시도 이력 (잠금 계산 기준)    | FK → `tb_user`(알 수 없는 이메일이면 NULL), `login_type`·`success_yn` CHECK. `updated_at` 없음(행을 고치지 않음)   |
 | `tb_password_setup_token` | 비밀번호 설정 링크 토큰 해시 (1시간, 1회용) | FK → `tb_user`, UK `token_hash`, `used_yn` CHECK                                                         |
@@ -80,6 +81,7 @@
 ```mermaid
 erDiagram
     tb_user ||--o{ tb_social_account : "간편 로그인"
+    tb_user ||--o{ tb_user_address : "배송지"
     tb_user ||--o{ tb_refresh_token : "로그인 유지"
     tb_user |o--o{ tb_user_login_history : "로그인 시도"
     tb_user ||--o{ tb_password_setup_token : "설정 링크"

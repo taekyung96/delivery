@@ -67,6 +67,9 @@
 | `/cart` 장바구니 · `/checkout` 주문서 | `Cart`·`CartMinimum`(최소 금액 미달)·`CartOtherStore`(다른 가게 메뉴) · `LoginSheet` · `Checkout`·`CheckoutWeb` | 금액은 서버가 계산한 값만 보여 준다. 결제 수단·약관은 토스가 그린다 |
 | `/payments/success` 결제 결과 · `/payments/fail` 결제창 실패 | `Main`(승인 중)·`PayResultSuccess`·`PayResultFail`·`PayResultPending`(확인 지연) | "돈은 빠져나가지 않았다"는 승인되지 않은 것이 확실할 때만 쓴다 (ADR 0039) |
 | `/orders/{orderNo}` 주문 상태 · 거절 · `/orders` 내역 · 취소 | `OrderStatus`·`OrderRejected`·`OrderHistory`·`CancelSheet.dc.html` | 환불이 있는 취소 주문은 주문·배달 정보 대신 환불 금액·수단을 보여 준다. "주문 취소" 버튼(`PAID`)은 시안 없음: 화면 아래 회색 `large` 버튼 |
+| `/my` 내 정보 · 닉네임 변경 | `MyPage`·`MyNickname.dc.html` | 시안의 결제 카드·내 리뷰 줄은 기능을 만들 때 넣는다. PC는 머리글 메뉴에서 들어온다 |
+| `/my/addresses` 배송지 관리 · `/new` 추가 · `/{userAddressId}` 수정 | `MyAddresses`·`MyAddressEdit`·`MyAddressSearch.dc.html` | 주소 검색은 카카오가 그리는 화면을 `Dialog`에 넣는다. 빈 목록·삭제 확인은 공용 `EmptyState`·`ConfirmDialog` |
+| `/checkout` 배송지 고르기 | `CheckoutAddressPick.dc.html` | 저장한 배송지가 없으면 직접 입력(`Checkout`)에 "배송지로 저장"을 더한다 |
 | 불러오기 실패                                       | `LoadError.dc.html`                                                                                                                  |                                                                                                                                                                          |
 
 ## 반응형 기준 (손님 화면)
@@ -84,7 +87,7 @@
 | C2 가게 목록               | 카드 그리드 3열 이상, 카테고리 칩 줄바꿈                            |
 | C3 가게 상세 + C4 장바구니 | 왼쪽 메뉴 목록 + **오른쪽 장바구니 고정 패널** (C4가 패널로 합쳐짐) |
 | C5 주문서                  | 왼쪽 입력 + **오른쪽 결제 금액 고정 패널**                          |
-| C6·C7·C8·C9, 상태 화면     | 가운데 단일 열 (최대 폭 560px), 모바일 구조 그대로                  |
+| C6·C7·C8·C9·C10·C11, 상태 화면 | 가운데 단일 열 (최대 폭 560px), 모바일 구조 그대로                  |
 
 ## 공통 상태
 
@@ -109,6 +112,10 @@
 | C7  | 주문 상태        | 결제 완료 → 수락 → 조리 중 → 완료, **가게 거절 시 환불 안내**    |
 | C8  | 주문 내역        | 주문 목록, 환불 진행 상태                                        |
 | C9  | 주문 취소 (모달) | 취소 사유 선택(`CANCEL_REASON`), 기타 선택 시 직접 입력          |
+| C10 | 내 정보          | 닉네임 변경(바텀시트), 배송지 관리, 로그아웃                     |
+| C11 | 배송지           | 목록(기본 배지), 추가·수정, 주소 검색, 주문서에서 고르기         |
+| C12 | 결제 카드 관리   | 토스 브랜드페이 창 — 다음 작업                                   |
+| C13 | 리뷰             | 내 리뷰, 쓰기, 가게 리뷰 — 다음 작업                             |
 
 ## 사장님 — 태블릿 기준 (`/owner`)
 
