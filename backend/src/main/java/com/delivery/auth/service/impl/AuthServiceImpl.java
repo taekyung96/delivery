@@ -87,6 +87,7 @@ public class AuthServiceImpl implements AuthService {
     private final Clock clock;
     private final LoginHistoryService loginHistoryService;
     private final LoginLockPolicy loginLockPolicy;
+    private final LoginIpLimiter loginIpLimiter;
     private final SystemSettingService systemSettingService;
     private final UserOtpRepository userOtpRepository;
     private final IpAccessService ipAccessService;
@@ -97,6 +98,7 @@ public class AuthServiceImpl implements AuthService {
                            PasswordSetupTokenRepository passwordSetupTokenRepository, JwtProvider jwtProvider,
                            JwtProperties jwtProperties, PasswordEncoder passwordEncoder, Clock clock,
                            LoginHistoryService loginHistoryService, LoginLockPolicy loginLockPolicy,
+                           LoginIpLimiter loginIpLimiter,
                            SystemSettingService systemSettingService, UserOtpRepository userOtpRepository,
                            IpAccessService ipAccessService) {
         this.userService = userService;
@@ -108,6 +110,7 @@ public class AuthServiceImpl implements AuthService {
         this.clock = clock;
         this.loginHistoryService = loginHistoryService;
         this.loginLockPolicy = loginLockPolicy;
+        this.loginIpLimiter = loginIpLimiter;
         this.systemSettingService = systemSettingService;
         this.userOtpRepository = userOtpRepository;
         this.ipAccessService = ipAccessService;
@@ -119,6 +122,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public LoginResult login(AuthLoginRequestVo request, LoginClientInfo clientInfo) {
         OffsetDateTime now = OffsetDateTime.now(clock);
+        loginIpLimiter.requireWithinLimit(clientInfo.clientIp(), now);
         String userEmailHash = userService.hashEmail(request.email());
         Optional<UserCredentialVo> credential = userService.findCredentialByEmail(request.email());
         Long userId = credential.map(UserCredentialVo::userId).orElse(null);

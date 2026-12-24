@@ -64,6 +64,16 @@ public interface UserLoginHistoryRepository extends JpaRepository<UserLoginHisto
                                              @Param("failureReason") String failureReason,
                                              @Param("since") OffsetDateTime since);
 
+    /** 한 IP의 최근 실패 수. idx_tb_user_login_history_created_at을 탄다. */
+    long countByClientIpAndFailureReasonInAndCreatedAtAfter(String clientIp, Collection<String> failureReasons,
+                                                            OffsetDateTime since);
+
+    /** IPv6에서 온 최근 실패의 IP 목록. 실패 1건에 1개씩이다. */
+    @Query("select h.clientIp from UserLoginHistoryEntity h "
+            + "where h.clientIp like '%:%' and h.failureReason in :failureReasons and h.createdAt > :since")
+    List<String> findIpv6FailuresAfter(@Param("failureReasons") Collection<String> failureReasons,
+                                       @Param("since") OffsetDateTime since);
+
     /** userId의 로그인 시도를 최신순으로. 운영자 상세 화면(D4)이 {@code Pageable}로 건수를 제한해 부른다. */
     List<UserLoginHistoryEntity> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
 }
