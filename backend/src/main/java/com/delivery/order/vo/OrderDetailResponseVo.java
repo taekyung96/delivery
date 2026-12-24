@@ -1,6 +1,7 @@
 package com.delivery.order.vo;
 
 import com.delivery.global.util.MaskingUtils;
+import com.delivery.order.entity.CanceledBy;
 import com.delivery.order.entity.OrderEntity;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
@@ -15,11 +16,13 @@ public record OrderDetailResponseVo(
         long menuAmount,
         long deliveryFee,
         String phone,
-        String cancelReasonLabel) {
+        String cancelReasonLabel,
+        CanceledBy canceledBy) {
 
     public static OrderDetailResponseVo of(OrderEntity order, String cancelReasonLabel) {
         return new OrderDetailResponseVo(OrderSummaryResponseVo.from(order),
                 order.getItems().stream().map(OrderItemResponseVo::from).toList(), order.getMenuAmount(),
-                order.getDeliveryFee(), MaskingUtils.maskPhone(order.getReceiverPhone()), cancelReasonLabel);
+                order.getDeliveryFee(), MaskingUtils.maskPhone(order.getReceiverPhone()), cancelReasonLabel,
+                order.getCanceledBy());
     }
 }

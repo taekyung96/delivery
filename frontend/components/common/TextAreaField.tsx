@@ -6,6 +6,8 @@ const TEXTAREA_CLASS = FIELD_CLASS.replace("h-13", "min-h-20 py-3");
 
 interface TextAreaFieldProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
     label: string;
+    /** 라벨을 화면에 그리지 않고 이름으로만 쓴다. */
+    hideLabel?: boolean;
     /** 입력값 오류 문구. 있으면 테두리를 danger로 바꾸고 aria로 연결한다. */
     error?: string;
 }
@@ -16,6 +18,7 @@ interface TextAreaFieldProps extends TextareaHTMLAttributes<HTMLTextAreaElement>
  */
 export function TextAreaField({
     label,
+    hideLabel = false,
     error,
     id,
     rows = 2,
@@ -30,7 +33,11 @@ export function TextAreaField({
         <div className="flex flex-col gap-2">
             <label
                 htmlFor={inputId}
-                className="text-label font-medium text-text-secondary"
+                className={
+                    hideLabel
+                        ? "sr-only"
+                        : "text-label font-medium text-text-secondary"
+                }
             >
                 {label}
             </label>

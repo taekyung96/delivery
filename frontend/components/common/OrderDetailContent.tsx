@@ -93,7 +93,11 @@ export function OrderDetailContent({
             </p>
             {order.cancelReasonLabel && (
                 <div className="flex justify-between gap-4 rounded-md bg-danger-surface px-4 py-3 text-body-sm text-danger-strong-text">
-                    <span>거절 사유</span>
+                    <span>
+                        {order.canceledBy === "CUSTOMER"
+                            ? "취소 사유"
+                            : "거절 사유"}
+                    </span>
                     <strong>{order.cancelReasonLabel}</strong>
                 </div>
             )}
