@@ -62,7 +62,12 @@ export function OrderHistoryView() {
                                     </span>
                                     <OrderStatusBadge
                                         status={order.status}
-                                        label={order.statusLabel}
+                                        // 코드의 PAID 이름은 사장님 기준(새 주문)이다
+                                        label={
+                                            order.status === "PAID"
+                                                ? "주문 확인 중"
+                                                : order.statusLabel
+                                        }
                                     />
                                 </div>
                                 <div className="flex items-center gap-3">

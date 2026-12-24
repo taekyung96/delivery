@@ -106,7 +106,9 @@ export function OrderStatusView({ orderNo }: { orderNo: string }) {
                     <InfoCard variant="outline">
                         <InfoRow
                             label="주문 일시"
-                            value={formatFullDateTime(order.createdAt)}
+                            value={formatFullDateTime(
+                                order.paidAt ?? order.createdAt,
+                            )}
                         />
                         <InfoRow label="배송지" value={order.address} />
                         <InfoRow label="연락처" value={order.phone} />
