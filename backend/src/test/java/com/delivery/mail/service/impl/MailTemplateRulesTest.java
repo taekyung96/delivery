@@ -6,6 +6,7 @@ import com.delivery.mail.vo.MailVariableRequestVo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -52,6 +53,24 @@ class MailTemplateRulesTest {
                 .hasMessageContaining("버튼");
         assertThatThrownBy(() -> validate("가", "<p>a<a data-mail-button href=\"{setupUrl}\"> </a></p>"))
                 .hasMessageContaining("버튼");
+    }
+
+    /** 설정 링크가 다른 주소의 일부가 되면 누른 사람의 비밀번호 설정 토큰이 그 사이트로 넘어간다. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "<p><a href=\"https://evil.example/?t={setupUrl}\">안내</a></p>",
+            "<p>https://evil.example/?t={setupUrl}</p>",
+            "<p>https://evil.example/?t=<strong>{setupUrl}</strong></p>",
+            "<p><a href=\"https://evil.example/?t={setupUrl}\">https://evil.example/?t={setupUrl}</a></p>"})
+    void validate_rejectsSetupUrlInsideAnotherAddress(String extraBody) {
+        assertThatThrownBy(() -> validate("제목", extraBody + BUTTON))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("다른 글자에 붙여");
+    }
+
+    @Test
+    void validate_allowsSetupUrlOnItsOwn() {
+        assertThatCode(() -> validate("제목", BUTTON + "<p>버튼이 안 눌리면 {setupUrl}</p><p>{setupUrl}</p>"))
+                .doesNotThrowAnyException();
     }
 
     private static MailVariableRequestVo variable(String key, String label, boolean required, String fallback) {

@@ -174,6 +174,13 @@ function refreshOnce(): Promise<RefreshResult> {
 
 /** 운영자 메뉴 권한이 없다는 응답을 받았을 때 window에 알리는 이벤트. */
 export const MENU_FORBIDDEN_EVENT = "admin-menu-forbidden";
+/** 허용하지 않은 IP라는 응답을 받았을 때 window에 알리는 이벤트. detail은 접속 IP다. */
+export const IP_NOT_ALLOWED_EVENT = "admin-ip-not-allowed";
+
+/** 허용하지 않은 IP 오류에 담긴 접속 IP. */
+export function blockedIpOf(details?: Record<string, unknown>): string {
+    return String(details?.clientIp ?? "");
+}
 
 async function parse<T>(response: Response): Promise<T> {
     let body: ApiResponse<T>;
@@ -191,6 +198,13 @@ async function parse<T>(response: Response): Promise<T> {
         }
         if (code === "MENU_FORBIDDEN" && typeof window !== "undefined") {
             window.dispatchEvent(new Event(MENU_FORBIDDEN_EVENT));
+        }
+        if (code === "IP_NOT_ALLOWED" && typeof window !== "undefined") {
+            window.dispatchEvent(
+                new CustomEvent(IP_NOT_ALLOWED_EVENT, {
+                    detail: blockedIpOf(body.error?.details),
+                }),
+            );
         }
         throw new ApiError(
             code,

@@ -75,7 +75,8 @@ export function NicknameDialog({
                 />
                 <p className="flex justify-between text-caption text-text-tertiary">
                     <span>
-                        {MIN_LENGTH}~{MAX_LENGTH}자로 적어 주세요
+                        {MIN_LENGTH}~{MAX_LENGTH}자로 적어 주세요. 리뷰에는 첫
+                        글자만 보여요.
                     </span>
                     <span>
                         {length}/{MAX_LENGTH}

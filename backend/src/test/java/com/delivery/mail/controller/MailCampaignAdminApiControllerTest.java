@@ -14,6 +14,7 @@ import com.delivery.auth.oauth.OAuth2LoginFailureHandler;
 import com.delivery.auth.oauth.OAuth2LoginSuccessHandler;
 import com.delivery.global.config.SecurityConfig;
 import com.delivery.global.idempotency.IdempotencyKeyStore;
+import com.delivery.ipaccess.service.IpAccessService;
 import com.delivery.mail.service.MailCampaignService;
 import com.delivery.user.service.UserService;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,8 @@ class MailCampaignAdminApiControllerTest {
     // 운영자 메뉴 인터셉터가 필요로 한다
     @MockitoBean
     private AdminRoleService adminRoleService;
+    @MockitoBean
+    private IpAccessService ipAccessService;
 
     // 웹 슬라이스는 HandlerInterceptor(멱등 키, ADR 0021)도 올린다. @Idempotent API를 부르지 않아 동작은 쓰이지 않는다
     @MockitoBean

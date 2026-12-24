@@ -28,6 +28,8 @@ final class MailTemplateRules {
     private static final int SUBJECT_MAX_LENGTH = 200;
     private static final Pattern LINE_BREAK = Pattern.compile("\\R");
     private static final int VALUE_MAX_LENGTH = 100;
+    /** 다른 글자에 바로 붙은 설정 링크. */
+    private static final Pattern ATTACHED_SETUP_URL = Pattern.compile("\\S\\{setupUrl}");
     private static final Pattern KEY = Pattern.compile("storeName|v[1-9][0-9]?");
     private static final MailVariableResponseVo NAME =
             new MailVariableResponseVo("userName", "이름", "김민준", true, true, null);
@@ -131,6 +133,10 @@ final class MailTemplateRules {
         boolean needsButton = variables.stream().anyMatch(v -> v.key().equals("setupUrl"));
         if (needsButton && !body.buttonOk()) {
             throw invalid("본문에 비밀번호 설정 버튼이 있어야 해요");
+        }
+        // 텍스트 본문에는 링크 주소도 들어 있다. 다른 주소의 일부가 되면 누를 때 설정 토큰이 그 사이트로 넘어간다
+        if (ATTACHED_SETUP_URL.matcher(body.text()).find()) {
+            throw invalid("설정 링크는 다른 글자에 붙여 쓸 수 없어요. 앞을 띄워 주세요");
         }
         requireKnown("제목", subject, variables.stream()
                 .filter(MailVariableResponseVo::subjectAllowed)

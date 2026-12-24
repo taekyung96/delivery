@@ -4,6 +4,27 @@ const nextConfig: NextConfig = {
     /* config options here */
     cacheComponents: true,
     partialPrefetching: true,
+    poweredByHeader: false,
+    // 다른 사이트가 우리 화면을 틀(iframe) 안에 넣지 못하게 하고, 외부로 나갈 때 주소의 경로를 숨긴다
+    async headers() {
+        return [
+            {
+                source: "/:path*",
+                headers: [
+                    {
+                        key: "Content-Security-Policy",
+                        value: "frame-ancestors 'none'",
+                    },
+                    { key: "X-Frame-Options", value: "DENY" },
+                    { key: "X-Content-Type-Options", value: "nosniff" },
+                    {
+                        key: "Referrer-Policy",
+                        value: "strict-origin-when-cross-origin",
+                    },
+                ],
+            },
+        ];
+    },
     turbopack: {
         rules: {
             "*.css": {

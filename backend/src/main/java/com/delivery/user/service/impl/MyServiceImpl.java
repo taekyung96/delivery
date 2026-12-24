@@ -2,6 +2,7 @@ package com.delivery.user.service.impl;
 
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
+import com.delivery.review.service.ReviewService;
 import com.delivery.user.entity.SocialAccountEntity;
 import com.delivery.user.entity.UserAddressEntity;
 import com.delivery.user.entity.UserEntity;
@@ -33,6 +34,7 @@ public class MyServiceImpl implements MyService {
     private final UserRepository userRepository;
     private final SocialAccountRepository socialAccountRepository;
     private final UserAddressRepository userAddressRepository;
+    private final ReviewService reviewService;
 
     @Override
     @Transactional(readOnly = true)
@@ -40,7 +42,7 @@ public class MyServiceImpl implements MyService {
         return new MyInfoResponseVo(requireUser(userId).getUserName(),
                 socialAccountRepository.findFirstByUserIdOrderBySocialAccountId(userId)
                         .map(SocialAccountEntity::getProvider).orElse(null),
-                userAddressRepository.countByUserId(userId));
+                userAddressRepository.countByUserId(userId), reviewService.countMyReviews(userId));
     }
 
     @Override

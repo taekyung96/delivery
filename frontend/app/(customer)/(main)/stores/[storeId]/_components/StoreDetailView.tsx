@@ -5,10 +5,15 @@ import { useCallback, useState } from "react";
 import { LoadError } from "@/components/common/LoadError";
 import { PageLoading } from "@/components/common/PageLoading";
 import { PictureFrame } from "@/components/common/PictureFrame";
+import { StoreRating } from "@/components/common/StoreRating";
 import { StoreOpenStatus } from "@/components/common/StoreOpenStatus";
 import { useToast } from "@/components/common/Toast";
 import { BottomBar } from "@/components/layout/BottomBar";
-import { BackIcon, CartIcon } from "@/components/layout/CustomerIcons";
+import {
+    BackIcon,
+    CartIcon,
+    NextIcon,
+} from "@/components/layout/CustomerIcons";
 import { PageSlide } from "@/components/layout/PageSlide";
 import { useCart } from "@/hooks/useCart";
 import { useCartQuote } from "@/hooks/useCartQuote";
@@ -142,6 +147,15 @@ export function StoreDetailView({ storeId }: { storeId: number }) {
                             <h1 className="text-title-2 font-bold lg:text-title-1">
                                 {store.storeName}
                             </h1>
+                            {store.reviewCount > 0 && (
+                                <Link
+                                    href={`/stores/${storeId}/reviews`}
+                                    className="flex min-h-11 items-center gap-1 self-start text-text-placeholder"
+                                >
+                                    <StoreRating store={store} />
+                                    <NextIcon />
+                                </Link>
+                            )}
                             <span className="text-label text-text-secondary">
                                 최소주문 {formatPrice(store.minOrderAmount)} ·
                                 배달팁 {formatPrice(store.deliveryFee)}

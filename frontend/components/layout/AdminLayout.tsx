@@ -6,6 +6,7 @@ import { PageLoading } from "@/components/common/PageLoading";
 import { AppMobileDrawer } from "@/components/layout/AppMobileDrawer";
 import { AppMobileTopBar } from "@/components/layout/AppMobileTopBar";
 import { AppSidebar } from "@/components/layout/AppSidebar";
+import { AdminIpBlocked } from "@/components/layout/AdminIpBlocked";
 import { AdminMenuContext } from "@/components/layout/AdminMenuContext";
 import { AdminNoPermission } from "@/components/layout/AdminNoPermission";
 import { IdleLogout } from "@/components/layout/IdleLogout";
@@ -15,7 +16,7 @@ import { useLoad } from "@/hooks/useLoad";
 import { usePasswordChangeGuard } from "@/hooks/usePasswordChangeGuard";
 import { useRoleGuard } from "@/hooks/useRoleGuard";
 import { fetchMyAdminMenu } from "@/lib/api/adminStaff";
-import { MENU_FORBIDDEN_EVENT } from "@/lib/api/client";
+import { IP_NOT_ALLOWED_EVENT, MENU_FORBIDDEN_EVENT } from "@/lib/api/client";
 import { adminMenuCodeOf, toAdminMenuItems } from "@/lib/constants/adminMenu";
 import { LOGIN_PATH } from "@/lib/constants/authRoutes";
 import { menuTitleFor } from "@/lib/utils/menu";
@@ -54,6 +55,24 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             window.removeEventListener(MENU_FORBIDDEN_EVENT, reloadMenu);
     }, [reloadMenu]);
 
+    // 쓰는 도중에 제한이 켜지거나 IP가 바뀌어도 다음 요청에서 막힘 화면으로 바꾼다 (ADR 0045)
+    const [blockedIp, setBlockedIp] = useState<string | null>(null);
+    useEffect(() => {
+        const handleBlocked = (event: Event) =>
+            setBlockedIp((event as CustomEvent<string>).detail);
+        window.addEventListener(IP_NOT_ALLOWED_EVENT, handleBlocked);
+        return () =>
+            window.removeEventListener(IP_NOT_ALLOWED_EVENT, handleBlocked);
+    }, []);
+
+    if (blockedIp !== null) {
+        return (
+            <AdminIpBlocked
+                clientIp={blockedIp}
+                onRetry={() => window.location.reload()}
+            />
+        );
+    }
     // 비밀번호를 먼저 바꿔야 하는 계정은 usePasswordChangeGuard가 이동시키는 동안 (main) 화면을 그리지 않는다
     if (!user || user.passwordChangeReason) {
         return <PageLoading message="로그인 상태를 확인하고 있어요" />;

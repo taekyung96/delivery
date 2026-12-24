@@ -1,6 +1,7 @@
 package com.delivery.auth.controller;
 
 import com.delivery.auth.cookie.AuthCookieManager;
+import com.delivery.adminrole.security.AnyAdmin;
 import com.delivery.auth.jwt.AuthUser;
 import com.delivery.auth.service.AuthService;
 import com.delivery.auth.vo.AuthActivityResponseVo;
@@ -75,6 +76,7 @@ public class AuthApiController {
     }
 
     /** 운영자가 화면을 사용했음을 알린다. Access 쿠키만 새로 내려준다. */
+    @AnyAdmin
     @PostMapping("/activity")
     public ApiResponse<AuthActivityResponseVo> activity(@AuthenticationPrincipal AuthUser authUser,
             @CookieValue(name = AuthCookieManager.REFRESH_TOKEN, required = false) String refreshToken,

@@ -1,10 +1,11 @@
 "use client";
 
 import { useAdminMenuName } from "@/components/layout/AdminMenuContext";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import { ListState } from "@/components/common/ListState";
 import { SectionCard } from "@/components/common/SectionCard";
+import { SettingRow } from "@/components/common/SettingRow";
 import { Switch } from "@/components/common/Switch";
 import { useToast } from "@/components/common/Toast";
 import { PageBody } from "@/components/layout/PageBody";
@@ -14,8 +15,7 @@ import { useLoad } from "@/hooks/useLoad";
 import { fetchSystemSettings } from "@/lib/api/adminQuery";
 import { fetchMyOtp } from "@/lib/api/auth";
 import { messageOf } from "@/lib/api/client";
-import { formatFullDateTime } from "@/lib/utils/formatDateTime";
-import { subjectParticle } from "@/lib/utils/koreanParticle";
+import { changedText } from "@/lib/utils/changedText";
 import type { SystemSetting } from "@/types/adminQuery";
 import { AdminOtpDialogs, type AdminOtpDialog } from "./AdminOtpDialogs";
 import { NumberSettingDialog, type NumberSetting } from "./NumberSettingDialog";
@@ -38,43 +38,6 @@ const MAIL_LIMIT: NumberSetting = {
     savedMessage: "한도를 바꿨어요",
     failedMessage: "한도를 바꾸지 못했어요",
 };
-
-/** "2026-12-22 17:20 · 김운영이 바꿈" */
-function changedText(
-    { updatedAt, updatedByName }: SystemSetting,
-    verb = "바꿈",
-): string {
-    if (!updatedAt || !updatedByName) {
-        return "처음 값 그대로예요";
-    }
-    return `${formatFullDateTime(updatedAt)} · ${updatedByName}${subjectParticle(updatedByName)} ${verb}`;
-}
-
-/** 설정 한 줄: 이름·설명·바꾼 사람과 오른쪽 조작. */
-function SettingRow({
-    setting,
-    meta,
-    children,
-}: {
-    setting: SystemSetting;
-    meta: string;
-    children: ReactNode;
-}) {
-    return (
-        <div className="flex items-center gap-4 border-t border-bg-muted py-4">
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <strong className="text-body text-text-primary">
-                    {setting.settingName}
-                </strong>
-                <span className="text-body-sm text-text-secondary">
-                    {setting.settingDescription}
-                </span>
-                <span className="text-caption text-text-tertiary">{meta}</span>
-            </div>
-            {children}
-        </div>
-    );
-}
 
 /** 숫자 설정 한 줄의 오른쪽: 현재 값과 "변경". */
 function NumberValue({
@@ -161,7 +124,10 @@ export function SettingsPage() {
                             <SectionCard title="보안" className="max-md:p-4">
                                 {adminOtp && (
                                     <SettingRow
-                                        setting={adminOtp}
+                                        title={adminOtp.settingName}
+                                        description={
+                                            adminOtp.settingDescription
+                                        }
                                         meta={changedText(
                                             adminOtp,
                                             otpOn ? "켬" : "끔",
@@ -182,7 +148,10 @@ export function SettingsPage() {
                                 )}
                                 {idleMinutes && (
                                     <SettingRow
-                                        setting={idleMinutes}
+                                        title={idleMinutes.settingName}
+                                        description={
+                                            idleMinutes.settingDescription
+                                        }
                                         meta={changedText(idleMinutes)}
                                     >
                                         <NumberValue
@@ -199,7 +168,8 @@ export function SettingsPage() {
                         {mailLimit && (
                             <SectionCard title="메일" className="max-md:p-4">
                                 <SettingRow
-                                    setting={mailLimit}
+                                    title={mailLimit.settingName}
+                                    description={mailLimit.settingDescription}
                                     meta={changedText(mailLimit)}
                                 >
                                     <NumberValue

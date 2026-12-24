@@ -4,7 +4,7 @@
 
 | 메서드·경로 | 요청 | 응답 `data` |
 | --- | --- | --- |
-| `GET /api/my` | — | `{ userName, provider, addressCount }` — `provider`는 `KAKAO`·`NAVER`·`GOOGLE` |
+| `GET /api/my` | — | `{ userName, provider, addressCount, reviewCount }` — `provider`는 `KAKAO`·`NAVER`·`GOOGLE` |
 | `PUT /api/my/name` | `{ userName }` — 앞뒤 공백을 뗀 2~20자 | — |
 | `GET /api/my/addresses` | — | `Address[]` — 기본, 최근 등록 순서. 연락처는 가림 |
 | `GET /api/my/addresses/{userAddressId}` | — | `Address` — 연락처 전체 |

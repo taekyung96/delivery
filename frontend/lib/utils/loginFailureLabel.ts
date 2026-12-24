@@ -15,6 +15,8 @@ export function loginFailureLabel(failureReason: string | null): string {
             return "현재 비밀번호 틀림(변경)";
         case "SUSPENDED":
             return "정지된 계정";
+        case "IP_BLOCKED":
+            return "허용하지 않은 IP";
         case "SOCIAL_ERROR":
             return "간편 로그인 오류";
         default:

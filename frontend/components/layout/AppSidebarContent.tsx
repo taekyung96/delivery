@@ -23,6 +23,10 @@ const MENU_ICON_PATHS: Record<AppMenuIcon, string[]> = {
     settings: ["M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"],
     code: ["M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4"],
     shield: ["M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM9 12l2 2 4-4"],
+    globe: [
+        "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
+        "M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z",
+    ],
     home: ["M4 11l8-7 8 7v9h-5v-6H9v6H4z"],
     chart: ["M4 20h16M7 16v-5M12 16V6M17 16v-8"],
     card: ["M4 6h16v13H4zM4 10h16M15 15h2"],

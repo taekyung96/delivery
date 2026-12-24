@@ -178,6 +178,19 @@
 | `ADMIN_OTP_ENABLED` | `Y`·`N` (처음 `N`) | 운영자 로그인의 2차 인증 (ADR [0033](../adr/0033-admin-otp.md)). 켤 때 내 인증 앱이 없으면 `OTP_NOT_REGISTERED`(409) |
 | `ADMIN_IDLE_MINUTES` | 정수 10~480 (처음 60) | 운영자 자동 로그아웃 시간(분) (ADR [0035](../adr/0035-admin-idle-logout-password-expiry.md)) |
 
+### 접속 IP 관리 (ADR [0045](../adr/0045-admin-ip-access.md))
+
+마스터 전용이다.
+
+| 메서드·경로 | 요청 | 응답 |
+| --- | --- | --- |
+| `GET /api/admin/ip-access` | — | `{ enabled, updatedAt, updatedByName, myIp, myIpListed, items: [{ allowedIpId, ip, memo, addedByName, addedAt, mine }] }` |
+| `POST /api/admin/ip-access/ips` (`Idempotency-Key`) | `{ ip, memo }` (메모 30자) | `null`. 형식이 틀리거나 너무 넓으면 `INVALID_INPUT`(400), 이미 있으면 `IP_DUPLICATED`(409) |
+| `DELETE /api/admin/ip-access/ips/{allowedIpId}` | — | `null`. 켜져 있고 내 IP가 든 항목이면 `IP_IN_USE`(409) |
+| `PUT /api/admin/ip-access/enabled` | `{ enabled }` | `null`. 켤 때 내 IP가 목록에 없으면 `IP_NOT_LISTED`(409) |
+
+켜져 있으면 허용하지 않은 IP의 운영자 요청은 모두 `IP_NOT_ALLOWED`(403, `details.clientIp`)다.
+
 ### 내 인증 앱 연결
 
 | 메서드·경로 | 요청 | 응답 |
@@ -188,7 +201,7 @@
 
 연결이 이미 있으면 `setup`·`confirm`은 `FORBIDDEN`이다. 코드가 틀리면 로그인과 같이 `OTP_MISMATCH`를 세고 잠근다.
 
-작업 기록에는 고치거나 지우는 API가 없다. 남기는 작업: 사장님 등록, 설정 링크 재발송, 계정 정지, 정지 해제, 템플릿 등록·수정·삭제, 메일 보내기, 실패 다시 보내기, 캠페인 삭제, 설정 변경, 인증 앱 연결, 복구 코드 로그인. 캠페인 초안 저장·미리보기·테스트 발송은 남기지 않는다. `detail`은 적을 것이 없으면 `null`이다.
+작업 기록에는 고치거나 지우는 API가 없다. 남기는 작업: 사장님 등록, 설정 링크 재발송, 계정 정지, 정지 해제, 템플릿 등록·수정·삭제, 메일 보내기, 실패 다시 보내기, 캠페인 삭제, 설정 변경, 접속 IP 추가·삭제, 인증 앱 연결, 복구 코드 로그인. 캠페인 초안 저장·미리보기·테스트 발송은 남기지 않는다. `detail`은 적을 것이 없으면 `null`이다.
 
 ## 공지·이벤트 (ADR [0032](../adr/0032-notice.md))
 
@@ -233,6 +246,7 @@
 | `/api/admin/staff/**`, `/api/admin/roles/**` | 운영자·권한 |
 | `/api/admin/menus/**` | 운영자·권한 + 마스터 |
 | `/api/admin/settings`, `/api/admin/otp/**` | 시스템 설정(마스터 전용) |
+| `/api/admin/ip-access/**` | 접속 IP 관리(마스터 전용) |
 | `/api/admin/me/menus` | 운영자면 누구나 |
 
 ### API

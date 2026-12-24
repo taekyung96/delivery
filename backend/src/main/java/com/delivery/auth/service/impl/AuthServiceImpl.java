@@ -26,6 +26,7 @@ import com.delivery.auth.vo.PasswordSetupTokenVo;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.util.CryptoUtils;
+import com.delivery.ipaccess.service.IpAccessService;
 import com.delivery.setting.entity.SystemSettingKey;
 import com.delivery.setting.service.SystemSettingService;
 import com.delivery.user.entity.UserRole;
@@ -88,6 +89,7 @@ public class AuthServiceImpl implements AuthService {
     private final LoginLockPolicy loginLockPolicy;
     private final SystemSettingService systemSettingService;
     private final UserOtpRepository userOtpRepository;
+    private final IpAccessService ipAccessService;
     /** 없는 이메일로 로그인할 때 비교에 쓰는 해시. 실제 계정 비교와 걸리는 시간을 맞추기 위한 값이다. */
     private final String dummyPasswordHash;
 
@@ -95,7 +97,8 @@ public class AuthServiceImpl implements AuthService {
                            PasswordSetupTokenRepository passwordSetupTokenRepository, JwtProvider jwtProvider,
                            JwtProperties jwtProperties, PasswordEncoder passwordEncoder, Clock clock,
                            LoginHistoryService loginHistoryService, LoginLockPolicy loginLockPolicy,
-                           SystemSettingService systemSettingService, UserOtpRepository userOtpRepository) {
+                           SystemSettingService systemSettingService, UserOtpRepository userOtpRepository,
+                           IpAccessService ipAccessService) {
         this.userService = userService;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordSetupTokenRepository = passwordSetupTokenRepository;
@@ -107,6 +110,7 @@ public class AuthServiceImpl implements AuthService {
         this.loginLockPolicy = loginLockPolicy;
         this.systemSettingService = systemSettingService;
         this.userOtpRepository = userOtpRepository;
+        this.ipAccessService = ipAccessService;
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -142,12 +146,28 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
         }
 
+        // 정지 여부와 같은 이유로 비밀번호가 맞을 때만 접속 IP를 본다 (ADR 0045)
+        if (credential.get().userRole() == UserRole.ADMIN) {
+            requireAllowedIp(userId, userEmailHash, clientInfo, now);
+        }
+
         // 2차 인증 대상은 여기서 로그인 성공이 아니다 — 이력·마지막 로그인·토큰 없이 임시 토큰만 준다 (T5)
         if (credential.get().userRole() == UserRole.ADMIN
                 && systemSettingService.isOn(SystemSettingKey.ADMIN_OTP_ENABLED)) {
             return requireOtp(userId);
         }
         return LoginResult.completed(completeLogin(userId, userEmailHash, clientInfo));
+    }
+
+    /** 허용하지 않은 IP면 이력을 남기고 거절한다. */
+    private void requireAllowedIp(Long userId, String userEmailHash, LoginClientInfo clientInfo, OffsetDateTime now) {
+        try {
+            ipAccessService.requireAllowed(clientInfo.clientIp());
+        } catch (BusinessException e) {
+            loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL,
+                    UserLoginHistoryEntity.FAILURE_REASON_IP_BLOCKED, clientInfo, now);
+            throw e;
+        }
     }
 
     private LoginResult requireOtp(Long userId) {
@@ -281,6 +301,9 @@ public class AuthServiceImpl implements AuthService {
                                       LoginClientInfo clientInfo) {
         UserCredentialVo credential = userService.findCredentialById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        if (credential.userRole() == UserRole.ADMIN) {
+            ipAccessService.requireAllowed(clientInfo.clientIp());
+        }
         if (!passwordEncoder.matches(currentPassword, credential.encodedPassword())) {
             rejectCurrentPasswordMismatch(userId, credential.userEmail(), clientInfo);
         }

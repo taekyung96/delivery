@@ -82,7 +82,7 @@ paths:
 
 ## 프로파일 (ADR 0009, 0015)
 
-- 프로파일 4개: `local`/`dev`/`stg`/`prod`. 공통 `application.yml`, 환경별 `application-{프로파일}.yml`.
+- 프로파일 4개: `local`/`dev`/`stg`/`prod`. 공통 `application.yml`, 환경별 `application-{프로파일}.yml`. 기본값 `local`은 `backend/config/application.yml`에만 둔다(jar 제외, ADR 0044).
 - **비밀값만** `${환경변수}`: `DB_PASSWORD`, 토스 시크릿 키, JWT 서명 키, `CRYPTO_ENCRYPT_KEY`·`CRYPTO_HMAC_KEY`, OAuth 시크릿.
 - 비밀 아닌 값(DB 주소·사용자명, 파일 경로)은 `application-{프로파일}.yml`에 직접.
 - 구현체 선택은 `@Profile` 금지, 설정값(`file.storage` 등) + `@ConditionalOnProperty`.

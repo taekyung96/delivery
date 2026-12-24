@@ -47,7 +47,7 @@ public class AdminMenuEntity extends BaseTimeEntity {
     private boolean masterOnly;
 
     public boolean isHideable() {
-        return menuCode != AdminMenu.STAFF && menuCode != AdminMenu.SETTING;
+        return menuCode != AdminMenu.STAFF && menuCode != AdminMenu.SETTING && menuCode != AdminMenu.IP_ACCESS;
     }
 
     public void rename(String name) {

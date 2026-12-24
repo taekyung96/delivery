@@ -30,6 +30,12 @@ export const UserIcon = () => (
         d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"
     />
 );
+export const StarOutlineIcon = () => (
+    <Icon
+        className="size-6"
+        d="M12 4l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z"
+    />
+);
 export const PinIcon = () => (
     <Icon
         className="size-6"

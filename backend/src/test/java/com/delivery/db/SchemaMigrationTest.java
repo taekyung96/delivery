@@ -50,11 +50,12 @@ class SchemaMigrationTest {
                 "tb_code_group", "tb_code",
                 "tb_store", "tb_menu", "tb_menu_category", "tb_idempotency_key",
                 "tb_menu_option_group", "tb_menu_option", "tb_order_item_option",
-                "tb_order", "tb_order_item", "tb_payment",
+                "tb_order", "tb_order_item", "tb_payment", "tb_review",
                 "tb_shedlock", "tb_store_category",
                 "tb_system_setting", "tb_admin_audit_log", "tb_notice", "tb_notice_read",
                 "tb_user_otp", "tb_user_otp_recovery_code",
-                "tb_admin_menu_group", "tb_admin_menu", "tb_admin_role", "tb_admin_role_menu");
+                "tb_admin_menu_group", "tb_admin_menu", "tb_admin_role", "tb_admin_role_menu",
+                "tb_admin_allowed_ip");
         // 라이브러리 소유 flyway_schema_history를 뺀 앱 테이블은 전부 tb_ 접두어를 쓴다 (N1)
         assertThat(tables).allMatch(name -> name.startsWith("tb_"));
     }

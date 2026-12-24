@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { ListSkeleton } from "@/components/common/ListSkeleton";
 import { LoadError } from "@/components/common/LoadError";
+import { TEXT_BUTTON_CLASS } from "@/components/common/textButtonClass";
 import { useToast } from "@/components/common/Toast";
 import { BottomBar } from "@/components/layout/BottomBar";
 import { PinIcon } from "@/components/layout/CustomerIcons";
@@ -22,9 +23,6 @@ import {
 } from "@/lib/api/my";
 import { ADDRESS_MAX_COUNT } from "@/lib/constants/address";
 import type { UserAddress } from "@/types/my";
-
-const TEXT_BUTTON_CLASS =
-    "inline-flex min-h-11 items-center px-2 text-label font-bold text-text-secondary disabled:opacity-50";
 
 /** 저장한 배송지 목록. */
 export function AddressListView() {

@@ -1,6 +1,4 @@
 spring:
-    profiles:
-        default: local
     jpa:
         hibernate:
             ddl-auto: validate
@@ -71,7 +69,11 @@ mybatis:
         map-underscore-to-camel-case: true
 
 server:
-    forward-headers-strategy: framework
+    request:
+        header:
+            forwarded:
+                # 믿는 프록시가 붙인 X-Forwarded-* 값만 쓴다 (ADR 0044)
+                strategy: web-server
     tomcat:
         use-relative-redirects: true
 

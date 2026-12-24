@@ -75,4 +75,12 @@ class MaskingUtilsTest {
         assertThat(MaskingUtils.maskPhone("12345")).isEqualTo("****");
         assertThat(MaskingUtils.maskPhone(null)).isNull();
     }
+
+    @Test
+    void maskName_showsFirstCharacterOnly() {
+        assertThat(MaskingUtils.maskName("김민준")).isEqualTo("김**");
+        assertThat(MaskingUtils.maskName("John Smith")).isEqualTo("J**");
+        assertThat(MaskingUtils.maskName("🐱고양이")).isEqualTo("🐱**");
+        assertThat(MaskingUtils.maskName(null)).isNull();
+    }
 }

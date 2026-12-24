@@ -12,6 +12,7 @@ export type AppMenuIcon =
     | "settings"
     | "code"
     | "shield"
+    | "globe"
     | "home"
     | "chart"
     | "card";

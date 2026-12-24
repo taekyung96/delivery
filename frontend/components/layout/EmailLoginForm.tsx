@@ -6,6 +6,7 @@ import {
     useSyncExternalStore,
     type FormEvent,
 } from "react";
+import { AdminIpBlocked } from "@/components/layout/AdminIpBlocked";
 import { AuthCard } from "@/components/layout/AuthCard";
 import { Button } from "@/components/common/Button";
 import { Logo } from "@/components/common/Logo";
@@ -17,7 +18,7 @@ import { NoticeBox } from "@/components/common/NoticeBox";
 import { TextField } from "@/components/common/TextField";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { login, logout, setupLoginOtp } from "@/lib/api/auth";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, blockedIpOf } from "@/lib/api/client";
 import { passwordPathFor } from "@/lib/constants/authRoutes";
 import { formatHourMinute } from "@/lib/utils/formatDateTime";
 import {
@@ -68,6 +69,7 @@ export function EmailLoginForm({
     const [otpStep, setOtpStep] = useState<OtpLoginStep | null>(null);
     const [lockedByCode, setLockedByCode] = useState(false);
     const [otpExpired, setOtpExpired] = useState(false);
+    const [blockedIp, setBlockedIp] = useState<string | null>(null);
     // 자동 로그아웃(?reason=idle)은 운영자만 있다
     const idleText = useSyncExternalStore(
         subscribeNothing,
@@ -125,6 +127,8 @@ export function EmailLoginForm({
             showLock(e);
         } else if (e.code === "OTP_SESSION_EXPIRED") {
             setOtpExpired(true);
+        } else if (e.code === "IP_NOT_ALLOWED") {
+            setBlockedIp(blockedIpOf(e.details));
         } else {
             return false;
         }
@@ -167,6 +171,10 @@ export function EmailLoginForm({
                     showLock(e);
                     return;
                 }
+                if (e.code === "IP_NOT_ALLOWED") {
+                    setBlockedIp(blockedIpOf(e.details));
+                    return;
+                }
                 if (e.code === "ACCOUNT_SUSPENDED") {
                     setSuspended(true);
                     return;
@@ -187,6 +195,15 @@ export function EmailLoginForm({
         }
     }
 
+    // 다시 확인하면 로그인부터 한다
+    if (blockedIp !== null) {
+        return (
+            <AdminIpBlocked
+                clientIp={blockedIp}
+                onRetry={() => setBlockedIp(null)}
+            />
+        );
+    }
     if (otpStep) {
         return (
             <OtpLoginSteps

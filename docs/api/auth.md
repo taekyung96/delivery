@@ -138,6 +138,7 @@
 | `LOGIN_FAILED`          | 401       | 이메일 또는 비밀번호가 틀림 (3번째부터 `details.failureCount`)                  |
 | `LOGIN_LOCKED`          | 423       | 5번 실패로 30분 잠김 (`details.lockedUntil`)                                    |
 | `ACCOUNT_SUSPENDED`     | 403       | 정지된 계정 (비밀번호가 맞을 때만)                                              |
+| `IP_NOT_ALLOWED`        | 403       | 허용하지 않은 IP의 운영자 (비밀번호가 맞을 때만, ADR 0045). `details.clientIp`  |
 | `PASSWORD_CHANGE_REQUIRED` | 403    | 비밀번호를 바꾸기 전에는 쓸 수 없는 API                                         |
 | `PASSWORD_POLICY_VIOLATION` | 400   | 새 비밀번호가 조합 규칙·흔한 비밀번호·이메일 포함 검사에 걸림                   |
 | `PASSWORD_SAME_AS_CURRENT` | 400    | 새 비밀번호가 현재와 같음                                                       |

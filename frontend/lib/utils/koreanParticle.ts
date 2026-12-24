@@ -14,7 +14,11 @@ export function subjectParticle(word: string): "이" | "가" {
 function hasFinalConsonant(word: string): boolean {
     const last = word.trim().slice(-1);
     const code = last.charCodeAt(0);
-    // 한글 음절(가~힣) 범위 밖이면(숫자·영문 등) 받침이 있다고 본다
+    // 숫자는 읽는 소리를 따른다 — 이·사·오·구만 받침이 없다
+    if (/\d/.test(last)) {
+        return !"2459".includes(last);
+    }
+    // 한글 음절(가~힣) 범위 밖이면(영문 등) 받침이 있다고 본다
     if (code < 0xac00 || code > 0xd7a3) {
         return true;
     }

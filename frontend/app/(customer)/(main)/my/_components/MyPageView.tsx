@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
 import { LoadError } from "@/components/common/LoadError";
 import { PageLoading } from "@/components/common/PageLoading";
-import { NextIcon, PinIcon } from "@/components/layout/CustomerIcons";
+import {
+    NextIcon,
+    PinIcon,
+    StarOutlineIcon,
+} from "@/components/layout/CustomerIcons";
 import { CustomerTabs } from "@/components/layout/CustomerTabs";
 import { LogoutButton } from "@/components/layout/LogoutButton";
 import { useLoad } from "@/hooks/useLoad";
@@ -15,7 +19,7 @@ import { SOCIAL_PROVIDERS } from "@/lib/constants/socialLogin";
 import { clearCheckoutForm } from "@/lib/utils/checkoutForm";
 import { NicknameDialog } from "./NicknameDialog";
 
-/** 닉네임, 배송지 관리, 로그아웃. */
+/** 닉네임, 배송지 관리, 내 리뷰, 로그아웃. */
 export function MyPageView() {
     const { data, error, reload } = useLoad(
         "my-info",
@@ -66,21 +70,18 @@ export function MyPageView() {
                             </Button>
                         </div>
                         <div className="flex flex-col px-6 py-2">
-                            <Link
+                            <MenuLink
                                 href="/my/addresses"
-                                className="flex min-h-15 items-center gap-3 text-body font-medium"
-                            >
-                                <span className="text-text-secondary">
-                                    <PinIcon />
-                                </span>
-                                <span className="flex-1">배송지 관리</span>
-                                <span className="text-label font-normal text-text-tertiary">
-                                    {data.addressCount}곳
-                                </span>
-                                <span className="text-text-placeholder">
-                                    <NextIcon />
-                                </span>
-                            </Link>
+                                icon={<PinIcon />}
+                                label="배송지 관리"
+                                value={`${data.addressCount}곳`}
+                            />
+                            <MenuLink
+                                href="/my/reviews"
+                                icon={<StarOutlineIcon />}
+                                label="내 리뷰"
+                                value={`${data.reviewCount}개`}
+                            />
                             <div className="my-2 h-px bg-bg-muted" />
                             <LogoutButton
                                 variant="row"
@@ -100,5 +101,34 @@ export function MyPageView() {
                 />
             )}
         </>
+    );
+}
+
+/** 내 정보의 메뉴 한 줄. */
+function MenuLink({
+    href,
+    icon,
+    label,
+    value,
+}: {
+    href: string;
+    icon: ReactNode;
+    label: string;
+    value: string;
+}) {
+    return (
+        <Link
+            href={href}
+            className="flex min-h-15 items-center gap-3 text-body font-medium"
+        >
+            <span className="text-text-secondary">{icon}</span>
+            <span className="flex-1">{label}</span>
+            <span className="text-label font-normal text-text-tertiary">
+                {value}
+            </span>
+            <span className="text-text-placeholder">
+                <NextIcon />
+            </span>
+        </Link>
     );
 }

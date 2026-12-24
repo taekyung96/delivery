@@ -32,7 +32,9 @@ public enum AuditAction {
     ROLE_CREATE("권한 만들기", Group.SETTING),
     ROLE_UPDATE("권한 수정", Group.SETTING),
     ROLE_DELETE("권한 삭제", Group.SETTING),
-    MENU_CHANGE("메뉴 변경", Group.SETTING);
+    MENU_CHANGE("메뉴 변경", Group.SETTING),
+    IP_ADD("접속 IP 추가", Group.SETTING),
+    IP_DELETE("접속 IP 삭제", Group.SETTING);
 
     /** 화면의 필터 묶음. */
     public enum Group {
