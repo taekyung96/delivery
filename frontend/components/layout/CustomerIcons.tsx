@@ -23,6 +23,19 @@ export const CartIcon = ({ className = "size-6" }) => (
     />
 );
 export const BackIcon = () => <Icon className="size-6" d="M15 5l-7 7 7 7" />;
+export const NextIcon = () => <Icon className="size-5" d="M9 5l7 7-7 7" />;
+export const UserIcon = () => (
+    <Icon
+        className="size-6"
+        d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"
+    />
+);
+export const PinIcon = () => (
+    <Icon
+        className="size-6"
+        d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"
+    />
+);
 export const HomeIcon = () => (
     <Icon className="size-6" d="M4 10.5L12 4l8 6.5V20H4z" />
 );

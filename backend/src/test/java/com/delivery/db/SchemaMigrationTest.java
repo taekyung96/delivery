@@ -43,7 +43,7 @@ class SchemaMigrationTest {
 
         assertThat(tables).containsExactlyInAnyOrder(
                 "tb_attach_file_group", "tb_attach_file",
-                "tb_user", "tb_social_account", "tb_refresh_token",
+                "tb_user", "tb_user_address", "tb_social_account", "tb_refresh_token",
                 "tb_user_login_history", "tb_password_setup_token", "tb_user_password_history",
                 "tb_mail_template", "tb_mail_send_history",
                 "tb_mail_template_variable", "tb_mail_campaign", "tb_mail_campaign_recipient",

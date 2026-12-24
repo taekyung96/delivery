@@ -12,4 +12,7 @@ import java.util.Optional;
 public interface SocialAccountRepository extends JpaRepository<SocialAccountEntity, Long> {
 
     Optional<SocialAccountEntity> findByProviderAndProviderUserId(SocialProvider provider, String providerUserId);
+
+    /** 회원이 가입한 간편 로그인. */
+    Optional<SocialAccountEntity> findFirstByUserIdOrderBySocialAccountId(Long userId);
 }

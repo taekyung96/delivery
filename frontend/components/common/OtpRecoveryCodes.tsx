@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
+import { CheckboxField } from "@/components/common/CheckboxField";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { downloadBlob } from "@/lib/utils/downloadBlob";
 
@@ -63,15 +64,12 @@ export function OtpRecoveryCodes({ codes, onDone }: OtpRecoveryCodesProps) {
                     파일로 받기
                 </Button>
             </div>
-            <label className="flex min-h-11 items-center gap-2.5 text-body-sm font-medium text-text-primary">
-                <input
-                    type="checkbox"
-                    checked={saved}
-                    onChange={(event) => setSaved(event.target.checked)}
-                    className="size-6 shrink-0 accent-primary"
-                />
+            <CheckboxField
+                checked={saved}
+                onChange={(event) => setSaved(event.target.checked)}
+            >
                 복구 코드를 안전한 곳에 저장했어요
-            </label>
+            </CheckboxField>
             <Button
                 loading={pending}
                 disabled={!saved}

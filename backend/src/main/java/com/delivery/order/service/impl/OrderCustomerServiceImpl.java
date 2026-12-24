@@ -33,6 +33,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import static com.delivery.global.util.TextUtils.blankToNull;
+
 /**
  * 손님 주문 구현.
  */
@@ -150,9 +152,5 @@ public class OrderCustomerServiceImpl implements OrderCustomerService {
                                 option.extraAmount()))
                         .toList(),
                 line.request().quantity(), line.amount(), line.unavailableReason());
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
     }
 }
