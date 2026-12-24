@@ -13,7 +13,7 @@
 | `GET /api/owner/orders/stream` | — | `text/event-stream` |
 
 - `OrderSummary`: `orderId, orderNo, status, statusLabel, itemSummary, totalAmount, address, requestMemo, paidAt, acceptedAt, finishedAt, expectedCookMinutes`
-- `OrderDetail`: `OrderSummary` + `items[{ menuName, quantity, lineAmount, options: [{ optionGroupName, optionName, extraAmount }] }], menuAmount, deliveryFee, phone, cancelReasonLabel`
+- `OrderDetail`: `OrderSummary` + `items[{ menuName, quantity, lineAmount, options: [{ optionGroupName, optionName, extraAmount }] }], menuAmount, deliveryFee, phone, cancelReasonLabel, canceledBy`
 - `doneOrders`는 오늘(한국 시간) 끝난 주문 최근 50건이다. 결제 전·결제 실패·시스템 취소 주문은 목록과 상세에 나오지 않는다.
 - 연락처는 항상 가린다. 주소는 신규·조리 중만 전체이고 끝난 주문은 가린다.
 - `POST`는 모두 `Idempotency-Key` 헤더가 필요하다(ADR 0021).
@@ -44,3 +44,10 @@
 - 응답: `{ items, page, totalPages, totalCount, counts: { all, completed, closed }, sales: { count, amount } }`
 - `sales`는 조리 완료 건수·합계다. **테스트 주문과 거절·취소는 뺀다.** 기간만 적용하고 상태 필터·검색어는 적용하지 않는다.
 - 상세는 기존 `GET /api/owner/orders/{orderId}`를 쓴다.
+
+## 손님 취소·환불 (`CUSTOMER`, ADR 0040)
+
+- `POST /api/orders/{orderNo}/cancel` — `{ reasonCode, memo }`. 코드 그룹 `CANCEL_REASON`, `memo`는 100자 이하이며 `ETC`일 때만 저장한다. `Idempotency-Key` 필요. 응답 `data`는 없다.
+- 결제 완료(`PAID`)인 내 주문만 취소한다. 남의 주문은 `ORDER_NOT_FOUND`, 수락·거절된 주문은 `ORDER_ALREADY_CHANGED`.
+- `GET /api/orders/{orderNo}`에 `refundStatus`(`PENDING`·`DONE`·null), `refundedAt`, `paymentMethod`를 담는다. 결제가 없는 주문은 모두 null.
+- `GET /api/orders`의 항목에 `refundStatus`, `storeImageUrl`을 담는다.
