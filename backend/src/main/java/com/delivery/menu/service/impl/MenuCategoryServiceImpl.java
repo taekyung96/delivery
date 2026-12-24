@@ -43,6 +43,12 @@ public class MenuCategoryServiceImpl implements MenuCategoryService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<MenuCategoryResponseVo> findCategoriesByStore(Long storeId) {
+        return findByStore(storeId);
+    }
+
+    @Override
     @Transactional
     public MenuCategoryResponseVo createCategory(Long ownerUserId, String menuCategoryName) {
         Long storeId = storeService.requireMyStoreId(ownerUserId);

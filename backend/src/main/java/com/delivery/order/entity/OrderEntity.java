@@ -135,6 +135,45 @@ public class OrderEntity extends BaseTimeEntity {
         return order;
     }
 
+    /** 손님이 만든 결제 대기 주문. 메뉴는 {@link #addItem}으로 담는다. */
+    public static OrderEntity createPending(String orderNo, Long userId, Long storeId, long deliveryFee,
+            String receiverPhone, String deliveryAddress, String deliveryAddressDetail, String requestMemo) {
+        OrderEntity order = new OrderEntity();
+        order.orderNo = orderNo;
+        order.userId = userId;
+        order.storeId = storeId;
+        order.deliveryFee = deliveryFee;
+        order.totalAmount = deliveryFee;
+        order.orderStatus = OrderStatus.PAYMENT_PENDING;
+        order.receiverPhone = receiverPhone;
+        order.deliveryAddress = deliveryAddress;
+        order.deliveryAddressDetail = deliveryAddressDetail;
+        order.requestMemo = requestMemo;
+        return order;
+    }
+
+    /** 메뉴 1줄을 담고 금액을 다시 계산한다. PAYMENT_PENDING에서만 가능하다. */
+    public void addItem(Long menuId, String menuName, long menuPrice,
+            List<OrderItemOptionEntity.SelectedOption> options, int quantity) {
+        requireStatus(OrderStatus.PAYMENT_PENDING);
+        items.add(new OrderItemEntity(this, menuId, menuName, menuPrice, options, quantity));
+        this.menuAmount = items.stream().mapToLong(OrderItemEntity::getLineAmount).sum();
+        this.totalAmount = menuAmount + deliveryFee;
+    }
+
+    /** 결제가 승인됐다. PAYMENT_PENDING에서만 가능하다. */
+    public void pay(OffsetDateTime now) {
+        requireStatus(OrderStatus.PAYMENT_PENDING);
+        this.orderStatus = OrderStatus.PAID;
+        this.paidAt = now;
+    }
+
+    /** 결제에 실패했거나 결제하지 않고 시간이 지났다. PAYMENT_PENDING에서만 가능하다. */
+    public void failPayment() {
+        requireStatus(OrderStatus.PAYMENT_PENDING);
+        this.orderStatus = OrderStatus.FAILED;
+    }
+
     /** 주문을 수락하고 조리를 시작한다. PAID에서만 가능하다. */
     public void accept(int cookMinutes, OffsetDateTime now) {
         requireStatus(OrderStatus.PAID);

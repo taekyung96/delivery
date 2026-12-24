@@ -1,3 +1,5 @@
+import type { StoreDetail } from "@/types/store";
+
 /** backend OrderStatus와 짝을 이룬다. */
 export type OrderStatus =
     | "PAYMENT_PENDING"
@@ -54,4 +56,82 @@ export interface OrderBoard {
     doneOrders: OrderSummary[];
     defaultCookMinutes: number;
     hasAnyOrder: boolean;
+}
+
+/** 장바구니 1줄. 이름과 금액은 담지 않는다. backend OrderCartItemRequestVo와 짝을 이룬다. */
+export interface CartItem {
+    menuId: number;
+    menuOptionIds: number[];
+    quantity: number;
+}
+
+/** 장바구니. 한 번에 한 가게만 담는다. */
+export interface Cart {
+    storeId: number;
+    items: CartItem[];
+}
+
+/** 금액 미리보기의 1줄. 주문할 수 있으면 unavailableReason이 null이다. */
+export interface OrderQuoteItem {
+    menuId: number;
+    menuName: string | null;
+    imageUrl: string | null;
+    options: OrderItemOption[];
+    quantity: number;
+    lineAmount: number;
+    unavailableReason: string | null;
+}
+
+/** backend OrderQuoteResponseVo와 짝을 이룬다. items는 요청한 줄과 같은 순서다. */
+export interface OrderQuote {
+    store: StoreDetail;
+    items: OrderQuoteItem[];
+    menuAmount: number;
+    deliveryFee: number;
+    totalAmount: number;
+    shortageAmount: number;
+    orderable: boolean;
+}
+
+/** 배달 정보 입력값. */
+export interface DeliveryInfo {
+    deliveryAddress: string;
+    deliveryAddressDetail: string;
+    receiverPhone: string;
+    requestMemo: string;
+}
+
+/** backend OrderCreateRequestVo와 짝을 이룬다. */
+export interface OrderCreateRequest extends Cart, DeliveryInfo {
+    expectedTotalAmount: number;
+}
+
+/** backend OrderCreateResponseVo와 짝을 이룬다. */
+export interface OrderCreated {
+    orderNo: string;
+    orderName: string;
+    totalAmount: number;
+}
+
+/** 손님 주문 상세. 주소와 연락처는 가려서 온다. backend OrderCustomerDetailResponseVo와 짝을 이룬다. */
+export interface CustomerOrder {
+    orderNo: string;
+    storeId: number;
+    storeName: string;
+    status: OrderStatus;
+    statusLabel: string;
+    canceledBy: "OWNER" | "CUSTOMER" | "ADMIN" | "SYSTEM" | null;
+    cancelReasonLabel: string | null;
+    items: OrderItem[];
+    menuAmount: number;
+    deliveryFee: number;
+    totalAmount: number;
+    address: string;
+    phone: string;
+    requestMemo: string | null;
+    expectedCookMinutes: number | null;
+    createdAt: string;
+    paidAt: string | null;
+    acceptedAt: string | null;
+    finishedAt: string | null;
 }

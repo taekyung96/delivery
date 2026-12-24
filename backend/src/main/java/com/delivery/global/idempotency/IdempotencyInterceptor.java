@@ -13,8 +13,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.util.WebUtils;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.regex.Pattern;
 
 /**
@@ -48,14 +53,15 @@ public class IdempotencyInterceptor implements HandlerInterceptor {
         Long userId = currentUserId();
         String method = request.getMethod();
         String path = request.getRequestURI();
+        String hash = requestHash(request);
         try {
-            request.setAttribute(CLAIMED_ID_ATTRIBUTE, store.claim(userId, key, method, path));
+            request.setAttribute(CLAIMED_ID_ATTRIBUTE, store.claim(userId, key, method, path, hash));
             return true;
         } catch (DataIntegrityViolationException e) {
-            // 같은 회원이 같은 키를 이미 썼다 — 다른 API면 충돌, 처리 중이면 거절, 완료면 처음 응답을 그대로
+            // 같은 회원이 같은 키를 이미 썼다 — 다른 API나 다른 내용이면 충돌, 처리 중이면 거절, 완료면 처음 응답을 그대로
             IdempotencyKeyEntity existing = store.find(userId, key)
                     .orElseThrow(() -> new BusinessException(ErrorCode.REQUEST_IN_PROGRESS));
-            if (!existing.isSameRequest(method, path)) {
+            if (!existing.isSameRequest(method, path, hash)) {
                 throw new BusinessException(ErrorCode.IDEMPOTENCY_KEY_CONFLICT);
             }
             if (!existing.isCompleted()) {
@@ -84,6 +90,22 @@ public class IdempotencyInterceptor implements HandlerInterceptor {
 
     private static boolean isIdempotent(Object handler) {
         return handler instanceof HandlerMethod method && method.hasMethodAnnotation(Idempotent.class);
+    }
+
+    /** 쿼리 문자열과 본문의 SHA-256. 본문을 다시 읽을 수 없는 파일 업로드면 null. 원문은 저장하지 않는다. */
+    private static String requestHash(HttpServletRequest request) throws IOException {
+        RepeatableBodyRequest repeatable = WebUtils.getNativeRequest(request, RepeatableBodyRequest.class);
+        if (repeatable == null) {
+            return null;
+        }
+        String query = request.getQueryString() == null ? "" : request.getQueryString();
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digest.update((query + "\n").getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest.digest(repeatable.readBody()));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static Long currentUserId() {

@@ -16,13 +16,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.Optional;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 사장님 가게 조회·저장·영업 상태·대표 사진 구현.
+ * 가게 조회·저장·영업 상태·대표 사진 구현.
  */
 @Service
 @RequiredArgsConstructor
@@ -42,6 +44,37 @@ public class StoreServiceImpl implements StoreService {
     @Transactional(readOnly = true)
     public Optional<StoreDetailResponseVo> findMyStore(Long ownerUserId) {
         return storeRepository.findByOwnerUserId(ownerUserId).map(this::toResponse);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<StoreDetailResponseVo> findCustomerStores() {
+        List<StoreEntity> stores = storeRepository.findAllForCustomer();
+        Map<Long, Long> activeFileIds = fileService.findActiveFileIds(stores.stream()
+                .map(StoreEntity::getImageAttachFileGroupId)
+                .filter(Objects::nonNull)
+                .toList());
+        return stores.stream()
+                .map(store -> StoreDetailResponseVo.of(store, store.getImageAttachFileGroupId() == null
+                        ? null
+                        : activeFileIds.get(store.getImageAttachFileGroupId())))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public StoreDetailResponseVo requireCustomerStore(Long storeId) {
+        return storeRepository.findForCustomer(storeId)
+                .map(this::toResponse)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "가게를 찾을 수 없어요"));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public String findStoreName(Long storeId) {
+        return storeRepository.findById(storeId)
+                .map(StoreEntity::getStoreName)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "가게를 찾을 수 없어요"));
     }
 
     @Override

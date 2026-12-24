@@ -52,6 +52,17 @@
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
+    <select id="findCustomerOrders" resultType="com.delivery.order.vo.OrderListRowVo">
+        <include refid="listSelect"/>
+        WHERE o.user_id = #{userId}
+          AND o.test_order_yn = 'N'
+          AND (o.order_status NOT IN ('PAYMENT_PENDING', 'FAILED')
+               OR EXISTS (SELECT 1 FROM tb_payment p
+                          WHERE p.order_id = o.order_id AND p.payment_status = 'CONFIRMING'))
+        ORDER BY o.created_at DESC, o.order_id DESC
+        LIMIT #{limit}
+    </select>
+
     <select id="countOrders" resultType="com.delivery.order.vo.OrderAdminCountsVo">
         SELECT
             COUNT(*) AS "all",

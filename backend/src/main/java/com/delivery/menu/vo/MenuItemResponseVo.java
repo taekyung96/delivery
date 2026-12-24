@@ -25,4 +25,13 @@ public record MenuItemResponseVo(
         return new MenuItemResponseVo(menu.getMenuId(), menu.getMenuCategoryId(), menu.getMenuName(), menu.getMenuDescription(),
                 menu.getMenuPrice(), menu.isSoldOut(), menu.isSignature(), imageUrl, optionGroups);
     }
+
+    /** 고를 수 있는 선택지가 없는 필수 그룹이 있으면 품절로 바꾼다. */
+    public MenuItemResponseVo forCustomer() {
+        boolean blocked = optionGroups.stream()
+                .anyMatch(group -> group.required()
+                        && group.options().stream().allMatch(MenuOptionResponseVo::soldOut));
+        return new MenuItemResponseVo(menuId, menuCategoryId, menuName, menuDescription, menuPrice,
+                soldOut || blocked, signature, imageUrl, optionGroups);
+    }
 }

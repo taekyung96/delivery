@@ -5,6 +5,7 @@ interface FilterChipsProps<T> {
     options: { value: T; label: string; count?: number }[];
     value: T;
     onChange: (value: T) => void;
+    className?: string;
 }
 
 /** 목록 위의 상태 필터 칩 줄. 넘치면 가로로 스크롤한다. */
@@ -13,12 +14,13 @@ export function FilterChips<T>({
     options,
     value,
     onChange,
+    className = "",
 }: FilterChipsProps<T>) {
     return (
         <div
             role="radiogroup"
             aria-label={label}
-            className="scrollbar-none flex gap-2 overflow-x-auto"
+            className={`scrollbar-none flex gap-2 overflow-x-auto ${className}`}
         >
             {options.map((option) => (
                 <Chip

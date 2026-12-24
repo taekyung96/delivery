@@ -74,3 +74,9 @@ export interface MenuOrderGroup {
     menuCategoryId: number | null;
     menuIds: number[];
 }
+
+/** 손님이 보는 가게 메뉴판. backend MenuBoardResponseVo와 짝을 이룬다. */
+export interface MenuBoard {
+    categories: MenuCategory[];
+    menus: MenuItem[];
+}

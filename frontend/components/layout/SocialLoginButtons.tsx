@@ -59,9 +59,13 @@ const PROVIDER_ICON: Record<string, ReactNode> = {
  * 간편 로그인 버튼 목록. 로그인 처리는 하지 않고 Spring의 OAuth2 인가 엔드포인트로
  * 전체 페이지 이동만 한다(next/link가 아닌 일반 a 태그).
  */
-export function SocialLoginButtons() {
+export function SocialLoginButtons({
+    className = "px-6",
+}: {
+    className?: string;
+} = {}) {
     return (
-        <div className="flex flex-col gap-2 px-6">
+        <div className={`flex flex-col gap-2 ${className}`}>
             {SOCIAL_PROVIDERS.map((provider) => (
                 <a
                     key={provider.id}

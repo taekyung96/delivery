@@ -22,8 +22,9 @@ public class IdempotencyKeyStore {
      * @return 새 행 ID
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public Long claim(Long userId, String key, String method, String path) {
-        return repository.saveAndFlush(IdempotencyKeyEntity.claim(userId, key, method, path)).getIdempotencyKeyId();
+    public Long claim(Long userId, String key, String method, String path, String hash) {
+        return repository.saveAndFlush(IdempotencyKeyEntity.claim(userId, key, method, path, hash))
+                .getIdempotencyKeyId();
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)

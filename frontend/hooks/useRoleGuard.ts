@@ -19,6 +19,8 @@ export interface RoleGuardState {
 export function useRoleGuard(
     allowedRole: UserRole,
     loginPath: string,
+    /** 로그인 화면으로 옮기기 직전에 할 일(돌아올 경로 저장 등). 렌더마다 바뀌지 않는 함수를 넘긴다. */
+    onLeave?: () => void,
 ): RoleGuardState {
     const { user, loading } = useAuth();
     const allowed = user?.userRole === allowedRole;
@@ -26,9 +28,10 @@ export function useRoleGuard(
     useEffect(() => {
         if (!loading && !allowed) {
             // cacheComponents가 숨겨 둔(Activity) 이전 화면의 상태를 지우도록 하드 이동으로 보낸다
+            onLeave?.();
             window.location.replace(loginPath);
         }
-    }, [loading, allowed, loginPath]);
+    }, [loading, allowed, loginPath, onLeave]);
 
     return { user: allowed ? user : null };
 }
