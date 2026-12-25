@@ -10,7 +10,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * 운영자 주문 조회. 모든 가게의 주문을 읽기만 한다.
+ * 운영자 주문 조회. 모든 가게의 주문을 읽기만 한다. 엑셀을 받으면 작업 기록이 남는다.
  */
 public interface OrderAdminService {
 
@@ -22,6 +22,9 @@ public interface OrderAdminService {
      */
     PageResponseVo<OrderAdminListItemResponseVo, OrderAdminCountsVo> listOrders(String status, String q,
             LocalDate from, LocalDate to, int page);
+
+    /** listOrders와 같은 조건의 모든 주문 엑셀. 작업 기록을 남긴다. 10,000건을 넘으면 INVALID_INPUT. */
+    byte[] downloadOrders(String status, String q, LocalDate from, LocalDate to);
 
     /** 주문 상세. 없으면 ORDER_NOT_FOUND. */
     OrderAdminDetailResponseVo getOrder(Long orderId);

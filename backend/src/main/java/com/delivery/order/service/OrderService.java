@@ -26,6 +26,12 @@ public interface OrderService {
     OrderHistoryResponseVo findHistory(Long ownerUserId, String status, String q, LocalDate from,
             LocalDate to, int page);
 
+    /**
+     * findHistory와 같은 조건의 모든 주문 엑셀. 받은 기록을 남긴다. 가게가 없으면 STORE_NOT_FOUND,
+     * 10,000건을 넘으면 INVALID_INPUT.
+     */
+    byte[] downloadHistory(Long ownerUserId, String status, String q, LocalDate from, LocalDate to);
+
     OrderDetailResponseVo findOrder(Long ownerUserId, Long orderId);
 
     /** 알림을 구독할 내 가게 ID. 가게가 없으면 STORE_NOT_FOUND. */

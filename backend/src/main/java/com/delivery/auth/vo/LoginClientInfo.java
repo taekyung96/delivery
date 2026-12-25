@@ -1,6 +1,8 @@
 package com.delivery.auth.vo;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.regex.Pattern;
 
@@ -26,6 +28,14 @@ public record LoginClientInfo(String clientIp, String userAgent) {
             userAgent = userAgent.substring(0, USER_AGENT_MAX_LENGTH);
         }
         return new LoginClientInfo(clientIp(request.getRemoteAddr()), userAgent);
+    }
+
+    /** 지금 처리 중인 요청의 정보. 요청 밖에서 부르면 예외. */
+    public static LoginClientInfo current() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
+            return from(attributes.getRequest());
+        }
+        throw new IllegalStateException("요청한 곳의 IP를 알 수 없어요");
     }
 
     /** 헤더에서 온 값이라 형식이 틀릴 수 있다. 그대로 저장하면 이력 저장이 실패해 로그인 잠금이 걸리지 않는다. */

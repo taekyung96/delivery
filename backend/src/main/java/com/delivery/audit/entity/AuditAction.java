@@ -27,6 +27,7 @@ public enum AuditAction {
     NOTICE_FILE_ADD("공지 첨부 추가", Group.NOTICE),
     NOTICE_FILE_REMOVE("공지 첨부 빼기", Group.NOTICE),
     REFUND_RETRY("환불 다시 시도", Group.ORDER),
+    ORDER_EXCEL_DOWNLOAD("엑셀 다운로드", Group.ORDER),
     SETTING_CHANGE("설정 변경", Group.SETTING),
     CODE_CREATE("코드 추가", Group.SETTING),
     CODE_UPDATE("코드 수정", Group.SETTING),

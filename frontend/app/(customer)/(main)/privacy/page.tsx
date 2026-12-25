@@ -1,7 +1,7 @@
 import { OPERATOR } from "@/lib/constants/service";
 import { LegalDocument, type LegalSection } from "../_components/LegalDocument";
 
-// 저장하는 개인정보나 보관 기간을 바꾸면 이 내용도 함께 고친다 (ADR 0047)
+// 저장하는 개인정보나 보관 기간을 바꾸면 이 내용도 함께 고친다 (ADR 0047, 0048)
 const SECTIONS: LegalSection[] = [
     {
         title: "1. 모으는 정보",
@@ -28,7 +28,7 @@ const SECTIONS: LegalSection[] = [
             ["회원 정보, 배송지", "탈퇴하면 바로 삭제"],
             ["주문의 주소와 연락처", "탈퇴하면 바로 삭제"],
             ["주문과 결제 기록", "5년 (전자상거래법)"],
-            ["로그인 기록", "1년"],
+            ["로그인 기록, 사장님이 파일을 받은 기록", "1년"],
         ],
     },
     {

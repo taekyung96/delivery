@@ -6,6 +6,7 @@ import com.delivery.menu.vo.MenuSaveRequestVo;
 import com.delivery.order.service.OrderService;
 import com.delivery.store.service.StoreService;
 import com.delivery.store.vo.StoreSaveRequestVo;
+import com.delivery.support.ExcelReader;
 import com.delivery.support.TestTags;
 import com.delivery.user.entity.UserRole;
 import com.delivery.user.service.UserService;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -84,6 +86,7 @@ class SalesOwnerApiIntegrationTest {
             jdbcTemplate.update("DELETE FROM tb_store_category WHERE store_id IN (" + myStores + ")", userId);
             jdbcTemplate.update("DELETE FROM tb_store WHERE owner_user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user_password_history WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM tb_owner_download_log WHERE owner_user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM tb_user WHERE user_id = ?", userId);
         }
     }
@@ -257,5 +260,39 @@ class SalesOwnerApiIntegrationTest {
         request(ownerId, "/api/owner/settlements")
                 .andExpect(jsonPath("$.data.settlements.length()").value(0))
                 .andExpect(jsonPath("$.data.next.settlementAmount").value(0));
+    }
+
+    @Test
+    void files_matchTheScreen_andRecordEachDownload() throws Exception {
+        Long ownerId = createOwnerWithStore();
+        completed(ownerId, "2026-12-15T10:00:00+09:00");
+        completed(ownerId, "2026-12-22T10:00:00+09:00");
+
+        List<List<String>> sales = download(ownerId, "/api/owner/sales/file?from=2026-12-21&to=2026-12-22");
+        assertThat(sales).containsExactly(
+                List.of("날짜", "주문", "매출", "주문당 평균", "거절"),
+                List.of("2026-12-21", "0", "0", "", "0"),
+                List.of("2026-12-22", "1", "18,000", "18,000", "0"));
+        List<List<String>> hours = download(ownerId, "/api/owner/sales/file?from=2026-12-22&to=2026-12-22");
+        assertThat(hours).hasSize(25).contains(List.of("시간", "주문", "매출"), List.of("10시", "1", "18,000"));
+        List<List<String>> settlements = download(ownerId, "/api/owner/settlements/file");
+        assertThat(settlements).containsExactly(
+                List.of("매출 시작일", "매출 종료일", "주문", "매출", "중개 수수료", "결제 수수료", "정산 금액", "정산일",
+                        "상태"),
+                List.of("2026-12-21", "2026-12-27", "1", "18,000", "-900", "-540", "16,560", "2026-12-30", "계산 중"),
+                List.of("2026-12-14", "2026-12-20", "1", "18,000", "-900", "-540", "16,560", "2026-12-23", "예정"));
+
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT download_type || '/' || download_condition || '/' || row_count FROM tb_owner_download_log
+                WHERE owner_user_id = ? ORDER BY owner_download_log_id
+                """, String.class, ownerId)).containsExactly(
+                "SALES/기간 2026-12-21 ~ 2026-12-22/2",
+                "SALES/기간 2026-12-22 ~ 2026-12-22/24",
+                "SETTLEMENT/최근 12주/2");
+    }
+
+    private List<List<String>> download(Long ownerId, String path) throws Exception {
+        return ExcelReader.read(request(ownerId, path).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray());
     }
 }

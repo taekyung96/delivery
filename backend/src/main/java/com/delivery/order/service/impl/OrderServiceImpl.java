@@ -1,11 +1,14 @@
 package com.delivery.order.service.impl;
 
+import com.delivery.audit.entity.OwnerDownloadType;
+import com.delivery.audit.service.OwnerDownloadLogService;
 import com.delivery.code.service.CodeService;
 import com.delivery.global.config.ClockConfig;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import com.delivery.global.response.PageResponseVo;
 import com.delivery.global.util.DatePeriod;
+import com.delivery.global.util.ExcelUtils;
 import com.delivery.global.util.SqlUtils;
 import com.delivery.menu.service.MenuService;
 import com.delivery.menu.vo.MenuItemResponseVo;
@@ -58,6 +61,7 @@ public class OrderServiceImpl implements OrderService {
     private final CodeService codeService;
     private final CancelReasonLabels cancelReasonLabels;
     private final OrderMapper orderMapper;
+    private final OwnerDownloadLogService downloadLogService;
     private final Clock clock;
 
     @Override
@@ -73,19 +77,15 @@ public class OrderServiceImpl implements OrderService {
     @Transactional(readOnly = true)
     public OrderHistoryResponseVo findHistory(Long ownerUserId, String status, String q, LocalDate from,
             LocalDate to, int page) {
-        String filter = status == null || status.isBlank() ? null : status;
+        String filter = historyFilter(status);
         DatePeriod period = DatePeriod.of(from, to);
-        String keywordLike = q == null || q.isBlank() ? null : SqlUtils.containsPattern(q.trim());
+        String keywordLike = keywordLike(q);
         int safePage = Math.max(page, 0);
         Long storeId = storeService.findMyStore(ownerUserId).map(StoreDetailResponseVo::storeId).orElse(null);
         OrderHistoryCountsVo counts = storeId == null
                 ? new OrderHistoryCountsVo(0, 0, 0)
                 : orderMapper.countHistories(storeId, keywordLike, period);
-        long totalCount = filter == null ? counts.all() : switch (filter) {
-            case "COMPLETED" -> counts.completed();
-            case "CLOSED" -> counts.closed();
-            default -> throw new BusinessException(ErrorCode.INVALID_INPUT, "상태 값이 올바르지 않아요");
-        };
+        long totalCount = countOf(counts, filter);
         if (storeId == null) {
             return new OrderHistoryResponseVo(PageResponseVo.of(List.of(), safePage, 0, counts),
                     new OrderSalesVo(0, 0));
@@ -98,6 +98,40 @@ public class OrderServiceImpl implements OrderService {
                 .toList();
         return new OrderHistoryResponseVo(PageResponseVo.of(items, safePage, totalCount, counts),
                 orderMapper.sumSales(storeId, period));
+    }
+
+    @Override
+    @Transactional
+    public byte[] downloadHistory(Long ownerUserId, String status, String q, LocalDate from, LocalDate to) {
+        String filter = historyFilter(status);
+        DatePeriod period = DatePeriod.of(from, to);
+        String keywordLike = keywordLike(q);
+        Long storeId = requireStore(ownerUserId).storeId();
+        ExcelUtils.requireWithinLimit(countOf(orderMapper.countHistories(storeId, keywordLike, period), filter));
+        List<OrderListItemResponseVo> orders = orderMapper
+                .findHistories(storeId, filter, keywordLike, period, 0, ExcelUtils.MAX_ROWS).stream()
+                .map(OrderListItemResponseVo::from)
+                .toList();
+        String statusLabel = filter == null ? "전체" : "COMPLETED".equals(filter) ? "조리 완료" : "거절·취소";
+        downloadLogService.record(ownerUserId, OwnerDownloadType.ORDER_HISTORY,
+                OrderListWorkbook.condition(from, to, statusLabel, keywordLike != null), orders.size());
+        return OrderListWorkbook.history(orders);
+    }
+
+    private static String historyFilter(String status) {
+        return status == null || status.isBlank() ? null : status;
+    }
+
+    private static String keywordLike(String q) {
+        return q == null || q.isBlank() ? null : SqlUtils.containsPattern(q.trim());
+    }
+
+    private static long countOf(OrderHistoryCountsVo counts, String filter) {
+        return filter == null ? counts.all() : switch (filter) {
+            case "COMPLETED" -> counts.completed();
+            case "CLOSED" -> counts.closed();
+            default -> throw new BusinessException(ErrorCode.INVALID_INPUT, "상태 값이 올바르지 않아요");
+        };
     }
 
     @Override

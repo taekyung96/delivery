@@ -42,6 +42,7 @@
 | `tb_user_otp`          | 인증 앱 연결 (ADR 0033)               | PK·FK `user_id`. `otp_secret_enc`(연결 전 NULL)·`pending_secret_enc`(연결 중) 암호화, `last_used_step`, `registered_at` |
 | `tb_user_otp_recovery_code` | 2차 인증 복구 코드 해시 (10개, 1회용) | FK → `tb_user`, UK (`user_id`, `recovery_code_hash`), `used_yn` CHECK |
 | `tb_admin_audit_log`   | 운영자 작업 기록 (추가 전용)          | FK → `tb_user`(`admin_user_id`), 인덱스 `created_at`. `updated_at` 없음 |
+| `tb_owner_download_log` | 사장님 엑셀 다운로드 기록 (추가 전용, ADR 0048) | FK → `tb_user`(`owner_user_id`), `download_type`·`row_count` CHECK. `updated_at` 없음, 1년 보관 |
 | `tb_notice`            | 공지·이벤트 (ADR 0032)                | FK → `tb_user`(`created_by_user_id`)·`tb_attach_file_group`(NULL 가능), `notice_type`·`notice_audience`·`popup_yn`·`important_yn`·`use_yn` CHECK, `ends_at > starts_at`, `version`, 인덱스 `starts_at`. `attach_file_group_id`(첨부파일 묶음, NULL 가능) |
 | `tb_notice_read`       | 공지 읽음 (추가 전용, ADR 0034)       | PK `(notice_id, user_id)`, FK → `tb_notice`·`tb_user`, 인덱스 `user_id`. `updated_at` 없음 |
 | `tb_admin_menu_group`  | 운영자 메뉴 묶음 (ADR 0037)           | PK `menu_group_code`(자연키) |
@@ -54,7 +55,7 @@
 
 - PK는 `bigserial`(자동 증가 정수), 이름은 `{테이블}_id`(`tb_store.store_id`). JPA는 `GenerationType.IDENTITY`로 매핑한다.
 - 모든 테이블에 `created_at`·`updated_at`(`timestamptz NOT NULL DEFAULT now()`). `updated_at` 갱신은 DB 트리거가 아니라 JPA(`@UpdateTimestamp`)가 맡는다.
-    - **예외:** `tb_shedlock`은 라이브러리가 컬럼을 정해 둔 테이블이라 공통 컬럼을 넣지 않는다. 쌓기만 하고 고치지 않는 이력 테이블(`tb_user_login_history`, `tb_user_password_history`, `tb_mail_send_history`, `tb_admin_audit_log`)은 `created_at`만 둔다. `tb_notice_read`는 `read_at`만 둔다.
+    - **예외:** `tb_shedlock`은 라이브러리가 컬럼을 정해 둔 테이블이라 공통 컬럼을 넣지 않는다. 쌓기만 하고 고치지 않는 이력 테이블(`tb_user_login_history`, `tb_user_password_history`, `tb_mail_send_history`, `tb_admin_audit_log`, `tb_owner_download_log`)은 `created_at`만 둔다. `tb_notice_read`는 `read_at`만 둔다.
 - 동시 변경 가능성이 있는 `tb_order`·`tb_payment`에는 `version bigint NOT NULL DEFAULT 0`(JPA `@Version` 낙관적 락용)을 둔다.
 - FK는 모두 `ON DELETE` 기본값(NO ACTION). 연쇄 삭제는 쓰지 않는다. 삭제는 `use_yn`·상태값으로 처리한다. `tb_store`·`tb_menu`는 주문 이력이 참조하므로 행을 지우지 않고 `use_yn`을 `N`으로 바꿔 숨긴다. `tb_menu_category`는 이력이 필요 없어 행을 지운다(참조하던 메뉴의 값은 먼저 비운다). `tb_menu_option_group`·`tb_menu_option`도 행을 지운다(주문에는 복사본이 남는다).
 - 여부 컬럼은 모두 `_yn`(`char(1)`, `Y`/`N`, CHECK). Java는 `boolean` + Hibernate `YesNoConverter`로 매핑한다.
@@ -76,7 +77,7 @@
 | `tb_user_login_history` | `failure_reason` | `BAD_CREDENTIALS` · `OTP_MISMATCH`(2차 인증 코드 틀림, 비밀번호 실패와 합쳐 셈) · `LOCK_STARTED`(5번째 실패, 잠금 기준점) · `LOCKED`(잠금 중 시도) · `SOCIAL_ERROR` · `PASSWORD_CHANGE_MISMATCH`(변경 API에 현재 비밀번호 틀림) |
 
 - 잠금 계산 인덱스: `idx_tb_user_login_history_user_email_hash_created_at`. 사용자별 조회: `idx_tb_user_login_history_user_id_created_at`.
-- 매일 04:00에 1년 지난 로그인 이력, 만료된 토큰, 탈퇴한 회원의 5년 지난 주문·결제·리뷰를 지운다(ADR 0047).
+- 매일 04:00에 1년 지난 로그인 이력·사장님 다운로드 기록, 만료된 토큰, 탈퇴한 회원의 5년 지난 주문·결제·리뷰를 지운다(ADR 0047, 0048).
 
 ## ERD
 
@@ -94,6 +95,7 @@ erDiagram
     tb_user ||--o| tb_user_otp : "인증 앱"
     tb_user ||--o{ tb_user_otp_recovery_code : "복구 코드"
     tb_user ||--o{ tb_admin_audit_log : "운영자 작업"
+    tb_user ||--o{ tb_owner_download_log : "사장님 다운로드"
     tb_mail_template |o--o{ tb_mail_send_history : ""
     tb_mail_template ||--o{ tb_mail_template_variable : "치환문자"
     tb_mail_template ||--o{ tb_mail_campaign : "내용 복사"

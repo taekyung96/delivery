@@ -1,13 +1,16 @@
 # 매출·정산 API (사장님)
 
-모두 `OWNER` 권한이 필요하고 로그인한 사장님 가게만 조회한다. 조회 전용이다. 결정 배경은 [ADR 0029](../adr/0029-owner-sales-settlement.md).
+모두 `OWNER` 권한이 필요하고 로그인한 사장님 가게만 조회한다. 엑셀을 받으면 받은 기록이 남고, 나머지는 조회 전용이다. 결정 배경은 [ADR 0029](../adr/0029-owner-sales-settlement.md).
 
 | 메서드·경로 | 요청 | 응답 `data` |
 | --- | --- | --- |
 | `GET /api/owner/sales/home` | — | `{ today, todaySales{ amount, count, average, changeRate }, month{ amount, changeRate }, nextSettlement{ amount, payDate } }` |
 | `GET /api/owner/sales` | `from`, `to` (`YYYY-MM-DD`). 둘 다 없으면 최근 7일 | `{ today, from, to, summary, previous, change, days, hours, menus }` |
 | `GET /api/owner/settlements` | — | `{ next, rules{ brokerageFeePercent, paymentFeePercent }, settlements }` |
+| `GET /api/owner/sales/file` | `/api/owner/sales`와 같음 | xlsx. 날짜별(날짜·주문·매출·주문당 평균·거절), 하루면 시간대별(시간·주문·매출) |
+| `GET /api/owner/settlements/file` | — | xlsx. 화면에 보이는 최근 12주 정산 내역 |
 
+- 엑셀은 받을 때마다 `tb_owner_download_log`에 남긴다. 기록하지 못하면 파일도 주지 않는다([ADR 0048](../adr/0048-excel-download-log.md)).
 - `summary`·`previous`·`change`: `amount, count, average, rejectedCount`. `change`는 증감 %(정수)이며 앞 기간이 0이면 `null`.
 - `days`: from~to 모든 날짜. `date, amount, count, average, rejectedCount, settlementDay, level`(기간 최고 매출 대비 색 단계 0~3).
 - `hours`: `from = to`일 때만 0~23시 `{ hour, amount, count }`, 아니면 빈 배열.

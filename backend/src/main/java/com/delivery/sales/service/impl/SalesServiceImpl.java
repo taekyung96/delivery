@@ -1,8 +1,11 @@
 package com.delivery.sales.service.impl;
 
+import com.delivery.audit.entity.OwnerDownloadType;
+import com.delivery.audit.service.OwnerDownloadLogService;
 import com.delivery.global.config.ClockConfig;
 import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
+import com.delivery.global.util.ExcelUtils;
 import com.delivery.sales.mapper.SalesMapper;
 import com.delivery.sales.service.SalesService;
 import com.delivery.sales.vo.SalesDailyRowVo;
@@ -24,6 +27,7 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -45,14 +49,16 @@ public class SalesServiceImpl implements SalesService {
     private final Clock clock;
     private final SettlementProperties settlementProperties;
     private final SettlementCalculator settlementCalculator;
+    private final OwnerDownloadLogService downloadLogService;
 
     public SalesServiceImpl(SalesMapper salesMapper, StoreService storeService, Clock clock,
-            SettlementProperties settlementProperties) {
+            SettlementProperties settlementProperties, OwnerDownloadLogService downloadLogService) {
         this.salesMapper = salesMapper;
         this.storeService = storeService;
         this.clock = clock;
         this.settlementProperties = settlementProperties;
         this.settlementCalculator = new SettlementCalculator(settlementProperties);
+        this.downloadLogService = downloadLogService;
     }
 
     @Override
@@ -172,6 +178,39 @@ public class SalesServiceImpl implements SalesService {
                 new SalesSettlementResponseVo.Rules(settlementProperties.brokerageFeePercent(),
                         settlementProperties.paymentFeePercent()),
                 settlements);
+    }
+
+    @Override
+    @Transactional
+    public byte[] downloadReport(Long ownerUserId, LocalDate from, LocalDate to) {
+        SalesReportResponseVo report = findReport(ownerUserId, from, to);
+        boolean oneDay = !report.hours().isEmpty();
+        List<? extends List<?>> rows = oneDay
+                ? report.hours().stream()
+                        .map(hour -> List.of(hour.hour() + "시", hour.count(), hour.amount()))
+                        .toList()
+                : report.days().stream()
+                        .map(day -> Arrays.asList(day.date(), day.count(), day.amount(), day.average(),
+                                day.rejectedCount()))
+                        .toList();
+        downloadLogService.record(ownerUserId, OwnerDownloadType.SALES,
+                "기간 " + report.from() + " ~ " + report.to(), rows.size());
+        return ExcelUtils.write("매출 현황",
+                oneDay ? List.of("시간", "주문", "매출") : List.of("날짜", "주문", "매출", "주문당 평균", "거절"), rows);
+    }
+
+    @Override
+    @Transactional
+    public byte[] downloadSettlements(Long ownerUserId) {
+        List<List<Object>> rows = findSettlements(ownerUserId).settlements().stream()
+                .map(week -> List.<Object>of(week.from(), week.to(), week.orderCount(), week.salesAmount(),
+                        -week.brokerageFee(), -week.paymentFee(), week.settlementAmount(), week.payDate(),
+                        week.statusLabel()))
+                .toList();
+        downloadLogService.record(ownerUserId, OwnerDownloadType.SETTLEMENT, "최근 " + SETTLEMENT_WEEKS + "주",
+                rows.size());
+        return ExcelUtils.write("정산 내역", List.of("매출 시작일", "매출 종료일", "주문", "매출", "중개 수수료", "결제 수수료",
+                "정산 금액", "정산일", "상태"), rows);
     }
 
     /** 가게가 없으면 어떤 주문과도 맞지 않는 0을 써서 빈 결과를 만든다. */
