@@ -83,7 +83,7 @@ public class AdminOtpServiceImpl implements AdminOtpService {
     public AuthTokens verify(String pendingToken, String code, LoginClientInfo clientInfo) {
         Account account = openPending(pendingToken, clientInfo);
         OffsetDateTime now = OffsetDateTime.now(clock);
-        LoginLockPolicy.LockState lock = requireUnlocked(account, clientInfo, now);
+        requireUnlocked(account, clientInfo, now);
         UserOtpEntity userOtp = account.userOtp();
         if (!userOtp.isRegistered()) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
@@ -91,7 +91,7 @@ public class AdminOtpServiceImpl implements AdminOtpService {
         OptionalLong step = TotpUtils.matchStep(userOtp.getOtpSecret(), code, now.toInstant(),
                 userOtp.getLastUsedStep());
         if (step.isEmpty()) {
-            throw mismatch(account, clientInfo, lock, now);
+            throw mismatch(account, clientInfo, now);
         }
         userOtp.useStep(step.getAsLong());
         return authService.completeLogin(account.userId(), account.emailHash(), clientInfo);
@@ -102,12 +102,12 @@ public class AdminOtpServiceImpl implements AdminOtpService {
     public String recover(String pendingToken, String recoveryCode, LoginClientInfo clientInfo) {
         Account account = openPending(pendingToken, clientInfo);
         OffsetDateTime now = OffsetDateTime.now(clock);
-        LoginLockPolicy.LockState lock = requireUnlocked(account, clientInfo, now);
+        requireUnlocked(account, clientInfo, now);
         // 대소문자·하이픈·공백은 무시한다 (T7)
         String normalized = recoveryCode.replaceAll("[-\\s]", "").toUpperCase();
         UserOtpRecoveryCodeEntity saved = recoveryCodeRepository
                 .findByUserIdAndRecoveryCodeHashAndUsedFalse(account.userId(), hash(account.userId(), normalized))
-                .orElseThrow(() -> mismatch(account, clientInfo, lock, now));
+                .orElseThrow(() -> mismatch(account, clientInfo, now));
         saved.use();
         adminAuditService.record(account.userId(), clientInfo.clientIp(), AuditAction.OTP_RECOVERY,
                 userName(account.userId()), null);
@@ -180,20 +180,17 @@ public class AdminOtpServiceImpl implements AdminOtpService {
         return new Account(userOtp, credential, userService.hashEmail(credential.userEmail()), status, recovery);
     }
 
-    private LoginLockPolicy.LockState requireUnlocked(Account account, LoginClientInfo clientInfo,
-                                                      OffsetDateTime now) {
+    private void requireUnlocked(Account account, LoginClientInfo clientInfo, OffsetDateTime now) {
         LoginLockPolicy.LockState lock = loginLockPolicy.state(account.emailHash(), now);
         if (lock.lockedUntil() != null) {
             throw loginLockPolicy.rejectLocked(account.userId(), account.emailHash(), clientInfo, lock, now);
         }
-        return lock;
     }
 
     /** 실패를 남기고 응답할 예외를 만든다. 5번째면 잠금 예외를 바로 던진다. */
-    private BusinessException mismatch(Account account, LoginClientInfo clientInfo, LoginLockPolicy.LockState lock,
-                                       OffsetDateTime now) {
+    private BusinessException mismatch(Account account, LoginClientInfo clientInfo, OffsetDateTime now) {
         int failureCount = loginLockPolicy.recordMiss(account.userId(), account.emailHash(),
-                UserLoginHistoryEntity.FAILURE_REASON_OTP_MISMATCH, clientInfo, lock, now);
+                UserLoginHistoryEntity.FAILURE_REASON_OTP_MISMATCH, clientInfo, now);
         return new BusinessException(ErrorCode.OTP_MISMATCH, Map.of("failureCount", failureCount));
     }
 
@@ -218,7 +215,7 @@ public class AdminOtpServiceImpl implements AdminOtpService {
     /** 새 비밀키의 코드를 확인하고 연결을 바꾼 뒤, 이전 복구 코드를 지우고 새 코드를 돌려준다 (T9). */
     private List<String> register(Account account, String code, LoginClientInfo clientInfo) {
         OffsetDateTime now = OffsetDateTime.now(clock);
-        LoginLockPolicy.LockState lock = requireUnlocked(account, clientInfo, now);
+        requireUnlocked(account, clientInfo, now);
         requireReplaceable(account);
         UserOtpEntity userOtp = account.userOtp();
         if (userOtp.getPendingSecret() == null) {
@@ -226,7 +223,7 @@ public class AdminOtpServiceImpl implements AdminOtpService {
         }
         OptionalLong step = TotpUtils.matchStep(userOtp.getPendingSecret(), code, now.toInstant(), null);
         if (step.isEmpty()) {
-            throw mismatch(account, clientInfo, lock, now);
+            throw mismatch(account, clientInfo, now);
         }
         userOtp.completeSetup(step.getAsLong(), now);
 

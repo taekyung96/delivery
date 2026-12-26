@@ -2,6 +2,7 @@ package com.delivery.auth;
 
 import com.delivery.auth.oauth.OAuthUserInfo;
 import com.delivery.auth.service.AuthService;
+import com.delivery.auth.service.LoginHistoryService;
 import com.delivery.auth.vo.LoginClientInfo;
 import com.delivery.support.TestTags;
 import com.delivery.user.entity.SocialProvider;
@@ -17,15 +18,20 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
+import static com.delivery.support.ConcurrentRequests.async;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -51,6 +57,12 @@ class LoginLockoutIntegrationTest {
 
     @Autowired
     private AuthService authService;
+
+    @Autowired
+    private LoginHistoryService loginHistoryService;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -118,6 +130,51 @@ class LoginLockoutIntegrationTest {
         MvcResult sixth = login(email, PASSWORD);
         assertThat(sixth.getResponse().getStatus()).isEqualTo(423);
         assertThat(sixth.getResponse().getContentAsString()).contains("LOGIN_LOCKED");
+    }
+
+    /** 동시에 보내도 순서대로 보낼 때와 같이 4번만 "틀렸다"는 답을 받는다. */
+    @Test
+    void concurrentFailures_neverExceedLimit() throws Exception {
+        String email = registerOwner();
+
+        List<CompletableFuture<MvcResult>> requests = Stream.generate(() -> async(() -> login(email, "wrong-password")))
+                .limit(20).toList();
+
+        assertThat(requests).extracting(request -> request.join().getResponse().getStatus())
+                .containsOnly(401, 423)
+                .filteredOn(status -> status == 401).hasSize(4);
+        assertThat(login(email, PASSWORD).getResponse().getStatus()).isEqualTo(423);
+    }
+
+    /** 비밀번호를 비교하는 사이 잠기면 맞는 비밀번호도 거절한다. */
+    @Test
+    void correctPassword_isRejected_whenLockStartsDuringCheck() throws Exception {
+        String email = registerOwner();
+        String emailHash = userService.hashEmail(email);
+
+        CompletableFuture<MvcResult> request = transactionTemplate.execute(tx -> {
+            loginHistoryService.lockAttempts(emailHash);
+            CompletableFuture<MvcResult> pending = async(() -> login(email, PASSWORD));
+            awaitAdvisoryLockWait();
+            jdbcTemplate.update("INSERT INTO tb_user_login_history (user_id, user_email_hash, login_type, success_yn, "
+                    + "failure_reason, client_ip, created_at) VALUES (?, ?, 'EMAIL', 'N', 'LOCK_STARTED', '127.0.0.1', "
+                    + "now())", createdUserIds.getFirst(), emailHash);
+            return pending;
+        });
+
+        assertThat(request.join().getResponse().getStatus()).isEqualTo(423);
+    }
+
+    private void awaitAdvisoryLockWait() {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            if (jdbcTemplate.queryForObject("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted",
+                    Integer.class) > 0) {
+                return;
+            }
+            Thread.onSpinWait();
+        }
+        throw new AssertionError("로그인 요청이 잠금을 기다리지 않았어요");
     }
 
     @Test

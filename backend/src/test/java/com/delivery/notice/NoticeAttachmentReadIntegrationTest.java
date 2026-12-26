@@ -1,6 +1,7 @@
 package com.delivery.notice;
 
 import com.delivery.auth.jwt.JwtProvider;
+import com.delivery.global.idempotency.IdempotencyKeyRepository;
 import com.delivery.support.TestTags;
 import com.delivery.user.entity.UserRole;
 import com.delivery.user.service.UserService;
@@ -88,6 +89,8 @@ class NoticeAttachmentReadIntegrationTest {
     private JwtProvider jwtProvider;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private IdempotencyKeyRepository idempotencyKeyRepository;
 
     private final String marker = "it" + UUID.randomUUID().toString().substring(0, 8);
     private final List<Long> userIds = new ArrayList<>();
@@ -224,8 +227,8 @@ class NoticeAttachmentReadIntegrationTest {
                 .hasSize(3).noneMatch(row -> row.contains(".pdf"))
                 .extracting(row -> row.substring(0, row.indexOf('|')))
                 .containsExactly("NOTICE_FILE_ADD", "NOTICE_FILE_ADD", "NOTICE_FILE_REMOVE");
-        assertThat(jdbc.queryForList("SELECT response_body FROM tb_idempotency_key WHERE user_id = ?", String.class,
-                adminId)).noneMatch(stored -> stored.contains(".pdf"));
+        assertThat(idempotencyKeyRepository.findAll()).filteredOn(stored -> stored.getUserId().equals(adminId))
+                .isNotEmpty().noneMatch(stored -> stored.getResponseBody().contains(".pdf"));
     }
 
     @Test

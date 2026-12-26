@@ -1,5 +1,17 @@
 import type { NextConfig } from "next";
 
+/**
+ * 실행할 수 있는 스크립트를 우리 것과 토스 결제, 카카오 주소 검색으로 제한한다 (ADR 0049).
+ * 태그 속성에 적힌 스크립트(onerror 등)는 모두 막는다. unsafe-eval은 개발 서버에만 필요하다.
+ */
+const CONTENT_SECURITY_POLICY = [
+    `script-src 'self' 'unsafe-inline' https://*.tosspayments.com https://t1.kakaocdn.net${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+    "script-src-attr 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
     /* config options here */
     cacheComponents: true,
@@ -13,7 +25,7 @@ const nextConfig: NextConfig = {
                 headers: [
                     {
                         key: "Content-Security-Policy",
-                        value: "frame-ancestors 'none'",
+                        value: CONTENT_SECURITY_POLICY,
                     },
                     { key: "X-Frame-Options", value: "DENY" },
                     { key: "X-Content-Type-Options", value: "nosniff" },

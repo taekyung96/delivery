@@ -78,6 +78,11 @@ public interface UserLoginHistoryRepository extends JpaRepository<UserLoginHisto
     /** userId의 로그인 시도를 최신순으로. 운영자 상세 화면(D4)이 {@code Pageable}로 건수를 제한해 부른다. */
     List<UserLoginHistoryEntity> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
 
+    /** 같은 이메일의 로그인 실패 처리를 한 번에 하나씩 하도록 트랜잭션 잠금을 잡는다. */
+    @Query(value = "SELECT CAST(pg_advisory_xact_lock(hashtextextended('login:' || :userEmailHash, 0)) AS text)",
+            nativeQuery = true)
+    String lockAttempts(@Param("userEmailHash") String userEmailHash);
+
     @Modifying
     @Query("delete from UserLoginHistoryEntity h where h.createdAt < :before")
     int deleteBefore(@Param("before") OffsetDateTime before);

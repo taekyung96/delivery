@@ -152,4 +152,14 @@ public class FileServiceImpl implements FileService {
         return attachFileRepository.findActiveById(attachFileId)
                 .map(f -> new StoredFileVo(fileStorage.read(f.getFilePath(), f.getStoredName()), f.getContentType()));
     }
+
+    // 저장소를 지우는 동안 DB 연결을 붙잡지 않도록 트랜잭션을 걸지 않는다
+    @Override
+    public void deleteUnusedBefore(OffsetDateTime before) {
+        List<Long> deletedIds = attachFileRepository.findUnusedBefore(before).stream()
+                .filter(f -> fileStorage.delete(f.getFilePath(), f.getStoredName()))
+                .map(AttachFileEntity::getAttachFileId)
+                .toList();
+        attachFileRepository.deleteAllByIdInBatch(deletedIds);
+    }
 }

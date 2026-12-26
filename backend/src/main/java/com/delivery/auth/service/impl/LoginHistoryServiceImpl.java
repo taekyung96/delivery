@@ -34,8 +34,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 로그인 시도 이력 기록·조회 구현. 기록 메서드는 REQUIRES_NEW로 별도 트랜잭션에서 커밋해,
- * 로그인 처리가 그 뒤에 예외를 던지거나 바깥 트랜잭션이 롤백돼도 이력은 남는다.
+ * 로그인 시도 이력 기록·조회 구현.
  */
 @Service
 @RequiredArgsConstructor
@@ -101,6 +100,12 @@ public class LoginHistoryServiceImpl implements LoginHistoryService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockAttempts(String userEmailHash) {
+        userLoginHistoryRepository.lockAttempts(userEmailHash);
+    }
+
+    @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordSuccess(Long userId, String userEmailHash, LoginType loginType, LoginClientInfo clientInfo,
                                OffsetDateTime at) {
@@ -109,7 +114,7 @@ public class LoginHistoryServiceImpl implements LoginHistoryService {
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public void recordFailure(Long userId, String userEmailHash, LoginType loginType, String failureReason,
                                LoginClientInfo clientInfo, OffsetDateTime at) {
         userLoginHistoryRepository.save(UserLoginHistoryEntity.failure(

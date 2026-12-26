@@ -23,7 +23,7 @@ public interface UserAdminMapper {
      * @param nameLike  이름 부분 검색 패턴(%already escaped%), 없으면 null
      */
     List<OwnerListRowVo> findOwners(@Param("status") String status, @Param("emailHash") String emailHash,
-                                     @Param("nameLike") String nameLike, @Param("offset") int offset,
+                                     @Param("nameLike") String nameLike, @Param("offset") long offset,
                                      @Param("limit") int limit);
 
     /** 상태별 사장님 수 — 검색어(emailHash·nameLike)만 반영하고 status 필터는 없다 (D6). */

@@ -1,6 +1,7 @@
 package com.delivery.global.idempotency;
 
 import com.delivery.auth.jwt.JwtProvider;
+import com.delivery.retention.service.RetentionService;
 import com.delivery.store.service.StoreService;
 import com.delivery.store.vo.StoreSaveRequestVo;
 import com.delivery.support.TestTags;
@@ -50,6 +51,9 @@ class IdempotencyIntegrationTest {
 
     @Autowired
     private JwtProvider jwtProvider;
+
+    @Autowired
+    private RetentionService retentionService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -106,6 +110,27 @@ class IdempotencyIntegrationTest {
 
         assertThat(second).isEqualTo(first);
         assertThat(menuCount(access)).isEqualTo(1);
+        // DB에는 응답이 암호문으로만 남는다
+        assertThat(jdbcTemplate.queryForObject("SELECT response_body_enc FROM tb_idempotency_key WHERE idempotency_key = ?",
+                String.class, key)).startsWith("v1:").doesNotContain("후라이드치킨");
+    }
+
+    @Test
+    void retention_deletesOnlyKeysOver24Hours() throws Exception {
+        Cookie access = ownerWithStore();
+        String old = UUID.randomUUID().toString();
+        String recent = UUID.randomUUID().toString();
+        createMenu(access, old, MENU).andExpect(status().isOk());
+        createMenu(access, recent, MENU).andExpect(status().isOk());
+        jdbcTemplate.update("UPDATE tb_idempotency_key SET created_at = now() - interval '25 hours' "
+                + "WHERE idempotency_key = ?", old);
+        jdbcTemplate.update("UPDATE tb_idempotency_key SET created_at = now() - interval '23 hours' "
+                + "WHERE idempotency_key = ?", recent);
+
+        retentionService.deleteOldIdempotencyKeys();
+
+        assertThat(jdbcTemplate.queryForList("SELECT idempotency_key FROM tb_idempotency_key WHERE user_id = ?",
+                String.class, createdUserIds.getFirst())).containsExactly(recent);
     }
 
     @Test

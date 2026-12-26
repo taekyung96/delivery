@@ -23,7 +23,7 @@
 | `tb_mail_template_variable` | 캠페인용 템플릿의 치환문자 | PK (`template_code`, `variable_key`), UK (`template_code`, `variable_label`), `required_yn` CHECK |
 | `tb_mail_campaign` | 메일 캠페인(템플릿 내용 사본) | FK → `tb_mail_template`·`tb_user`, `campaign_status` CHECK(`DRAFT`·`SENDING`·`DONE`), `version`. 공통 값·파일 이름은 암호화 |
 | `tb_mail_campaign_recipient` | 캠페인 받는 사람(발송 대기열) | FK → `tb_mail_campaign`·`tb_user`, 주소·치환 값 암호화, 제외 줄 빼고 (캠페인, 이메일 해시) 유일 |
-| `tb_idempotency_key`   | 처리한 멱등 키 (이중 저장 방지, ADR 0021) | UK (`user_id`, `idempotency_key`), FK → `tb_user`, `completed_yn` CHECK. 실패한 요청의 행은 지운다 |
+| `tb_idempotency_key`   | 처리한 멱등 키 (이중 저장 방지, ADR 0021) | UK (`user_id`, `idempotency_key`), FK → `tb_user`, `completed_yn` CHECK. 실패한 요청의 행은 지운다. 응답은 `response_body_enc`에 암호화하고 24시간 지난 행은 매일 지운다 (ADR 0049) |
 | `tb_code_group`        | 표시용 코드 그룹                      | `use_yn` CHECK                                                                                                     |
 | `tb_code`              | 표시용 코드 값                        | PK (`group_code`, `code`), FK → `tb_code_group`                                                                    |
 | `tb_store`             | 가게                                  | FK·UK → `tb_user`(`owner_user_id`, 사장님 1명당 1개), FK → `tb_attach_file_group`, 금액 ≥ 0, `open_yn`·`use_yn` CHECK           |

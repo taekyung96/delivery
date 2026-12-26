@@ -139,8 +139,9 @@ public class AuthServiceImpl implements AuthService {
         boolean matches = passwordEncoder.matches(request.password(), encodedPassword);
         if (credential.isEmpty() || !matches) {
             throw failedException(loginLockPolicy.recordMiss(userId, userEmailHash,
-                    UserLoginHistoryEntity.FAILURE_REASON_BAD_CREDENTIALS, clientInfo, lock, now));
+                    UserLoginHistoryEntity.FAILURE_REASON_BAD_CREDENTIALS, clientInfo, now));
         }
+        loginLockPolicy.requireStillUnlocked(userId, userEmailHash, clientInfo, now);
 
         // 비밀번호가 맞을 때만 계정 상태를 본다 — 틀린 비밀번호는 정지 여부와 무관하게 일반 실패로 처리해
         // 계정이 정지됐다는 사실 자체를 숨긴다 (A1, 시안 O1-3)

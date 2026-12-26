@@ -41,12 +41,14 @@ public class LocalFileStorage implements FileStorage {
     }
 
     @Override
-    public void delete(String dirPath, String fileName) {
+    public boolean delete(String dirPath, String fileName) {
         try {
             Files.deleteIfExists(resolve(dirPath, fileName));
+            return true;
         } catch (IOException e) {
             // 고아 파일 정리 실패는 요청을 막지 않는다 — 예외 메시지에 경로가 섞이므로 예외 종류만 남긴다
             log.warn("고아 파일 삭제에 실패했어요: reason={}", e.getClass().getSimpleName());
+            return false;
         }
     }
 
