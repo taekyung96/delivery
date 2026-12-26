@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.OffsetDateTime;
 import java.util.Optional;
 
 /**
@@ -42,5 +43,11 @@ public class IdempotencyKeyStore {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void release(Long id) {
         repository.deleteById(id);
+    }
+
+    /** 기준 일시보다 오래된 키를 지운다. 처리 중에 서버가 꺼져 남은 키도 지운다. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void deleteBefore(OffsetDateTime before) {
+        repository.deleteBefore(before);
     }
 }

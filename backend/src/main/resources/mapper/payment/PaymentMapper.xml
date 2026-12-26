@@ -16,7 +16,7 @@
         FROM tb_payment p
         WHERE p.payment_status = 'CONFIRMING'
           AND p.created_at &lt; #{before}
-        ORDER BY p.created_at DESC
+        ORDER BY COALESCE(p.confirm_checked_at, p.created_at)
         LIMIT #{limit}
     </select>
 

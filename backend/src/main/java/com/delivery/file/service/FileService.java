@@ -6,6 +6,7 @@ import com.delivery.file.vo.DownloadFileVo;
 import com.delivery.file.vo.StoredFileVo;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -60,4 +61,7 @@ public interface FileService {
 
     /** 그 묶음의 파일 1건. 그룹이 없거나 그 묶음의 파일이 아니면 빈 값. */
     Optional<DownloadFileVo> loadAttachment(Long groupId, Long attachFileId);
+
+    /** 기준 일시 전에 교체·삭제한 파일을 저장소와 DB에서 지운다. 저장소에서 못 지운 파일은 다음에 다시 지운다. */
+    void deleteUnusedBefore(OffsetDateTime before);
 }

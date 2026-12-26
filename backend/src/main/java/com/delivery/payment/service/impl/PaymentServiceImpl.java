@@ -78,8 +78,10 @@ public class PaymentServiceImpl implements PaymentService {
     public void settleUnfinished() {
         OffsetDateTime now = OffsetDateTime.now(clock);
         // 따로 조회해 한쪽이 많이 밀려도 다른 쪽이 처리되게 한다
-        forEach(paymentMapper.findUnconfirmedOrderIds(now.minus(SETTLE_AFTER), BATCH_SIZE),
-                orderId -> settle(recorder.find(orderId)));
+        List<Long> unconfirmed = paymentMapper.findUnconfirmedOrderIds(now.minus(SETTLE_AFTER), BATCH_SIZE);
+        // 확인하기 전에 표시해, 계속 실패하는 결제가 다음 차례를 막지 않게 한다
+        recorder.markConfirmChecked(unconfirmed, now);
+        forEach(unconfirmed, orderId -> settle(recorder.find(orderId)));
         forEach(paymentMapper.findDueCancelOrderIds(now, now.minus(SETTLE_AFTER), BATCH_SIZE),
                 orderId -> settle(recorder.find(orderId)));
     }

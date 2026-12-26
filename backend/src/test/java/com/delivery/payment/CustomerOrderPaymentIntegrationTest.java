@@ -5,6 +5,7 @@ import com.delivery.global.config.ClockConfig;
 import com.delivery.menu.service.MenuService;
 import com.delivery.menu.vo.MenuItemResponseVo;
 import com.delivery.menu.vo.MenuSaveRequestVo;
+import com.delivery.payment.mapper.PaymentMapper;
 import com.delivery.payment.repository.PaymentRepository;
 import com.delivery.payment.service.PaymentService;
 import com.delivery.payment.toss.TossClient;
@@ -86,6 +87,8 @@ class CustomerOrderPaymentIntegrationTest {
     private MenuService menuService;
     @Autowired
     private PaymentService paymentService;
+    @Autowired
+    private PaymentMapper paymentMapper;
     @Autowired
     private JwtProvider jwtProvider;
     @Autowired
@@ -621,6 +624,25 @@ class CustomerOrderPaymentIntegrationTest {
         confirm(customer, orderNo, TOTAL).andExpect(jsonPath("$.data.status").value("DONE"));
         assertStatuses(orderNo, "PAID", "DONE");
         verify(tossClient, times(1)).confirm(any(), any(), anyLong());
+    }
+
+    /** 방금 확인한 결제는 더 늦게 만든 결제보다 뒤로 간다. */
+    @Test
+    void recheck_goesThroughLeastRecentlyCheckedFirst() throws Exception {
+        String first = createOrder();
+        tossConfirms(new TossResult.Unknown());
+        when(tossClient.find(anyString())).thenReturn(new TossResult.Unknown());
+        confirm(customer, first, TOTAL).andExpect(jsonPath("$.data.status").value("CONFIRMING"));
+        agePayment(first, 20);
+
+        paymentService.settleUnfinished();
+
+        String second = createOrder();
+        jdbcTemplate.update("INSERT INTO tb_payment (order_id, payment_key, payment_amount, payment_status, created_at) "
+                + "VALUES (?, ?, ?, 'CONFIRMING', now() - interval '10 minutes')", orderId(second),
+                "test-key-" + UUID.randomUUID(), TOTAL);
+        assertThat(paymentMapper.findUnconfirmedOrderIds(OffsetDateTime.now().minusMinutes(1), 1000))
+                .containsSubsequence(orderId(second), orderId(first));
     }
 
     @Test

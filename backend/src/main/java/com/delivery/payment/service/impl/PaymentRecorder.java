@@ -72,6 +72,12 @@ class PaymentRecorder {
         return paymentRepository.findByOrderId(orderId).orElseThrow();
     }
 
+    /** 승인 결과를 다시 확인할 결제를 확인 순서의 맨 뒤로 보낸다. */
+    @Transactional
+    void markConfirmChecked(List<Long> orderIds, OffsetDateTime now) {
+        paymentRepository.markConfirmChecked(orderIds, now);
+    }
+
     /** 트랜잭션 ②: 토스 결과를 결제와 주문에 반영한다. 이미 끝난 결제는 바꾸지 않는다. */
     @Transactional
     PaymentEntity apply(Long orderId, TossResult result) {

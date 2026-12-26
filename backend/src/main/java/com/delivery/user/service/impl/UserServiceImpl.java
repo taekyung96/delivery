@@ -363,7 +363,7 @@ public class UserServiceImpl implements UserService {
         int safePage = Math.max(page, 0);
         List<OwnerListRowVo> rows = userAdminMapper.findOwners(
                 parsedStatus == null ? null : parsedStatus.name(), emailHash, nameLike,
-                safePage * OWNER_PAGE_SIZE, OWNER_PAGE_SIZE);
+                (long) safePage * OWNER_PAGE_SIZE, OWNER_PAGE_SIZE);
         List<OwnerListItemResponseVo> items = rows.stream().map(this::toListItem).toList();
         int totalPages = PageResponseVo.totalPages(totalCount, OWNER_PAGE_SIZE);
         return new OwnerListResponseVo(items, safePage, totalPages, totalCount, counts);

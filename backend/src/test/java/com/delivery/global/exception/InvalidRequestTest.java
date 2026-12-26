@@ -15,11 +15,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 읽을 수 없는 요청이 서버 오류(500)가 아니라 400(INVALID_INPUT)으로 응답되는지 확인한다.
+ * 읽을 수 없는 요청이 서버 오류(500)가 아니라 4xx로 응답되는지 확인한다.
  */
 class InvalidRequestTest {
 
@@ -42,12 +43,39 @@ class InvalidRequestTest {
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
     }
 
+    @Test
+    void wrongMethod_returns405_withAllowedMethods() throws Exception {
+        mockMvc.perform(get("/sample"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", "POST"))
+                .andExpect(jsonPath("$.error.code").value("METHOD_NOT_ALLOWED"));
+    }
+
+    @Test
+    void wrongContentType_returns415() throws Exception {
+        mockMvc.perform(post("/sample").contentType(MediaType.TEXT_PLAIN).content("id=1"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.error.code").value("UNSUPPORTED_MEDIA_TYPE"));
+    }
+
+    @Test
+    void wrongAccept_returns406() throws Exception {
+        mockMvc.perform(get("/sample/record").accept(MediaType.APPLICATION_PDF))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(jsonPath("$.error.code").value("NOT_ACCEPTABLE"));
+    }
+
     @RestController
     static class SampleController {
 
         @GetMapping("/sample/{id}")
         String find(@PathVariable("id") Long id, @RequestParam("page") int page) {
             return id + ":" + page;
+        }
+
+        @GetMapping("/sample/record")
+        SampleRequest record() {
+            return new SampleRequest(1L);
         }
 
         @PostMapping("/sample")

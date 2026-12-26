@@ -1,5 +1,6 @@
 package com.delivery.global.idempotency;
 
+import com.delivery.global.crypto.EncryptConverter;
 import com.delivery.global.entity.BaseTimeEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -48,7 +49,9 @@ public class IdempotencyKeyEntity extends BaseTimeEntity {
     @Column(name = "response_status")
     private Integer responseStatus;
 
-    @Column(name = "response_body")
+    /** 배송지 같은 개인정보가 들어 있을 수 있어 암호화한다. */
+    @Convert(converter = EncryptConverter.class)
+    @Column(name = "response_body_enc")
     private String responseBody;
 
     @Convert(converter = YesNoConverter.class)

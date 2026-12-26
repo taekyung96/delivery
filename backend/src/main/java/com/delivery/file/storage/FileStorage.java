@@ -11,6 +11,9 @@ public interface FileStorage {
 
     byte[] read(String dirPath, String fileName);
 
-    /** 실패해도 요청을 막지 않는다 — 삭제는 베스트 에포트. 실제 정리는 예약 작업이 보완한다 (D7). */
-    void delete(String dirPath, String fileName);
+    /**
+     * 실패해도 예외를 던지지 않는다.
+     * @return 파일이 남아 있지 않으면 true (처음부터 없던 경우 포함)
+     */
+    boolean delete(String dirPath, String fileName);
 }

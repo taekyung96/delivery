@@ -9,6 +9,8 @@ import com.delivery.global.exception.BusinessException;
 import com.delivery.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.OffsetDateTime;
@@ -17,6 +19,7 @@ import java.util.Optional;
 
 /**
  * 로그인 잠금 계산(S1, D1). 비밀번호와 2차 인증 코드(T6)가 같은 규칙과 같은 횟수를 쓴다.
+ * 실패를 남기는 메서드는 별도 트랜잭션이라 바깥이 롤백되거나 예외를 던져도 이력이 남는다.
  */
 @Component
 @RequiredArgsConstructor
@@ -51,7 +54,16 @@ class LoginLockPolicy {
         return new LockState(resetPoint.map(LoginResetPoint::at), lockedUntil);
     }
 
+    /**
+     * 비밀번호를 비교하는 사이 다른 요청이 잠금을 시작했으면 거절한다. 비밀번호가 맞은 요청도 로그인시키기 전에 부른다.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, noRollbackFor = BusinessException.class)
+    void requireStillUnlocked(Long userId, String userEmailHash, LoginClientInfo clientInfo, OffsetDateTime now) {
+        lockAndCheck(userId, userEmailHash, clientInfo, now);
+    }
+
     /** 잠금 중 시도를 남기고 잠금 예외를 만든다. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     BusinessException rejectLocked(Long userId, String userEmailHash, LoginClientInfo clientInfo, LockState state,
                                    OffsetDateTime now) {
         loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL,
@@ -61,11 +73,13 @@ class LoginLockPolicy {
 
     /**
      * 실패 1건을 남기고 누적 횟수를 돌려준다. 5번째면 잠금을 시작하고 예외를 던진다.
+     * 같은 이메일의 요청이 동시에 와도 한 건씩 세어 한도를 넘지 않는다.
      *
      * @param reason BAD_CREDENTIALS | OTP_MISMATCH
      */
-    int recordMiss(Long userId, String userEmailHash, String reason, LoginClientInfo clientInfo, LockState state,
-                   OffsetDateTime now) {
+    @Transactional(propagation = Propagation.REQUIRES_NEW, noRollbackFor = BusinessException.class)
+    int recordMiss(Long userId, String userEmailHash, String reason, LoginClientInfo clientInfo, OffsetDateTime now) {
+        LockState state = lockAndCheck(userId, userEmailHash, clientInfo, now);
         int failureCount = (int) loginHistoryService.countBadCredentialsSince(userEmailHash, state.resetPointAt()) + 1;
         if (failureCount >= FAILURE_THRESHOLD) {
             // 이번 실패가 5번째 — 이 행 자체가 다음 잠금 계산의 새 기준점이 된다
@@ -75,6 +89,16 @@ class LoginLockPolicy {
         }
         loginHistoryService.recordFailure(userId, userEmailHash, LoginType.EMAIL, reason, clientInfo, now);
         return failureCount;
+    }
+
+    private LockState lockAndCheck(Long userId, String userEmailHash, LoginClientInfo clientInfo,
+                                   OffsetDateTime now) {
+        loginHistoryService.lockAttempts(userEmailHash);
+        LockState state = state(userEmailHash, now);
+        if (state.lockedUntil() != null) {
+            throw rejectLocked(userId, userEmailHash, clientInfo, state, now);
+        }
+        return state;
     }
 
     private static BusinessException locked(OffsetDateTime lockedUntil) {

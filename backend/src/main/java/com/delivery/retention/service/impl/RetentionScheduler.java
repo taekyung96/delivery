@@ -22,6 +22,8 @@ class RetentionScheduler {
         runStep("탈퇴 회원 배송지", retentionService::eraseWithdrawnDeliveryInfo);
         runStep("로그인 기록", retentionService::deleteOldLoginRecords);
         runStep("지난 주문", retentionService::deleteOldOrders);
+        runStep("멱등 키", retentionService::deleteOldIdempotencyKeys);
+        runStep("사용하지 않는 파일", retentionService::deleteUnusedFiles);
     }
 
     private static void runStep(String name, Runnable step) {

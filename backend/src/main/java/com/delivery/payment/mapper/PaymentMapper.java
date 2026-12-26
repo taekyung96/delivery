@@ -12,7 +12,7 @@ import java.util.List;
 @Mapper
 public interface PaymentMapper {
 
-    /** 승인 결과를 모르는 주문 ID. 최근 것부터 — 계속 확인되지 않는 오래된 건이 새 건을 막지 않게 한다. */
+    /** 승인 결과를 모르는 주문 ID. 확인한 지 오래된 것부터(처음이면 만든 일시 기준) — 밀려도 모두 차례가 온다. */
     List<Long> findUnconfirmedOrderIds(@Param("before") OffsetDateTime before, @Param("limit") int limit);
 
     /**

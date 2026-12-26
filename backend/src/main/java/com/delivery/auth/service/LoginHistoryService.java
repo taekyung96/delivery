@@ -14,8 +14,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 로그인 시도 이력 기록·조회. 기록 메서드는 로그인 처리가 그 뒤에 실패하거나 외부 트랜잭션이 롤백돼도
- * 항상 커밋돼야 한다(별도 트랜잭션).
+ * 로그인 시도 이력 기록·조회.
  */
 public interface LoginHistoryService {
 
@@ -37,12 +36,15 @@ public interface LoginHistoryService {
     /** 이 IP(IPv6는 같은 /64)에서 비밀번호·2차 인증 코드를 틀린 수. 잠긴 계정에 시도한 것도 센다. */
     long countIpFailuresSince(String clientIp, OffsetDateTime since);
 
-    /** 로그인 성공 이력을 남긴다. */
+    /** 같은 이메일의 실패 처리를 지금 트랜잭션이 끝날 때까지 막는다. */
+    void lockAttempts(String userEmailHash);
+
+    /** 로그인 성공 이력을 남긴다. 바깥 트랜잭션이 롤백돼도 남는다. */
     void recordSuccess(Long userId, String userEmailHash, LoginType loginType, LoginClientInfo clientInfo,
                         OffsetDateTime at);
 
     /**
-     * 로그인 실패 이력을 남긴다.
+     * 로그인 실패 이력을 남긴다. 트랜잭션 안에서 부르면 함께 롤백되므로, 남아야 하면 별도 트랜잭션에서 부른다.
      *
      * @param failureReason UserLoginHistoryEntity.FAILURE_REASON_* 상수 중 하나
      */

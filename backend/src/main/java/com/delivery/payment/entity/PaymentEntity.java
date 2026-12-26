@@ -58,6 +58,10 @@ public class PaymentEntity extends BaseTimeEntity {
     @Column(name = "canceled_at")
     private OffsetDateTime canceledAt;
 
+    /** 승인 결과를 마지막으로 다시 확인하기 시작한 일시. */
+    @Column(name = "confirm_checked_at")
+    private OffsetDateTime confirmCheckedAt;
+
     @Column(name = "cancel_failure_code", length = 100)
     private String cancelFailureCode;
 

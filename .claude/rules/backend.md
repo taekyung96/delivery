@@ -103,7 +103,7 @@ paths:
 - JWT 서명 키·OAuth 시크릿은 환경 변수만. 토큰 원문 로그 금지.
 - 비밀번호는 UTF-8 72바이트 초과 시 400 (글자 수가 아닌 **바이트 수**로 검증).
 - 비밀번호 규칙 검사는 `global/util/PasswordPolicy` 한 곳(프론트 `passwordPolicy.ts`와 같은 규칙). 새 비밀번호를 받는 곳은 모두 `UserService.changePasswordChecked`를 거친다(재사용·흔한 비밀번호 검사 포함).
-- 로그인 잠금은 `tb_user_login_history`에서 계산한다(실패 횟수 컬럼 금지). 이력 기록은 `REQUIRES_NEW`. 가입 여부가 드러나는 분기(없는 이메일만 다른 응답·시간)를 만들지 않는다.
+- 로그인 잠금은 `tb_user_login_history`에서 계산한다(실패 횟수 컬럼 금지). 실패 횟수 확인과 기록은 `LoginLockPolicy`의 별도 트랜잭션(이메일별 DB 잠금) 안에서만 한다(ADR 0049). 가입 여부가 드러나는 분기(없는 이메일만 다른 응답·시간)를 만들지 않는다.
 - 비밀번호·계정 상태를 바꾸면 `credentials_changed_at` 갱신 + `revokeAllTokens`. 비밀번호 변경이 필요한 계정이 쓸 수 있는 API는 `PasswordChangeRequiredFilter`의 허용 목록에만 추가한다.
 - 설정 링크 토큰·메일 링크는 로그·발송 이력에 남기지 않는다. 메일 제목·본문은 `tb_mail_template`에서 읽고 코드에 두지 않는다.
 
